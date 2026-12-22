@@ -25,17 +25,17 @@ export function usePolling(callback, delay) {
     onWillUnmount(() => clearInterval(interval));
 }
 
+/** The desk's one-click steps for a component, see deskSteps. `state.busy` is true while one runs. */
+export function useDesk(reload) {
+    const [orm, action, dialog, notification] = ["orm", "action", "dialog", "notification"].map((name) => useService(name));
+    return deskSteps({ orm, action, dialog, notification }, reload, useState({ busy: false }));
+}
+
 /**
- * The desk's one-click steps on bookings and rooms, shared by the work lists and the room panel.
+ * The desk's one-click steps on bookings and rooms, shared by the work lists, the room panel and the command bar.
  * `reload` runs after each step, also when it needed a dialog (e.g. the payment before a check-out).
  */
-export function useDesk(reload) {
-    const orm = useService("orm");
-    const action = useService("action");
-    const dialogs = useService("dialog");
-    const notification = useService("notification");
-    const state = useState({ busy: false });
-
+export function deskSteps({ orm, action, dialog: dialogs, notification }, reload = () => {}, state = {}) {
     async function run(model, method, id, message) {
         state.busy = true;
         try {
@@ -57,6 +57,8 @@ export function useDesk(reload) {
 
     return {
         state,
+        /** The step of an item that waits for the staff (hotel.frontdesk._attention). */
+        settle: (item) => run(item.res_model, item.action.method, item.res_id, `${item.title}: ${item.action.label}`),
         checkIn: (booking) =>
             run("hotel.booking", "action_check_in", booking.id,
                 _t("%(guest)s checked in to %(rooms)s", { guest: booking.guest, rooms: rooms(booking) })),
@@ -82,6 +84,12 @@ export function useDesk(reload) {
         addService: (booking) => dialog("hotel_base.action_hotel_add_service_wizard", { default_booking_id: booking.id }),
         moveRoom: (line) => dialog("hotel_base.action_hotel_room_move_wizard", { default_line_id: line.id }),
         changeStay: (line) => dialog("hotel_base.action_hotel_stay_change_wizard", { default_line_id: line.id }),
+        bill: (booking) => action.doAction("hotel_base.action_report_hotel_bill", { additionalContext: { active_ids: [booking.id] } }),
+        request: (booking) =>
+            action.doAction({
+                type: "ir.actions.act_window", name: _t("New request"), res_model: "hotel.request", views: [[false, "form"]], target: "new",
+                context: { default_booking_id: booking.id, default_room_id: booking.lines[0].room_id },
+            }, { onClose: reload }),
         editGuest: (booking) =>
             action.doAction({
                 type: "ir.actions.act_window", name: booking.guest, res_model: "res.partner", res_id: booking.partner_id,
@@ -134,6 +142,14 @@ export function trendInfo(trend, unit = "") {
         text: `${direction > 0 ? "+" : ""}${trend.value}${unit}`,
         label: trend.label,
     };
+}
+
+/** "in 12 min", "3 h over": how a moment (server format) stands to now. */
+export function dueInfo(due) {
+    const minutes = Math.round(deserializeDateTime(due).diffNow("minutes").minutes);
+    const size = Math.abs(minutes);
+    const amount = size < 60 ? _t("%s min", size) : size < 1440 ? _t("%s h", Math.round(size / 60)) : _t("%s d", Math.round(size / 1440));
+    return { late: minutes < 0, text: minutes < 0 ? _t("%s late", amount) : _t("in %s", amount) };
 }
 
 /** Float hour of the hotel settings (e.g. 14.5) -> luxon `set()` values. */

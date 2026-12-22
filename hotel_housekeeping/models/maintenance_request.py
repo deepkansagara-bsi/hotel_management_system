@@ -1,6 +1,8 @@
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 
+from odoo.addons.hotel_base.models.hotel_request import OPEN_STATES
+
 BLOCK_FIELDS = {'hotel_room_id', 'hotel_block_room', 'hotel_block_confirmed', 'stage_id', 'archive'}
 
 
@@ -32,6 +34,10 @@ class MaintenanceRequest(models.Model):
         res = super().write(vals)
         if BLOCK_FIELDS & vals.keys():
             self._hotel_sync_block()
+        if 'stage_id' in vals and (repaired := self.filtered('done')):
+            # The guest who reported it sees "Done" on the phone. sudo: technicians have no rights on requests
+            self.env['hotel.request'].sudo().search([
+                ('maintenance_request_id', 'in', repaired.ids), ('state', 'in', OPEN_STATES)]).action_done()
         return res
 
     def _hotel_sync_block(self):

@@ -24,6 +24,10 @@
                         <i class="fa fa-ban me-1"/> Blacklisted: <field name="hotel_blacklist_reason" class="oe_inline"
                                                                      placeholder="Reason..."/>
                     </div>
+                    <div class="o_hms_past_stays" invisible="not hotel_lanterns">
+                        <h2>A lantern for every stay</h2>
+                        <field name="hotel_lanterns" widget="hotel_lantern_string"/>
+                    </div>
                     <div class="o_hms_loyalty" name="hotel_loyalty">
                         <div class="o_hms_loyalty_tier">
                             <span class="o_hms_loyalty_label">Loyalty tier</span>

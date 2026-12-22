@@ -9,6 +9,7 @@
                 <field name="date" interval="month" type="col"/>
                 <field name="room_nights" type="measure"/>
                 <field name="revenue" type="measure"/>
+                <field name="upsell" type="measure"/>
             </pivot>
         </field>
     </record>
@@ -42,6 +43,7 @@
                        decoration-danger="state in ('cancelled', 'no_show')"/>
                 <field name="currency_id" column_invisible="1"/>
                 <field name="revenue" sum="Total"/>
+                <field name="upsell" sum="Total" optional="show"/>
             </list>
         </field>
     </record>

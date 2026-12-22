@@ -1,13 +1,19 @@
+import json
 from datetime import datetime, time, timedelta
 
 from odoo import Command, api, fields, models
+from odoo.addons.bus.models.bus import channel_with_db, json_dump
 from odoo.exceptions import UserError
+from odoo.fields import Domain
 from odoo.tools import format_date, format_datetime
+
+from ..tools import sky
 
 ACTIVE_STATES = ('draft', 'confirmed', 'checked_in')
 SOLD_STATES = ('confirmed', 'checked_in', 'checked_out')
 FORECAST_DAYS = 14
 WEEKEND_DAYS = {'fri_sat': [5, 6], 'sat_sun': [6, 7], 'fri_sun': [5, 6, 7]}  # ISO weekdays of weekend nights
+TONES = ('danger', 'warning', 'info')  # of what waits for the staff, most urgent first
 
 
 class HotelFrontdesk(models.AbstractModel):
@@ -39,6 +45,19 @@ class HotelFrontdesk(models.AbstractModel):
         Pricelist = self.env['product.pricelist']
         return Pricelist.search([('hotel_is_rate_plan', '=', True)]) or Pricelist.search([])
 
+    @api.model
+    def _hotel_live(self, kind, title, text='', record=None, room=None, booking=None, tone='info', group='hotel_base.group_hotel_receptionist',
+                    quiet=False):
+        """Tell the screens of the staff in ``group`` what just happened (static/src/live/hotel_live.js shows it at once).
+        ``tone``: info, success, warning or danger. ``quiet``: a colleague did it, so the screens move but show no message."""
+        company = (booking or record or room).company_id or self.env.company
+        self.env.ref(group).sudo()._bus_send('hotel.live', {
+            'kind': kind, 'title': title, 'text': text, 'tone': tone, 'quiet': quiet, 'company_id': company.id,
+            'res_model': record._name if record else False, 'res_id': record.id if record else False,
+            'room_id': room.id if room else False, 'room': room.name if room else '',
+            'booking_id': booking.id if booking else False, 'lantern': booking._hotel_lantern()['url'] if booking else False,
+        })
+
     # ------------------------------------------------------------------
     # D1 Front-desk dashboard
     # ------------------------------------------------------------------
@@ -61,6 +80,9 @@ class HotelFrontdesk(models.AbstractModel):
             'floors': self._floor_plan(rooms, in_house | arrivals),
             'room_types': self._types_tonight(rooms),
             'hours': movements[today],
+            'attention': self._attention(),
+            'events': self._events_today(),
+            'handover': self._handover(arrivals, departures, rooms),
             'labels': {
                 'occupancy': self._selection('hotel.room', 'occupancy_state'),
                 'housekeeping': self._selection('hotel.room', 'housekeeping_state'),
@@ -72,6 +94,7 @@ class HotelFrontdesk(models.AbstractModel):
         return {
             'id': booking.id,
             'name': booking.name,
+            'lantern': booking.guest_lantern,
             'state': booking.state,
             'partner_id': booking.partner_id.id,
             'guest': booking.partner_id.display_name,
@@ -96,6 +119,87 @@ class HotelFrontdesk(models.AbstractModel):
                 'id': line.id, 'room_id': line.room_id.id, 'room': line.room_id.name or '',
                 'room_type': line.room_type_id.name, 'guest': line.partner_id.display_name or '',
             } for line in booking.line_ids],
+        }
+
+    def _attention(self):
+        """What waits for the staff, most urgent first. Every model with ``_hotel_attention()`` that the user may read adds
+        its own: [{'key', 'tone', 'icon', 'title', 'text', 'due', 'room_id', 'booking_id', 'res_model', 'res_id'}], and the
+        one step that settles it, if there is one: 'action': {'method', 'label'}."""
+        items = [item for name, model in self.env.registry.items() if hasattr(model, '_hotel_attention')
+                 and self.env[name].has_access('read') for item in self.env[name]._hotel_attention()]
+        for item in items:
+            item['due'] = item['due'] and fields.Datetime.to_string(fields.Datetime.to_datetime(item['due']))
+            item['lantern'] = item['booking_id'] and self.env['hotel.booking'].browse(item['booking_id']).guest_lantern
+        return sorted(items, key=lambda item: (TONES.index(item['tone']), item['due'] or '9'))
+
+    def _events_today(self):
+        """Today's live events for the groups of this user, newest first; the bus keeps them for a day."""
+        _today, start, _end = self._today_bounds()
+        groups = self.env.user.all_group_ids
+        # sudo: only the hotel's own events, sent to a group this user belongs to
+        messages = self.env['bus.bus'].sudo().search([
+            ('channel', 'in', [json_dump(channel_with_db(self.env.cr.dbname, group)) for group in groups]),
+            ('message', '=like', '{"type":"hotel.live"%'), ('create_date', '>=', start)], order='id desc', limit=40)
+        events = [{**json.loads(message.message)['payload'], 'id': message.id, 'at': fields.Datetime.to_string(message.create_date)}
+                  for message in messages]
+        return [event for event in events if event['company_id'] in self.env.companies.ids]
+
+    def _handover(self, arrivals, departures, rooms):
+        """The day in a sentence for whoever takes over the desk: today until the evening, then the night and tomorrow."""
+        _ = self.env._
+        _today, _start, end = self._today_bounds()
+
+        def count(number, one, many):
+            return one if number == 1 else many
+
+        def movements(arriving, leaving):
+            return _("%(arrivals)s and %(departures)s",
+                     arrivals=count(arriving, _("1 arrival"), _("%s arrivals", arriving)),
+                     departures=count(leaving, _("1 departure"), _("%s departures", leaving)))
+        dirty = rooms.filtered(lambda room: room.housekeeping_state == 'dirty')
+        needed = len(dirty.filtered(lambda room: room.occupancy_state == 'arriving'))
+        if fields.Datetime.context_timestamp(self, fields.Datetime.now()).hour < 17:
+            return " ".join(filter(None, [
+                _("Still to come today: %s.", movements(len(arrivals), len(departures))),
+                dirty and count(len(dirty), _("1 room to clean."), _("%s rooms to clean.", len(dirty))),
+                needed and count(needed, _("1 of them is needed today."), _("%s of them are needed today.", needed))]))
+        Booking = self.env['hotel.booking']
+        tomorrow = [('>=', end), ('<', end + timedelta(days=1))]
+        coming = Booking.search_count([('state', '=', 'confirmed'), *(('check_in', *limit) for limit in tomorrow)])
+        leaving = Booking.search_count([('state', 'in', ('confirmed', 'checked_in')), *(('check_out', *limit) for limit in tomorrow)])
+        return " ".join([
+            _("Tonight still: %s.", movements(len(arrivals), len(departures))) if arrivals or departures
+            else _("Everybody expected today is in."),
+            _("Tomorrow: %s.", movements(coming, leaving))])
+
+    @api.model
+    def find_stays(self, text):
+        """Stays and rooms for the command bar (Ctrl+K), by room number, guest, phone or booking reference: guests in the
+        house first, then the next to arrive, then the last who left."""
+        words = text.split()
+        if not words:
+            return {'bookings': [], 'rooms': []}
+        rooms = self.env['hotel.room'].search([('name', 'in', words)], limit=3)
+        numbers = set(rooms.mapped('name'))
+
+        def meaning(word):
+            """The number of a room is that room, never digits of a phone or reference: a step must not reach another guest."""
+            if word in numbers:
+                return Domain('line_ids.room_id.name', '=', word)
+            found = Domain('partner_id.name', 'ilike', word) | Domain('name', 'ilike', word)
+            return found | Domain('partner_id.phone', 'ilike', word) if len(word) > 4 else found
+
+        bookings = self.env['hotel.booking'].search(Domain.AND([
+            [('state', 'not in', ('cancelled', 'no_show'))],
+            *map(meaning, words)]), order='check_in desc', limit=60)
+        now = fields.Datetime.now()
+        rank = {'checked_in': 0, 'confirmed': 1, 'draft': 2, 'checked_out': 3}
+        bookings = bookings.sorted(lambda booking: (rank[booking.state], abs((booking.check_in or now) - now)))[:5]
+        return {
+            'bookings': [self._booking_row(booking) for booking in bookings],
+            'rooms': [{'id': room.id, 'name': room.name, 'type': room.room_type_id.name, 'occupancy': room.occupancy_state,
+                       'housekeeping': room.housekeeping_state}
+                      for room in rooms],
         }
 
     def _floor_plan(self, rooms, bookings):
@@ -247,6 +351,7 @@ class HotelFrontdesk(models.AbstractModel):
         figures = {
             'hotel': company.name,
             'currency_id': company.currency_id.id,
+            'sky': sky.day_sky(self.env, company, today),
             'occupancy': tonight['occupancy'],
             'occupancy_trend': {
                 'value': round(tonight['occupancy'] - last_night['occupancy'], 1), 'label': _("vs last night")},

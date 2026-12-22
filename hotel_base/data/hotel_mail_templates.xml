@@ -60,6 +60,16 @@
     <p style="margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #8f4796;">Booking confirmed</p>
     <h1 style="margin: 0 0 16px; font-family: 'Space Grotesk', 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 26px; line-height: 1.2; font-weight: 600; color: #16123a;">We look forward to welcoming you, <t t-out="object.partner_id.name or ''">Guest</t></h1>
     <p style="margin: 0 0 12px;">Thank you for choosing <t t-out="object.company_id.name or ''">our hotel</t>. Your booking is confirmed and your confirmation is attached.</p>
+    <t t-set="lantern" t-value="object._hotel_lantern()"/>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#14184e" style="margin: 20px 0; background-color: #14184e; background-image: linear-gradient(#0b1038, #2b2468 62%, #6a3f80); border-radius: 14px;">
+        <tr>
+            <td width="112" valign="middle" style="padding: 18px 0 18px 22px;"><img t-att-src="lantern['png']" t-att-alt="lantern['name']" width="90" height="135" style="display: block; width: 90px; height: 135px; border: 0;"/></td>
+            <td valign="middle" style="padding: 18px 22px; font-size: 14px; line-height: 1.6; color: #ddd6f3;">
+                <span style="font-family: 'Space Grotesk', 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 20px; font-weight: 600; color: #ffffff;" t-out="lantern['name']">The Coral Lotus</span><br/>
+                The lantern of your stay, and of no other. <t t-out="object._hotel_first_evening()">On your first evening the sun sets at 18:21.</t>
+            </td>
+        </tr>
+    </table>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin: 20px 0; border-collapse: collapse; background-color: #f8f5fa;">
         <tr t-foreach="object._hotel_mail_facts() + object._hotel_mail_money_facts()" t-as="fact">
             <td style="padding: 10px 16px; width: 34%; font-size: 14px; color: #5c567c; border-bottom: 1px solid #ece4f1;" t-out="fact[0]"/>
@@ -86,10 +96,10 @@
         <field name="body_html" type="html">
 <div>
     <t t-set="links" t-value="object._hotel_guest_links()"/>
-    <t t-set="hour" t-value="object.company_id.hotel_checkin_time"/>
-    <p style="margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #8f4796;">Before you arrive</p>
+    <t t-set="offers" t-value="object._hotel_mail_offers()"/>
+    <p style="margin: 0 0 8px; text-align: center;"><img t-att-src="object._hotel_lantern()['png']" width="120" height="180" alt="Your lantern" style="display: inline-block; width: 120px; height: 180px;"/></p>
     <h1 style="margin: 0 0 16px; font-family: 'Space Grotesk', 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 26px; line-height: 1.2; font-weight: 600; color: #16123a;">Your stay is almost here, <t t-out="object.partner_id.name or ''">Guest</t></h1>
-    <p style="margin: 0 0 12px;">Your room is ready from <strong t-out="'%02d:%02d' % (int(hour), round(hour % 1 * 60))">14:00</strong> on the day you arrive.</p>
+    <p style="margin: 0 0 12px;">Your room is ready from <strong t-out="format_datetime(object.check_in, tz=object.company_id.partner_id.tz, dt_format='HH:mm')">14:00</strong> on the day you arrive. This lantern is yours: no other booking has it, and it waits for you on your stay page.</p>
     <t t-if="links.get('checkin')">
         <p style="margin: 0 0 12px;">Save time at the desk: check in online now. Confirm your details, add your ID and sign the registration card, and the front desk only hands you your key.</p>
         <p style="margin: 24px 0;"><a t-att-href="links['checkin']" style="display: inline-block; padding: 14px 28px; border-radius: 10px; background-color: #ff9e7a; background-image: linear-gradient(100deg, #ffd07a, #ff9e7a 55%, #f2819d); color: #1a1038; font-weight: 600; text-decoration: none;">Check in online</a></p>
@@ -100,6 +110,16 @@
             <td style="padding: 10px 16px; font-size: 14px; font-weight: 600; border-bottom: 1px solid #ece4f1;" t-out="fact[1]"/>
         </tr>
     </table>
+    <t t-if="offers">
+        <h2 style="margin: 24px 0 8px; font-family: 'Space Grotesk', 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 18px; font-weight: 600; color: #16123a;">Free for your dates right now</h2>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin: 0 0 12px; border-collapse: collapse;">
+            <tr t-foreach="offers" t-as="offer">
+                <td style="padding: 12px 0; font-size: 14px; border-bottom: 1px solid #ece4f1;"><strong style="font-size: 16px; color: #16123a;" t-out="offer[0]"/><br/><t t-out="offer[1]"/></td>
+                <td style="padding: 12px 0 12px 16px; font-size: 16px; font-weight: 600; text-align: right; white-space: nowrap; border-bottom: 1px solid #ece4f1;" t-out="offer[2]"/>
+            </tr>
+        </table>
+        <p style="margin: 0 0 12px;">For your whole stay, tax included. <a t-attf-href="{{links['booking']}}#offers" style="color: #8f4796; font-weight: 600;">Add it on your stay page</a></p>
+    </t>
     <t t-if="object.company_id.hotel_directions">
         <h2 style="margin: 24px 0 8px; font-family: 'Space Grotesk', 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 18px; font-weight: 600; color: #16123a;">Finding us</h2>
         <p style="margin: 0 0 12px; white-space: pre-line;" t-out="object.company_id.hotel_directions"/>
@@ -122,10 +142,14 @@
         <field name="body_html" type="html">
 <div>
     <t t-set="company" t-value="object.company_id"/>
-    <t t-set="hour" t-value="company.hotel_checkout_time"/>
-    <p style="margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #8f4796;">Welcome</p>
+    <t t-set="links" t-value="object._hotel_guest_links()"/>
+    <p style="margin: 0 0 8px; text-align: center;"><img t-att-src="object._hotel_lantern()['png']" width="120" height="180" alt="Your lantern" style="display: inline-block; width: 120px; height: 180px;"/></p>
     <h1 style="margin: 0 0 16px; font-family: 'Space Grotesk', 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 26px; line-height: 1.2; font-weight: 600; color: #16123a;">Welcome to <t t-out="company.name or ''">our hotel</t>, <t t-out="object.partner_id.name or ''">Guest</t></h1>
     <p style="margin: 0 0 12px;"><t t-if="object.line_ids.room_id">You are in room <strong t-out="', '.join(object.line_ids.room_id.mapped('name'))">101</strong>. </t>We hope you feel at home.</p>
+    <t t-if="links.get('booking')">
+        <p style="margin: 0 0 12px;">Your stay page has the Wi-Fi, your bill and the way to reach us, and lets you stay longer or check out without a queue.</p>
+        <p style="margin: 24px 0;"><a t-att-href="links['booking']" style="display: inline-block; padding: 14px 28px; border-radius: 10px; background-color: #ff9e7a; background-image: linear-gradient(100deg, #ffd07a, #ff9e7a 55%, #f2819d); color: #1a1038; font-weight: 600; text-decoration: none;">Open my stay</a></p>
+    </t>
     <table t-if="company.hotel_wifi_name" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin: 20px 0; border-collapse: collapse; background-color: #191c58;">
         <tr>
             <td style="padding: 16px 20px; font-size: 14px; color: #c6bfe0;">Wi-Fi<br/><strong style="font-size: 17px; color: #ffffff;" t-out="company.hotel_wifi_name"/></td>
@@ -136,7 +160,7 @@
         <h2 style="margin: 24px 0 8px; font-family: 'Space Grotesk', 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 18px; font-weight: 600; color: #16123a;">Restaurant and bar</h2>
         <p style="margin: 0 0 12px; white-space: pre-line;" t-out="company.hotel_dining_hours"/>
     </t>
-    <p style="margin: 0 0 12px;">Check-out is until <strong t-out="'%02d:%02d' % (int(hour), round(hour % 1 * 60))">12:00</strong> on <t t-out="format_datetime(object.check_out, tz=company.partner_id.tz, dt_format='EEEE d MMMM')"/>.</p>
+    <p style="margin: 0 0 12px;">Check-out is until <strong t-out="format_datetime(object.check_out, tz=company.partner_id.tz, dt_format='HH:mm')">12:00</strong> on <t t-out="format_datetime(object.check_out, tz=company.partner_id.tz, dt_format='EEEE d MMMM')"/>.</p>
     <p style="margin: 0;">Need anything? Call the front desk<t t-if="company.phone"> on <t t-out="company.phone"/></t> or reply to this email.</p>
 </div>
         </field>
@@ -155,13 +179,14 @@
         <field name="body_html" type="html">
 <div>
     <t t-set="links" t-value="object._hotel_guest_links()"/>
-    <p style="margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #8f4796;">Thank you</p>
+    <p style="margin: 0 0 8px; text-align: center;"><img t-att-src="object._hotel_lantern()['png']" width="120" height="180" alt="Your lantern" style="display: inline-block; width: 120px; height: 180px;"/></p>
     <h1 style="margin: 0 0 16px; font-family: 'Space Grotesk', 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 26px; line-height: 1.2; font-weight: 600; color: #16123a;">Thank you for staying with us, <t t-out="object.partner_id.name or ''">Guest</t></h1>
     <p style="margin: 0 0 12px;">It was a pleasure to have you at <t t-out="object.company_id.name or ''">our hotel</t>. Your invoice for booking <t t-out="object.name or ''">BK/2026/00001</t> is attached.</p>
     <t t-if="links.get('review')">
         <p style="margin: 0 0 12px;">How was your stay? Two minutes of your time help us look after the next guests even better.</p>
         <p style="margin: 24px 0;"><a t-att-href="links['review']" style="display: inline-block; padding: 14px 28px; border-radius: 10px; background-color: #ff9e7a; background-image: linear-gradient(100deg, #ffd07a, #ff9e7a 55%, #f2819d); color: #1a1038; font-weight: 600; text-decoration: none;">Review my stay</a></p>
     </t>
+    <p t-if="links.get('booking')" style="margin: 0 0 12px;">Your lantern stays yours. <a t-attf-href="{{links['booking']}}#keepsake" style="color: #8f4796; font-weight: 600;">Make a postcard of it</a> with your dates and the sky over your stay.</p>
     <p style="margin: 0;">We hope to welcome you again soon.</p>
 </div>
         </field>
@@ -194,6 +219,30 @@
     <p t-elif="balance &gt; 0" style="margin: 0 0 12px;"><strong t-out="object._hotel_money(balance)"/> is due under the cancellation terms. We will contact you about it.</p>
     <p t-if="links.get('booking')" style="margin: 24px 0;"><a t-att-href="links['booking']" style="display: inline-block; padding: 14px 28px; border-radius: 10px; background-color: #ff9e7a; background-image: linear-gradient(100deg, #ffd07a, #ff9e7a 55%, #f2819d); color: #1a1038; font-weight: 600; text-decoration: none;">See my booking</a></p>
     <p style="margin: 0;">We hope to welcome you another time. Reply to this email if this is a mistake.</p>
+</div>
+        </field>
+    </record>
+
+    <record id="mail_template_hotel_lost_found" model="mail.template">
+        <field name="name">Hotel: We Found Your Item</field>
+        <field name="model_id" ref="model_hotel_lost_item"/>
+        <field name="subject">{{ object.company_id.name }} - We found it: {{ object.name }}</field>
+        <field name="email_from">{{ (object.company_id.email_formatted or user.email_formatted) }}</field>
+        <field name="partner_to">{{ object.partner_id.id }}</field>
+        <field name="lang">{{ object.partner_id.lang }}</field>
+        <field name="email_layout_xmlid">hotel_base.mail_layout_hotel</field>
+        <field name="auto_delete" eval="True"/>
+        <field name="description">Sent to the guest when an item they left behind was found</field>
+        <field name="body_html" type="html">
+<div>
+    <t t-set="lantern" t-value="object.booking_id._hotel_lantern()"/>
+    <p style="margin: 0 0 18px; text-align: center;">
+        <img t-att-src="lantern['png']" t-att-alt="lantern['name']" width="96" style="width: 96px; height: auto; border: 0;"/>
+        <br/><span style="font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #8f4796;" t-out="lantern['name']"/>
+    </p>
+    <h1 style="margin: 0 0 16px; font-family: 'Space Grotesk', 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 24px; line-height: 1.25; font-weight: 600; color: #16123a; text-align: center;">Safe with us: <t t-out="object.name">your item</t></h1>
+    <p style="margin: 0 0 12px;">Dear <t t-out="object.partner_id.name or ''">Guest</t>, we found it after your stay (<t t-out="object.booking_id.name"/>) and are keeping it for you<t t-if="object.keep_until"> until <strong t-out="format_date(object.keep_until)"/></t>.</p>
+    <p style="margin: 0;">Reply to this email and tell us whether you will pick it up or we should send it to you.</p>
 </div>
         </field>
     </record>

@@ -52,14 +52,14 @@
                         <img t-if="room.company_id.logo and not room.company_id.uses_default_logo" t-att-src="image_data_uri(room.company_id.logo)" t-att-alt="room.company_id.name"/>
                         <p t-else="" class="hrs-brand" t-out="room.company_id.name"/>
                     </div>
-                    <p class="hrs-title">In-room dining</p>
+                    <p class="hrs-title">How can we help?</p>
                     <span class="hrs-room">Room <t t-out="room.name"/></span>
                     <div class="hrs-qr"><img t-att-src="room._hotel_qr_image()" alt="QR code"/></div>
                     <p class="hrs-scan">
-                        Scan with your phone camera to order<t t-if="outlets"> from the <t t-out="' &amp; '.join(outlets)"/></t>.
+                        Scan with your phone camera for towels, a wake-up call, a taxi<t t-if="outlets">, and to order from the <t t-out="' &amp; '.join(outlets)"/></t>.
                     </p>
                     <div class="hrs-rule"/>
-                    <p class="hrs-fine">We bring it to your door and add it to your room bill. Ordering opens at check-in and closes at check-out.</p>
+                    <p class="hrs-fine">Follow it on your phone until it is at your door. The page opens at check-in and closes at check-out.</p>
                 </div>
             </t>
         </t>

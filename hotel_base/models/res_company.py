@@ -18,19 +18,47 @@ class ResCompany(models.Model):
     hotel_early_checkin_product_id = fields.Many2one('product.product', string="Early Check-in Charge")
     hotel_late_checkout_product_id = fields.Many2one('product.product', string="Late Check-out Charge")
     hotel_last_audit_date = fields.Date(string="Last Night Audit")
+    hotel_register_enabled = fields.Boolean(string="Register Foreign Guests", default=True)
+    hotel_register_name = fields.Char(string="Register Name", default="Form C", required=True)
+    hotel_register_hours = fields.Integer(
+        string="Register Within (hours)", default=24, help="Counted from check-in.")
     hotel_online_checkin_days = fields.Integer(
         string="Online Check-in Opens", default=3,
         help="Days before arrival when guests can check in online; the pre-arrival message goes out then.")
+    hotel_offer_upgrade = fields.Boolean(string="Better Room", default=True)
+    hotel_offer_upgrade_share = fields.Float(
+        string="Share of the Price Difference", default=60.0,
+        help="Guests pay this percentage of the difference between today's prices of the two room types.")
+    hotel_offer_early = fields.Boolean(string="Early Check-in", default=True)
+    hotel_offer_early_hour = fields.Float(string="Earliest Check-in", default=10.0)
+    hotel_offer_late = fields.Boolean(string="Late Check-out", default=True)
+    hotel_offer_late_hour = fields.Float(string="Latest Check-out", default=16.0)
+    hotel_offer_addons = fields.Boolean(
+        string="Breakfast and Extras", default=True, help="The services marked 'Website Add-on'.")
+    hotel_online_dates = fields.Boolean(
+        string="Change of Dates", default=True, help="Guests move or extend their stay on their stay page.")
+    hotel_online_checkout = fields.Boolean(string="Online Check-out", default=True)
+    hotel_latitude = fields.Float(related='partner_id.partner_latitude', readonly=False, string="Latitude")
+    hotel_longitude = fields.Float(related='partner_id.partner_longitude', readonly=False, string="Longitude")
     hotel_house_rules = fields.Text(string="House Rules", translate=True)
     hotel_directions = fields.Text(string="Directions", translate=True)
     hotel_wifi_name = fields.Char(string="Wi-Fi Network")
     hotel_wifi_password = fields.Char(string="Wi-Fi Password")
     hotel_dining_hours = fields.Text(string="Restaurant Hours", translate=True)
+    hotel_lost_keep_days = fields.Integer(
+        string="Keep Lost Items (days)", default=90, help="After this time the desk is reminded to return or dispose.")
     hotel_msg_confirmation = fields.Boolean(string="Booking Confirmation", default=True)
     hotel_msg_prearrival = fields.Boolean(string="Pre-arrival Message", default=True)
     hotel_msg_welcome = fields.Boolean(string="Welcome Message", default=True)
     hotel_msg_thankyou = fields.Boolean(string="Thank-you Message", default=True)
     hotel_msg_cancellation = fields.Boolean(string="Cancellation Note", default=True)
+    hotel_msg_unfinished = fields.Boolean(
+        string="Reminder of an Unfinished Booking", default=True,
+        help="Guests who gave their details on the website but did not pay get one email with a link back to their stay.")
+    hotel_unfinished_hours = fields.Integer(string="Send It After (hours)", default=2)
+    hotel_waitlist_hours = fields.Integer(
+        string="Waiting List Lead (hours)", default=4,
+        help="A guest on the waiting list who is told of a free room has this long before the next one is told.")
 
     hotel_owner_report_enabled = fields.Boolean(string="Daily Owner Report")
     hotel_owner_report_time = fields.Float(string="Owner Report Time", default=7.0)
@@ -61,6 +89,9 @@ class ResCompany(models.Model):
 
     def action_hotel_owner_report_send(self):
         return self.env['hotel.owner.report'].action_send_now()
+
+    _hotel_upgrade_share_range = models.Constraint(
+        'CHECK(hotel_offer_upgrade_share BETWEEN 1 AND 100)', "The share of the price difference goes from 1 to 100%.")
 
     @api.constrains('hotel_owner_report_emails')
     def _check_hotel_owner_report_emails(self):

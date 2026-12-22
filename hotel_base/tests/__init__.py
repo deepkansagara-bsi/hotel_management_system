@@ -6,3 +6,5 @@ from . import test_channel
 from . import test_owner_report
 from . import test_documents
 from . import test_brand
+from . import test_foreign_guest
+from . import test_request

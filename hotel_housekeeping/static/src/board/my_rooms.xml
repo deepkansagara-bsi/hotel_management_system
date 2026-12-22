@@ -7,6 +7,9 @@
                     <span class="o_hkp_eyebrow" t-esc="today"/>
                     <h1>My rooms today</h1>
                     <span class="o_hkp_name" t-esc="state.data.name"/>
+                    <button type="button" class="o_hkp_found_top" t-on-click="() => this.state.found = { card: false }">
+                        <i class="fa fa-search"/>Found something
+                    </button>
                     <button type="button" class="o_hkp_refresh" aria-label="Refresh" t-on-click="load"><i class="fa fa-refresh"/></button>
                 </div>
                 <div class="o_hkp_progress" t-att-aria-label="progress.done + ' of ' + progress.total + ' rooms cleaned'">
@@ -40,6 +43,7 @@
 
             <main class="o_hkp_main">
                 <t t-if="state.tab === 'mine'">
+                    <TeamRequests team="'housekeeping'"/>
                     <section t-foreach="sections" t-as="section" t-key="section.key" t-attf-class="o_hkp_section o_hkp_g_{{ section.key }}">
                         <h2>
                             <i t-attf-class="fa {{ section.icon }}"/>
@@ -92,6 +96,16 @@
                 </t>
             </main>
 
+            <div t-if="state.receipt" class="o_hkp_receipt" role="status">
+                <i class="fa fa-check-circle"/>
+                <span t-esc="state.receipt.text"/>
+                <button t-if="state.receipt.token" type="button" t-on-click="undoSale">Undo</button>
+            </div>
+
+            <RoomSaleSheet t-if="state.sale" card="state.sale.card" kind="state.sale.kind" items="state.data.catalog[state.sale.kind]"
+                           currencyId="state.data.currency_id" close="() => this.state.sale = null" send.bind="sendSale"/>
+            <FoundSheet t-if="state.found" card="state.found.card || undefined" close="() => this.state.found = null" save.bind="saveFind"/>
+
             <div t-if="state.issue" class="o_hkp_sheet_backdrop" t-on-click.self="closeIssue">
                 <form class="o_hkp_sheet" role="dialog" aria-modal="true" t-on-submit.prevent="sendIssue">
                     <header>
@@ -133,6 +147,7 @@
         <article t-attf-class="o_hkp_card o_hkp_g_{{ card.group }} o_hkp_{{ card.state }} {{ card.id === nextId ? 'o_hkp_next' : '' }} {{ card.dnd ? 'o_hkp_dnd' : '' }}">
             <div class="o_hkp_head">
                 <div class="o_hkp_room"><small>Room</small><strong t-esc="card.room"/></div>
+                <img t-if="card.lantern" class="o_hkp_lantern" t-att-src="card.lantern" alt="The guest's lantern"/>
                 <div class="o_hkp_what">
                     <div class="o_hkp_task"><t t-esc="card.type"/></div>
                     <div class="o_hkp_sub"><t t-esc="card.floor"/> · <t t-esc="card.room_type"/></div>
@@ -151,6 +166,15 @@
             </div>
 
             <p t-if="card.note" class="o_hkp_note"><i class="fa fa-sticky-note-o"/><t t-esc="card.note"/></p>
+
+            <div class="o_hkp_extras">
+                <button t-foreach="saleKinds" t-as="kind" t-key="kind.key" type="button"
+                        t-on-click="() => this.state.sale = { card, kind: kind.key }">
+                    <i t-attf-class="fa {{ kind.icon }}"/><t t-esc="kind.title"/>
+                </button>
+                <button type="button" t-on-click="() => this.state.found = { card }"><i class="fa fa-search"/>Found</button>
+            </div>
+            <p t-if="card.counted" class="o_hkp_counted"><i class="fa fa-check"/>Counted: <t t-esc="card.counted"/></p>
 
             <t t-if="state.tab === 'mine'">
                 <button t-if="card.checklist.length" type="button" class="o_hkp_checktoggle" t-att-aria-expanded="isOpen(card)"

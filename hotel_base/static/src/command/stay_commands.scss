@@ -1,0 +1,23 @@
+// Stays and rooms in the command bar (Ctrl+K)
+.o_hms_command {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    align-items: center;
+    gap: 14px;
+    padding: 7px 24px;
+
+    b { font-weight: 600; }
+    small { display: block; overflow: hidden; color: var(--hms-text-muted); text-overflow: ellipsis; white-space: nowrap; }
+    &_mark {
+        position: relative;
+        display: grid;
+        place-items: center;
+        height: 42px;
+        border-radius: 10px;
+        color: var(--hms-primary);
+        background: var(--hms-primary-soft);
+        &:has(img) { background: var(--hms-night-raised); }
+        img { height: 40px; }
+        img + .fa { position: absolute; right: -6px; bottom: -3px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px var(--hms-border); font-size: .66rem; }
+    }
+}

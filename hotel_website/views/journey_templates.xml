@@ -2,28 +2,19 @@
 <odoo>
     <!-- Home page: a guest's whole stay. Twelve pictures with text. Closed it is one picture and a button;
          opened, static/src/js/journey.js tells the stay in live 3D as the visitor scrolls.
-         Room, floor, price and tax come from the hotel's own records, the guest is an example. ``room_types``, ``stay`` -->
+         Room, floor, price and tax come from the hotel's own records, the guest is an example. ``room_types``, ``stay``, ``example`` -->
     <template id="journey">
-        <t t-set="kinds" t-value="room_types.filtered('room_ids').sorted('list_price')"/>
-        <!-- The film is set in a room with one large bed: the best of those that is not a suite -->
-        <t t-set="kind" t-value="(kinds.filtered(lambda kind: kind.bed_type != 'twin' and kind.size_sqm &lt; 45) or kinds)[-1:]"/>
+        <t t-set="kind" t-value="example.get('kind')"/>
+        <t t-set="room" t-value="example.get('room')"/>
         <t t-set="floors" t-value="room_types.room_ids.floor_id.sorted(lambda floor: (floor.sequence, floor.id))"/>
-        <t t-set="room" t-value="kind.room_ids.sorted(lambda r: (r.floor_id.sequence, r.name))[-1:]"/>
         <section t-if="room" class="hw-section hw-journey" data-name="Your stay, start to finish" t-att-data-scenes="scenes"
                  t-att-data-sign="website.name" t-att-data-place="hotel_company.partner_id.city" t-att-data-room="room.name"
                  t-att-data-rooms="','.join((room.floor_id.room_ids - room)[:4].mapped('name'))"
                  t-att-data-floor="floors.ids.index(room.floor_id.id) + 1 if room.floor_id in floors else 1" t-att-data-floors="len(floors) or 1"
                  t-att-data-bed="kind.bed_type" t-att-data-size="kind.size_sqm">
-            <t t-set="nights" t-value="2"/>
-            <t t-set="company" t-value="kind.company_id"/>
+            <t t-set="nights" t-value="example['nights']"/>
             <t t-set="has_pos" t-value="'pos_charge_amount' in env['hotel.booking']._fields"/>
             <t t-set="has_tasks" t-value="'hotel.housekeeping.task' in env"/>
-            <t t-set="stay_bill" t-value="kind.product_id.taxes_id.compute_all(kind.list_price, company.currency_id, nights)"/>
-            <t t-set="dinner_bill" t-value="company.account_sale_tax_id.compute_all(max(round(kind.list_price * 0.15), 1), company.currency_id)"/>
-            <t t-set="breakfast_bill" t-value="company.account_sale_tax_id.compute_all(max(round(kind.list_price * 0.08), 1), company.currency_id)"/>
-            <t t-set="bills" t-value="(stay_bill, dinner_bill, breakfast_bill)"/>
-            <t t-set="tax" t-value="sum(bill['total_included'] - bill['total_excluded'] for bill in bills)"/>
-            <t t-set="total" t-value="sum(bill['total_included'] for bill in bills)"/>
             <t t-set="reference" t-value="'BK/%s/00042' % datetime.date.today().year"/>
             <div class="hw-journey__wrap">
                 <div class="row align-items-end mb-4 hw-rise">
@@ -51,11 +42,12 @@
                                 <dt>Booking</dt><dd t-out="reference"/>
                                 <dt>Room</dt><dd><t t-out="room.name"/>, <t t-out="kind.name"/></dd>
                                 <dt>Price</dt><dd><t t-out="nights"/> nights at <t t-out="stay.money(kind.list_price)"/></dd>
-                                <dt>Confirmation</dt><dd>Sent by email</dd>
+                                <dt>Confirmation</dt><dd>By email, with the guest's own lantern</dd>
                             </t>
                             <t t-call="hotel_website.journey_step" number="3" title.translate="Bags" tag.translate="ID recorded" alt.translate="The bellhop lifts the suitcase on to a brass luggage trolley" text.translate="The bellhop takes your suitcase and leads the way. You carry nothing.">
                                 <dt>Guest</dt><dd>Maya Fernandes</dd>
                                 <dt>ID</dt><dd>Passport, number on file</dd>
+                                <dt>Guest from abroad</dt><dd>Added to the register</dd>
                                 <dt>Check-in</dt><dd>Allowed only with an ID number</dd>
                             </t>
                             <t t-call="hotel_website.journey_step" number="4" title.translate="Lift" tag.translate="Room held" alt.translate="Guest and bellhop ride up in a mirrored lift with lit onyx walls" text.translate="Brass doors, onyx walls, and up to your floor with the bags beside you.">
@@ -68,15 +60,15 @@
                                 <dt>Room <t t-out="room.name"/></dt><dd>Occupied</dd>
                                 <dt>Night charge</dt><dd>Added every night</dd>
                             </t>
-                            <t t-call="hotel_website.journey_step" number="6" title.translate="Sea view" tag.translate="In house" alt.translate="The guest stands at the balcony rail and watches the sun go down over the bay" text.translate="Step out on the balcony as the sun goes down. There is nothing left to arrange.">
+                            <t t-call="hotel_website.journey_step" number="6" title.translate="Sea view" tag.translate="In house" alt.translate="The guest stands at the balcony rail and watches the sun go down over the bay" text.translate="Step out on the balcony as the sun goes down. If you need anything, tap it on your phone and see who is bringing it.">
                                 <dt>Front desk</dt><dd>Maya Fernandes, in house</dd>
                                 <dt>Departure</dt><dd>In <t t-out="nights"/> nights</dd>
-                                <dt>Her booking page</dt><dd>Stay, bill and documents</dd>
+                                <dt>Her booking page</dt><dd>Requests, bill and dates</dd>
                             </t>
                             <t t-call="hotel_website.journey_step" number="7" title.translate="Dinner" tag.translate="On the room" alt.translate="The guest is served at a table by the arch, with the moonlit sea behind her" text.translate="Your table is by the arch, with the sea behind you. Dinner goes on the room bill, so there is nothing to pay now.">
                                 <dt t-if="has_pos">Restaurant till</dt><dt t-else="">Added by</dt><dd><t t-if="has_pos">Charge to room <t t-out="room.name"/></t><t t-else="">The front desk</t></dd>
-                                <dt>Dinner</dt><dd t-out="stay.money(dinner_bill['total_excluded'])"/>
-                                <dt>With tax</dt><dd t-out="stay.money(dinner_bill['total_included'], exact=True)"/>
+                                <dt>Dinner</dt><dd t-out="stay.money(example['dinner']['total_excluded'])"/>
+                                <dt>With tax</dt><dd t-out="stay.money(example['dinner']['total_included'], exact=True)"/>
                             </t>
                             <t t-call="hotel_website.journey_step" number="8" title.translate="Night" tag.translate="Night audit" alt.translate="The moon stands over the bay and lights a path across the water" text.translate="Two nights pass over the bay. While you sleep, the hotel closes each day by itself.">
                                 <dt>Room nights</dt><dd><t t-out="nights"/> on the bill</dd>
@@ -86,25 +78,27 @@
                             <t t-call="hotel_website.journey_step" number="9" title.translate="Breakfast" tag.translate="On the room" alt.translate="A waiter lifts the silver cover from breakfast in the room, with the morning sky outside" text.translate="Call down and breakfast comes to your door. It goes on the same bill.">
                                 <dt>Ordered</dt><dd>By telephone</dd>
                                 <t t-if="has_pos"><dt>Or online</dt><dd>Code in the room</dd></t>
-                                <dt>Breakfast</dt><dd t-out="stay.money(breakfast_bill['total_excluded'])"/>
-                                <dt>With tax</dt><dd t-out="stay.money(breakfast_bill['total_included'], exact=True)"/>
+                                <dt>Breakfast</dt><dd t-out="stay.money(example['breakfast']['total_excluded'])"/>
+                                <dt>With tax</dt><dd t-out="stay.money(example['breakfast']['total_included'], exact=True)"/>
                             </t>
-                            <t t-call="hotel_website.journey_step" number="10" title.translate="Check out" tag.translate="Checked Out" alt.translate="The guest settles the bill at the desk, the suitcase packed beside her" text.translate="One bill for everything: the room, dinner and breakfast. You pay once and leave.">
-                                <dt>Room, <t t-out="nights"/> nights</dt><dd t-out="stay.money(stay_bill['total_excluded'], exact=True)"/>
-                                <dt>Dinner</dt><dd t-out="stay.money(dinner_bill['total_excluded'], exact=True)"/>
-                                <dt>Breakfast</dt><dd t-out="stay.money(breakfast_bill['total_excluded'], exact=True)"/>
-                                <t t-if="tax"><dt>Tax</dt><dd t-out="stay.money(tax, exact=True)"/></t>
-                                <dt class="is-total">Paid</dt><dd class="is-total" t-out="stay.money(total, exact=True)"/>
+                            <t t-call="hotel_website.journey_step" number="10" title.translate="Check out" tag.translate="Checked Out" alt.translate="The guest settles the bill at the desk, the suitcase packed beside her" text.translate="One bill for everything: the room, dinner and breakfast. You pay once and leave, at the desk or on your phone.">
+                                <dt>Room, <t t-out="nights"/> nights</dt><dd t-out="stay.money(example['stay']['total_excluded'], exact=True)"/>
+                                <dt>Dinner</dt><dd t-out="stay.money(example['dinner']['total_excluded'], exact=True)"/>
+                                <dt>Breakfast</dt><dd t-out="stay.money(example['breakfast']['total_excluded'], exact=True)"/>
+                                <t t-if="example['tax']"><dt>Tax</dt><dd t-out="stay.money(example['tax'], exact=True)"/></t>
+                                <dt class="is-total">Paid</dt><dd class="is-total" t-out="stay.money(example['total'], exact=True)"/>
                                 <dt>Invoice</dt><dd>Posted</dd>
                             </t>
                             <t t-call="hotel_website.journey_step" number="11" title.translate="Goodbye" tag.translate="Thank you" alt.translate="The bellhop and the receptionist wave from the porch as the car leaves at dawn" text.translate="Your car is at the door and the team waves you off. A thank-you email is already on its way.">
                                 <dt>Thank-you email</dt><dd>Sent at check-out</dd>
+                                <dt>Something forgotten</dt><dd>Reported on her booking page</dd>
                                 <dt>Review</dt><dd>One link in the email</dd>
                                 <dt>Guest record</dt><dd>Kept for the next stay</dd>
                             </t>
                             <t t-call="hotel_website.journey_step" number="12" title.translate="Ready again" tag.translate="Available" alt.translate="The housekeeper smooths the bed for the next guest" text.translate="The bed is made and the door closes. The room can be booked again. The next stay could be yours." link="'/book'">
                                 <t t-if="has_tasks"><dt>Cleaning task</dt><dd>Done</dd><dt>Second look</dt><dd>Inspected</dd></t>
                                 <dt>Room <t t-out="room.name"/></dt><dd>Free to book</dd>
+                                <dt>Waiting list</dt><dd>First in line gets an email</dd>
                             </t>
                         </ol>
                         <div class="hw-journey__bar">

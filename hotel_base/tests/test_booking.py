@@ -403,10 +403,13 @@ class TestBooking(TransactionCase):
         self.guest.hotel_nationality_id = country if country != self.company.country_id else self.env.ref('base.de')
         Report = self.env['ir.actions.report']
         for report in ('report_hotel_booking_confirmation', 'report_hotel_registration_card',
-                       'report_hotel_bill', 'report_hotel_foreign_guests'):
+                       'report_hotel_bill'):
             html = Report._render_qweb_html(f'hotel_base.{report}', booking.ids)[0]
             self.assertIn(booking.name.encode(), html)
         self.assertIn(b'hotel_bill_extra_charges', Report._render_qweb_html('hotel_base.report_hotel_bill', booking.ids)[0])
+        record = booking.foreign_guest_ids
+        for report in ('report_hotel_form_c', 'report_hotel_foreign_guests'):
+            self.assertIn(booking.name.encode(), Report._render_qweb_html(f'hotel_base.{report}', record.ids)[0])
         html = Report._render_qweb_html('hotel_base.report_night_audit', [], data={'audit_date': str(self.today)})[0]
         self.assertIn(b'Day Close', html)
 

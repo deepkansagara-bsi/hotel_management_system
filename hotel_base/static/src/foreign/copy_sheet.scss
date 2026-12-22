@@ -1,0 +1,47 @@
+// The sheet takes the page's width; without it, a size container shrinks to nothing inside a field
+.o_field_widget.o_field_hotel_copy_sheet { display: block; width: 100%; }
+.o_hms_sheet {
+    container-type: inline-size;
+    &_head {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        gap: .5rem 1.5rem;
+        margin-bottom: 1.25rem;
+        p { margin: 0; color: var(--bs-secondary-color); }
+    }
+    &_count { font-weight: 600; font-variant-numeric: tabular-nums; }
+    &_bar {
+        grid-column: 1 / -1;
+        height: 4px;
+        border-radius: 4px;
+        overflow: hidden;
+        background: var(--bs-border-color);
+        span { display: block; height: 100%; transform-origin: left; background: linear-gradient(90deg, #ffc27a, #c2476f); transition: transform .35s ease; }
+    }
+    &_groups { display: grid; gap: 1.5rem 2rem; }
+    h3 { font-size: .8125rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--bs-secondary-color); margin-bottom: .5rem; }
+    &_row {
+        display: grid;
+        grid-template-columns: minmax(8rem, 12rem) 1fr 1.25rem;
+        align-items: center;
+        gap: .75rem;
+        width: 100%;
+        min-height: 2.75rem;
+        padding: .4rem .75rem;
+        margin-bottom: .25rem;
+        text-align: start;
+        color: inherit;
+        background: transparent;
+        border: 1px solid var(--bs-border-color);
+        border-radius: 10px;
+        &:hover:not(:disabled) { border-color: #714b68; background: rgba(113, 75, 104, .07); }
+        &:focus-visible { outline: 3px solid #714b68; outline-offset: 1px; }
+        &:disabled { border: 1px dashed rgba(113, 75, 104, .4); .o_hms_sheet_value { color: var(--bs-danger-text-emphasis); font-weight: 400; } .fa { visibility: hidden; } }
+        &.is-copied { border-color: var(--bs-success); background: rgba(25, 135, 84, .08); .fa { color: var(--bs-success); } }
+    }
+    &_label { color: var(--bs-secondary-color); }
+    &_value { font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+}
+@container (min-width: 820px) { .o_hms_sheet_groups { grid-template-columns: 1fr 1fr; } }
+@media (prefers-reduced-motion: reduce) { .o_hms_sheet_bar span { transition: none; } }

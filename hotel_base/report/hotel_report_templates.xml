@@ -326,9 +326,11 @@
                         <th>Guests</th>
                         <td><t t-out="doc.adults"/> adults, <t t-out="doc.children"/> children</td>
                     </tr>
-                    <tr t-if="doc.guest_names">
+                    <tr t-if="doc.guest_ids">
                         <th>Other Guests</th>
-                        <td colspan="3"><span t-field="doc.guest_names"/></td>
+                        <td colspan="3">
+                            <div t-foreach="doc.guest_ids" t-as="other"><t t-out="other.name"/><t t-if="other.hotel_nationality_id"> (<t t-out="other.hotel_nationality_id.name"/>)</t></div>
+                        </td>
                     </tr>
                     <tr>
                         <th>Rate Plan</th>
@@ -559,46 +561,70 @@
         </t>
     </template>
 
-    <!-- Foreign guest register (Form-C data) -->
+    <!-- One foreign guest, in the order the government portal asks -->
+    <template id="report_hotel_form_c">
+        <t t-call="web.html_container">
+            <t t-set="hms_internal" t-value="True"/>
+            <t t-foreach="docs" t-as="doc">
+                <t t-set="company" t-value="doc.company_id"/>
+                <t t-call="web.external_layout">
+                    <div class="page">
+                        <h2><t t-out="company.hotel_register_name"/> <small class="text-muted" t-out="doc.booking_id.name"/></h2>
+                        <p class="text-muted">Registration of a foreign guest.
+                            <t t-if="doc.submitted_on">Typed into the government portal on <span t-field="doc.submitted_on" t-options="{'widget': 'datetime', 'format': 'd MMM y, HH:mm'}"/>, reference <strong t-out="doc.submitted_ref"/>.</t>
+                            <t t-elif="doc.due">To be typed into the government portal by <span t-field="doc.due" t-options="{'widget': 'datetime', 'format': 'd MMM y, HH:mm'}"/>.</t>
+                        </p>
+                        <table class="table table-sm table-bordered mb-0" style="font-size: 12px;">
+                            <t t-foreach="doc.sheet" t-as="group">
+                                <tr class="table-light"><th colspan="2" t-out="group['group']"/></tr>
+                                <tr t-foreach="group['rows']" t-as="row">
+                                    <td class="w-25" t-out="row['label']"/>
+                                    <td t-out="row['value']"/>
+                                </tr>
+                            </t>
+                        </table>
+                        <div class="row mt-3">
+                            <div class="col-6"><div style="height: 34px;"/><div class="border-top pt-1">Guest Signature</div></div>
+                            <div class="col-6"><div style="height: 34px;"/><div class="border-top pt-1">For <t t-out="company.name"/></div></div>
+                        </div>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+
+    <!-- The register: every foreign guest of the chosen records, one line each -->
     <template id="report_hotel_foreign_guests">
         <t t-call="web.html_container">
             <t t-set="company" t-value="docs.company_id[:1] or res_company"/>
             <t t-set="hms_internal" t-value="True"/>
-            <t t-set="foreign" t-value="docs.filtered(lambda b: b.partner_id.hotel_nationality_id and b.partner_id.hotel_nationality_id != b.company_id.country_id)"/>
             <t t-call="web.external_layout">
                 <div class="page">
-                    <h2>Foreign Guest Register (Form-C)</h2>
-                    <p t-if="not foreign" class="text-muted">No foreign guests in the selected bookings.</p>
-                    <table t-else="" class="table table-sm table-bordered small">
+                    <h2>Foreign Guest Register (<t t-out="company.hotel_register_name"/>)</h2>
+                    <p t-if="not docs" class="text-muted">No foreign guests to show.</p>
+                    <table t-else="" class="table table-sm table-bordered" style="font-size: 11px;">
                         <thead>
                             <tr>
-                                <th>Booking</th>
+                                <th>Room / Booking</th>
                                 <th>Guest</th>
-                                <th>Nationality</th>
-                                <th>Date of Birth</th>
-                                <th>Passport No.</th>
-                                <th>Visa No.</th>
-                                <th>Visa Expiry</th>
-                                <th>Arrival</th>
-                                <th>Departure</th>
-                                <th>Room(s)</th>
-                                <th>Home Address</th>
+                                <th>Passport</th>
+                                <th>Visa</th>
+                                <th>Arrived / Leaves</th>
+                                <th>From / To</th>
+                                <th>Address at home</th>
+                                <th>Registered</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <tr t-foreach="foreign" t-as="booking">
-                                <t t-set="guest" t-value="booking.partner_id"/>
-                                <td t-out="booking.name"/>
-                                <td t-out="guest.name"/>
-                                <td t-out="guest.hotel_nationality_id.name"/>
-                                <td><span t-field="guest.hotel_birthdate" t-options="{'widget': 'date', 'format': 'EEE d MMM y'}"/></td>
-                                <td t-out="guest.hotel_passport_number or guest.hotel_id_number"/>
-                                <td t-out="guest.hotel_visa_number"/>
-                                <td><span t-field="guest.hotel_visa_expiry" t-options="{'widget': 'date', 'format': 'EEE d MMM y'}"/></td>
-                                <td><span t-field="booking.check_in" t-options="{'widget': 'datetime', 'format': 'EEE d MMM y, HH:mm'}"/></td>
-                                <td><span t-field="booking.check_out" t-options="{'widget': 'datetime', 'format': 'EEE d MMM y, HH:mm'}"/></td>
-                                <td t-out="', '.join(booking.line_ids.room_id.mapped('name'))"/>
-                                <td><div t-field="booking.partner_id" t-options='{"widget": "contact", "fields": ["address"], "no_marker": True}'/></td>
+                            <tr t-foreach="docs.sorted('arrived_on')" t-as="doc">
+                                <td><t t-out="doc.room_names"/><br/><t t-out="doc.booking_id.name"/></td>
+                                <td><strong t-out="doc.partner_id.name"/><br/><t t-out="doc.nationality_id.name"/><br/><t t-out="doc._hotel_value('sex')"/> <t t-out="doc._hotel_value('birthdate')"/></td>
+                                <td><t t-out="doc.passport_number"/><br/><t t-out="doc.passport_place"/><br/><t t-out="doc._hotel_value('passport_expiry')"/></td>
+                                <td><t t-out="doc._hotel_value('visa_type')"/><br/><t t-out="doc.visa_number"/><br/><t t-out="doc._hotel_value('visa_expiry')"/></td>
+                                <td><t t-out="doc._hotel_value('arrived_on')"/><br/><t t-out="doc._hotel_value('departure')"/></td>
+                                <td><t t-out="doc.arrived_from"/><br/><t t-out="doc.next_destination"/></td>
+                                <td><t t-out="doc.home_address"/><br/><t t-out="doc.local_contact"/></td>
+                                <td><t t-if="doc.submitted_on"><t t-out="doc.submitted_ref"/><br/><t t-out="doc._hotel_value('submitted_on')"/></t><t t-else="">Not yet</t></td>
                             </tr>
                         </tbody>
                     </table>

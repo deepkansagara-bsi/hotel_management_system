@@ -6,7 +6,8 @@ from odoo.addons.hotel_pos.models.pos_order import MAX_QTY, hotel_money
 
 
 class HotelRoomService(http.Controller):
-    """Phone menu opened from a room's QR card. The room comes only from the signed token in the address."""
+    """The room's page on the guest's phone, opened from its QR card: requests, food and drinks. The room comes only from
+    the signed token in the address."""
 
     def _room(self, token):
         room = request.env['hotel.room']._hotel_from_qr_token(token)
@@ -50,7 +51,7 @@ class HotelRoomService(http.Controller):
         try:
             room = self._room(token)
             company = room.company_id
-            room._hotel_room_service_booking()
+            booking = room._hotel_room_service_booking()
         except UserError as error:
             return request.render('hotel_pos.room_service_closed', {'company': company, 'message': error.args[0]}, status=403)
         outlets = request.env['pos.order']._hotel_room_service_outlets(company)
@@ -59,6 +60,9 @@ class HotelRoomService(http.Controller):
             'company': company,
             'room': room,
             'token': token,
+            'lantern': booking._hotel_lantern(),
+            'requests': booking._hotel_request_page(room),
+            'requests_url': f'/room-service/{token}/requests',
             'outlets': [{
                 'id': config.id,
                 'name': config.name,
@@ -78,3 +82,22 @@ class HotelRoomService(http.Controller):
         config = request.env['pos.config'].sudo().browse(outlet_id if isinstance(outlet_id, int) else 0).exists()
         request.env['pos.order']._hotel_room_service_create(room, config, items, note, uuid)
         return self._orders(room)
+
+    @http.route('/room-service/<string:token>/requests', type='jsonrpc', auth='public')
+    def room_requests(self, token):
+        room = self._room(token)
+        return room._hotel_room_service_booking()._hotel_request_page(room)
+
+    @http.route('/room-service/<string:token>/requests/submit', type='jsonrpc', auth='public')
+    def room_request_submit(self, token, type_id, quantity=1, note='', wanted_at=None, **_kwargs):
+        room = self._room(token)
+        booking = room._hotel_room_service_booking()
+        booking._hotel_request_submit(type_id, quantity, note, wanted_at, room, source='qr')
+        return booking._hotel_request_page(room)
+
+    @http.route('/room-service/<string:token>/requests/cancel', type='jsonrpc', auth='public')
+    def room_request_cancel(self, token, request_id):
+        room = self._room(token)
+        booking = room._hotel_room_service_booking()
+        booking._hotel_request_cancel(request_id)
+        return booking._hotel_request_page(room)

@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="hotel_housekeeping.RoomSaleSheet">
+        <div class="o_hkp_sheet_backdrop" t-on-click.self="props.close">
+            <form class="o_hkp_sheet o_hkp_sale" role="dialog" aria-modal="true" t-on-submit.prevent="send"
+                  t-att-aria-label="kinds[props.kind].title">
+                <header>
+                    <div>
+                        <small><t t-esc="kinds[props.kind].title"/></small>
+                        <h3>Room <t t-esc="props.card.room"/></h3>
+                    </div>
+                    <img t-if="props.card.lantern" class="o_hkp_lantern" t-att-src="props.card.lantern" alt="The guest's lantern"/>
+                    <button type="button" class="o_hkp_close" aria-label="Close" t-on-click="props.close"><i class="fa fa-times"/></button>
+                </header>
+                <p t-if="!props.card.in_house" class="o_hkp_note"><i class="fa fa-info-circle"/>The guest has left. It is saved and the front desk is told.</p>
+                <p t-if="props.card.counted" class="o_hkp_note"><i class="fa fa-check"/>Already counted today: <t t-esc="props.card.counted"/></p>
+                <p t-else="" class="o_hkp_muted" t-esc="kinds[props.kind].hint"/>
+                <p t-if="!props.items.length" class="o_hkp_muted">Nothing is set up here yet. A manager adds the items under Configuration.</p>
+                <div class="o_hkp_tiles">
+                    <div t-foreach="props.items" t-as="item" t-key="item.id" t-attf-class="o_hkp_tile {{ count(item) ? 'o_hkp_picked' : '' }}">
+                        <button type="button" class="o_hkp_add" t-on-click="() => this.add(item, 1)"
+                                t-attf-aria-label="Add one {{ item.name }}">
+                            <img t-if="item.image" t-att-src="item.image" alt="" loading="lazy"/>
+                            <i t-else="" t-attf-class="fa {{ kinds[props.kind].icon }}"/>
+                            <span t-esc="item.name"/>
+                            <small t-esc="money(price(item))"/>
+                        </button>
+                        <t t-if="count(item)">
+                            <b class="o_hkp_count" aria-live="polite" t-esc="count(item)" t-key="count(item)"/>
+                            <button type="button" class="o_hkp_less" t-attf-aria-label="One less {{ item.name }}"
+                                    t-on-click="() => this.add(item, -1)"><i class="fa fa-minus"/></button>
+                        </t>
+                    </div>
+                </div>
+                <footer>
+                    <button type="submit" class="o_hkp_primary" t-att-disabled="!pieces">
+                        <t t-if="pieces"><i class="fa fa-check"/>Add <t t-esc="pieces"/> · <t t-esc="money(total)"/></t>
+                        <t t-else="">Nothing picked yet</t>
+                    </button>
+                </footer>
+            </form>
+        </div>
+    </t>
+
+    <t t-name="hotel_housekeeping.FoundSheet">
+        <div class="o_hkp_sheet_backdrop" t-on-click.self="props.close">
+            <form class="o_hkp_sheet o_hkp_found" role="dialog" aria-modal="true" aria-label="Found something" t-on-submit.prevent="save">
+                <header>
+                    <div>
+                        <small>Lost and found</small>
+                        <h3><t t-if="props.card">Found in room <t t-esc="props.card.room"/></t><t t-else="">Found something</t></h3>
+                    </div>
+                    <button type="button" class="o_hkp_close" aria-label="Close" t-on-click="props.close"><i class="fa fa-times"/></button>
+                </header>
+                <label t-attf-class="o_hkp_camera {{ state.photo ? 'o_hkp_shot' : '' }}">
+                    <input type="file" accept="image/*" capture="environment" t-on-change="onPhoto"/>
+                    <img t-if="state.photo" t-att-src="state.photo.url" alt="Photo of the item"/>
+                    <i t-else="" class="fa fa-camera"/>
+                    <span t-if="state.busy">Preparing photo…</span>
+                    <span t-elif="state.photo">Take it again</span>
+                    <span t-else="">Take a photo</span>
+                </label>
+                <div class="o_hkp_presets" role="radiogroup" aria-label="What is it?">
+                    <button t-foreach="finds" t-as="find" t-key="find.category" type="button" role="radio"
+                            t-att-aria-checked="state.category === find.category" t-att-class="{ active: state.category === find.category }"
+                            t-on-click="() => this.state.category = find.category">
+                        <i t-attf-class="fa {{ find.icon }}"/><t t-esc="find.label"/>
+                    </button>
+                </div>
+                <input type="text" class="form-control" maxlength="80" placeholder="Name it, e.g. black reading glasses (optional)"
+                       aria-label="What is it?" t-model="state.name"/>
+                <input t-if="!props.card" type="text" class="form-control" maxlength="80" placeholder="Room number or place"
+                       aria-label="Room number or place" t-model="state.room"/>
+                <div class="o_hkp_presets" role="radiogroup" aria-label="Where do you put it?">
+                    <span>Kept at</span>
+                    <button t-foreach="places" t-as="place" t-key="place_index" type="button" role="radio"
+                            t-att-aria-checked="state.location === place" t-att-class="{ active: state.location === place }"
+                            t-on-click="() => this.state.location = place" t-esc="place"/>
+                </div>
+                <footer>
+                    <button type="submit" class="o_hkp_primary" t-att-disabled="state.busy"><i class="fa fa-check"/>Save</button>
+                </footer>
+            </form>
+        </div>
+    </t>
+</templates>

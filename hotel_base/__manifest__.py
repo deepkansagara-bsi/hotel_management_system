@@ -1,6 +1,6 @@
 {
     'name': 'Hotel Management',
-    'version': '19.0.1.0.0',
+    'version': '19.0.1.1.0',
     'category': 'Services/Hotel',
     'summary': 'Rooms, rates, reservations, front desk, folio and night audit',
     'author': 'Botspot Infoware Pvt. Ltd.',
@@ -35,6 +35,12 @@
         'data/hotel_channel_data.xml',
         'views/hotel_channel_views.xml',
         'views/hotel_owner_report_views.xml',
+        # guest services
+        'data/hotel_request_data.xml',
+        'views/hotel_request_views.xml',
+        'views/hotel_guest_request_templates.xml',
+        'views/hotel_lost_item_views.xml',
+        'views/hotel_foreign_guest_views.xml',
     ],
     'demo': [
         'data/hotel_demo.xml',

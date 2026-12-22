@@ -4,6 +4,7 @@
               groups="group_hotel_receptionist" sequence="20"/>
     <menuitem id="menu_hotel_frontdesk" name="Front Desk" parent="menu_hotel_root" sequence="10"/>
     <menuitem id="menu_hotel_reservations" name="Reservations" parent="menu_hotel_root" sequence="20"/>
+    <menuitem id="menu_hotel_guest_services" name="Guest Services" parent="menu_hotel_root" sequence="35"/>
     <menuitem id="menu_hotel_reporting" name="Reporting" parent="menu_hotel_root" sequence="80"
               groups="group_hotel_manager"/>
     <menuitem id="menu_hotel_config" name="Configuration" parent="menu_hotel_root" sequence="100"

@@ -21,6 +21,25 @@
         </section>
     </template>
 
+    <!-- The levels as lanterns on one cord: the more nights, the brighter. ``tiers``: lowest first -->
+    <template id="tier_lights">
+        <section t-if="tiers" class="hw-section hw-levels" data-name="Nights that count">
+            <div class="hw-wrap">
+                <div class="hw-rise"><h2>Nights that count</h2><p class="hw-lead">Every stay lights the next one. You reach a level by staying, and it comes with you.</p></div>
+                <ol t-attf-style="--count: {{len(tiers)}}">
+                    <li t-foreach="tiers" t-as="tier" t-attf-style="--lit: {{(tier_index + 1) / len(tiers)}}; --i: {{tier_index}}">
+                        <img t-attf-src="/hotel/lantern/{{'%016x' % (tier.id * 0x9e3779b97f4a7c15 % 2**64)}}.svg" alt="" loading="lazy" width="240" height="360"/>
+                        <div>
+                            <h3 t-out="tier.name"/>
+                            <p class="hw-num"><t t-if="tier.min_nights">from <t t-out="tier.min_nights"/> nights</t><t t-else="">from your first stay</t></p>
+                            <p t-if="tier.benefits" class="hw-muted" t-out="tier.benefits"/>
+                        </div>
+                    </li>
+                </ol>
+            </div>
+        </section>
+    </template>
+
     <template id="rate_member" inherit_id="hotel_website.rate" name="Hotel: member price">
         <xpath expr="//div[hasclass('hw-rate')]/h3" position="before">
             <span t-if="rate.get('member')" class="hw-member-tag"><t t-out="stay.tier.name"/> member price</span>
@@ -58,8 +77,8 @@
         </xpath>
     </template>
 
-    <template id="my_booking_member" inherit_id="hotel_website.my_booking" name="Hotel: membership on one booking">
-        <xpath expr="//p[hasclass('hw-lead')]" position="after">
+    <template id="stay_page_member" inherit_id="hotel_website.stay_page" name="Hotel: membership on one booking">
+        <xpath expr="//footer[hasclass('hw-comp__end')]" position="inside">
             <t t-call="hotel_website.member_card"><t t-set="member" t-value="booking.partner_id"/></t>
         </xpath>
     </template>

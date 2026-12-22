@@ -1,17 +1,20 @@
 from urllib.parse import urlencode
 
+from markupsafe import Markup
 from werkzeug.exceptions import NotFound
 
 from odoo import fields, http
 from odoo.exceptions import AccessError, MissingError, ValidationError
 from odoo.http import request
-from odoo.tools import consteq, email_normalize
+from odoo.tools import consteq, email_normalize, format_date
 
+from odoo.addons.hotel_base.tools import lantern
 from odoo.addons.payment.controllers.portal import PaymentPortal
 
 from .main import hotel_values
 from .stay import Selection, Stay
 
+WAITLIST_MAX = 5  # stays one guest can wait for
 GUEST_FIELDS = ('name', 'email', 'phone', 'country_id', 'arrival_time', 'requests')
 
 
@@ -23,16 +26,29 @@ class HotelBooking(PaymentPortal):
     @http.route('/book', type='http', auth='public', website=True, sitemap=False)
     def results(self, **kwargs):
         stay = Stay(request.env, request.params)
-        offers = stay.offers()
+        offers = stay.offers(partner=self._tax_partner(self._default_guest()))
         sellable = [offer for offer in offers if offer['sellable'] and offer['rates']]
+        full = [offer['room_type'] for offer in sellable if offer['fits'] and not offer['free'] and not offer['rule']]
         return request.render('hotel_website.results', hotel_values(
-            stay=stay, offers=[offer for offer in offers if stay.bookable(offer) or (offer['rule'] and offer['fits'] and offer['free'])],
+            stay=stay, full=full, wait=request.params.get('wait'), guest=self._default_guest(), errors={}, offers=[offer for offer in offers if stay.bookable(offer) or (offer['rule'] and offer['fits'] and offer['free'])],
             closed=not sellable, too_many=not any(offer['fits'] for offer in sellable),
-            sold=request.params.get('sold'), expired=request.params.get('expired')))
+            sold=request.params.get('sold'), expired=request.params.get('expired'), story=stay.story()))
 
-    def _selection(self):
-        stay = Stay(request.env, request.params)
-        return stay, Selection(stay, request.params)
+    @http.route('/book/sky', type='jsonrpc', auth='public', website=True, readonly=True)
+    def stay_sky(self, params):
+        """The sky of the dates in the search bar, for a ribbon on the same page (static/src/js/booking.js)."""
+        return Stay(request.env, params).story()
+
+    def _own_hold(self):
+        """The unpaid booking this guest holds from an earlier attempt in this session."""
+        booking = request.env['hotel.booking'].sudo().browse(request.session.get('hotel_booking_id') or 0).exists()
+        return booking.filtered(lambda hold: hold.state == 'draft' and not hold.payment_transaction_ids.filtered(
+            lambda tx: tx.state in ('pending', 'authorized', 'done')))
+
+    def _selection(self, params=None):
+        params = params or request.params
+        stay = Stay(request.env, params, own_hold=self._own_hold())
+        return stay, Selection(stay, params)
 
     @http.route('/book/extras', type='http', auth='public', website=True, sitemap=False)
     def extras(self, **kwargs):
@@ -42,7 +58,7 @@ class HotelBooking(PaymentPortal):
         if not selection.addons:
             return request.redirect(selection.url('/book/details'))
         return request.render('hotel_website.extras', hotel_values(
-            stay=stay, selection=selection, quote=selection.quote(), step=2))
+            stay=stay, selection=selection, quote=selection.quote(self._tax_partner(self._default_guest())), step=2, story=stay.story(selection.moments())))
 
     @http.route('/book/details', type='http', auth='public', website=True, sitemap=False, methods=['GET', 'POST'])
     def details(self, **post):
@@ -72,20 +88,20 @@ class HotelBooking(PaymentPortal):
                     return request.redirect(chosen.url('/book/details') if chosen.taken and chosen.available() else stay.url('/book', sold=1))
         return request.render('hotel_website.details', hotel_values(
             stay=stay, selection=selection, quote=selection.quote(self._tax_partner(guest)), step=3, guest=guest,
-            errors=errors, promo_error=promo_error, countries=request.env['res.country'].sudo().search([])))
+            story=stay.story(selection.moments(guest['arrival_time'])), expired=request.params.get('expired'), errors=errors, promo_error=promo_error, countries=request.env['res.country'].sudo().search([])))
 
     @http.route('/book/quote', type='jsonrpc', auth='public', website=True, readonly=True)
-    def quote(self, params, country_id=None):
-        """Live booking summary for the extras and details pages."""
-        stay = Stay(request.env, params)
-        selection = Selection(stay, params)
+    def quote(self, params, country_id=None, arrival_time=None):
+        """Live booking summary and sky of the stay for the extras and details pages."""
+        stay, selection = self._selection(params)
         if not selection.valid:
             return {'html': False}
-        quote = selection.quote(self._tax_partner({'country_id': country_id}))
+        quote = selection.quote(self._tax_partner({'country_id': country_id} if country_id else self._default_guest()))
         return {
             'html': request.env['ir.qweb']._render('hotel_website.summary_body', {
                 'stay': stay, 'selection': selection, 'quote': quote}),
             'total': stay.money(quote['total'], True),
+            'story': stay.story(selection.moments(arrival_time)),
         }
 
     @http.route('/book/rooms', type='jsonrpc', auth='public', website=True, readonly=True)
@@ -154,7 +170,8 @@ class HotelBooking(PaymentPortal):
         return {**guest, **(request.session.get('hotel_guest') or {})}
 
     def _tax_partner(self, guest):
-        """Unsaved contact: only its country matters, to show the taxes the folio will charge."""
+        """Unsaved contact: only its country matters, to show the taxes the folio will charge. Every step counts with the country
+        the details form starts with, so the total never jumps on the way."""
         country_id = str(guest.get('country_id') or '')
         return request.env['res.partner'].sudo().new({'country_id': int(country_id)}) if country_id.isdigit() \
             else request.env['res.partner'].sudo()
@@ -176,12 +193,18 @@ class HotelBooking(PaymentPortal):
             errors['email'] = _("We can't take this booking online. Please contact the hotel.")
         return errors
 
+    def _resume_url(self, booking, **extra):
+        """Back to the same stay with the guest's details filled in: the details page while the room is still free, else the
+        rooms of these dates."""
+        request.session['hotel_guest'] = booking._website_guest_values()
+        stay, selection = self._selection({key: str(value) for key, value in booking._website_stay_params().items()})
+        if selection.valid and selection.available():
+            return selection.url('/book/details', **extra)
+        return stay.url('/book', sold=1, wait=selection.room_type.id)
+
     def _hold(self, selection, guest):
         """Hold the room for the guest, replacing a hold from an earlier attempt in this session."""
-        previous = request.env['hotel.booking'].sudo().browse(request.session.get('hotel_booking_id') or 0).exists()
-        if previous.state == 'draft' and not previous.payment_transaction_ids.filtered(
-                lambda tx: tx.state in ('pending', 'authorized', 'done')):
-            previous.action_cancel()
+        self._own_hold().action_cancel()
         user = request.env.user
         vals = {'phone': guest['phone'], 'country_id': int(guest['country_id'])}
         if user._is_public():
@@ -217,7 +240,7 @@ class HotelBooking(PaymentPortal):
         if booking.state == 'draft' and booking.hold_expiry and booking.hold_expiry < fields.Datetime.now():
             booking.action_cancel()
         if booking.state == 'cancelled' and not booking.folio_id:
-            return request.redirect('/book?expired=1')
+            return request.redirect(self._resume_url(booking, expired=1))
         options = dict(self._payment_options(booking))
         if booking.state not in ('draft', 'confirmed', 'checked_in') or not options['full']:
             return request.redirect(portal_url)
@@ -231,8 +254,9 @@ class HotelBooking(PaymentPortal):
         minutes_left = max(int((booking.hold_expiry - fields.Datetime.now()).total_seconds() // 60), 1) \
             if booking.state == 'draft' and booking.hold_expiry else 0
         return request.render('hotel_website.pay', hotel_values(
-            booking=booking, options=options, option=option, step=3, minutes_left=minutes_left,
-            failed=last_tx.state in ('cancel', 'error'), back_url=booking._website_details_url(),
+            booking=booking, options=options, option=option, step=3, minutes_left=minutes_left, story=booking._hotel_sky_story(),
+            failed=last_tx.state in ('cancel', 'error'),
+            back_url=f"/book/details?{urlencode(booking._website_stay_params())}" if booking.state == 'draft' else portal_url,
             # values of the standard payment form
             reference_prefix=booking.name, amount=amount, currency=currency, partner_id=partner.id,
             providers_sudo=providers, payment_methods_sudo=methods,
@@ -265,7 +289,88 @@ class HotelBooking(PaymentPortal):
         if tx.state == 'done' and not tx.is_post_processed:
             tx._post_process()
         request.session.pop('hotel_booking_id', None)
-        return request.render('hotel_website.confirmed', hotel_values(booking=booking, tx=tx, step=4))
+        if tx and booking.folio_id and booking.folio_id.create_date < tx.create_date:  # paid later: back to the stay, not to the confirmation
+            return request.redirect(f'/my/bookings/{booking.id}?access_token={booking.access_token}#{"leave" if booking._website_stage() == "leaving" else "bill"}')
+        story, opens = booking._hotel_sky_story(), booking._website_checkin_opens()
+        dates = {key: value for key, value in booking._website_stay_params().items()
+                 if key in ('kind', 'check_in', 'check_out', 'date', 'start', 'hours')}
+        return request.render('hotel_website.confirmed', hotel_values(
+            booking=booking, tx=tx, story=story, sky_note=booking._hotel_first_evening(), another=urlencode(dates),
+            night=format_date(request.env, story['days'][0]['date'], date_format='d MMMM y'),
+            checkin_opens=opens > fields.Date.context_today(booking._hotel_tz()) and opens,
+            lantern=Markup(lantern.svg(booking._hotel_lantern_key())), lantern_name=booking._hotel_lantern()['name']))
+
+    @http.route('/book/<int:booking_id>/stay.ics', type='http', auth='public', website=True, sitemap=False)
+    def calendar_file(self, booking_id, access_token=None, **kwargs):
+        """The stay as a calendar event for the guest's own calendar."""
+        booking = self._booking(booking_id, access_token)
+        return request.make_response(booking._website_calendar_event(), [
+            ('Content-Type', 'text/calendar; charset=utf-8'),
+            ('Content-Disposition', f'attachment; filename="{booking.name.replace("/", "-")}.ics"')])
+
+    @http.route('/book/<int:booking_id>/no-reminder', type='http', auth='public', website=True, sitemap=False, methods=['GET', 'POST'])
+    def no_reminder(self, booking_id, access_token=None, **kwargs):
+        """The guest of an unfinished booking wants no more reminders, now or later. A button: mail programs open links by themselves."""
+        booking = self._booking(booking_id, access_token)
+        if request.httprequest.method == 'POST':
+            booking.reminder_state = 'off'
+        return request.render('hotel_website.no_reminder', hotel_values(booking=booking, done=booking.reminder_state == 'off'))
+
+    # ------------------------------------------------------------------
+    # Waiting list
+    # ------------------------------------------------------------------
+    @http.route('/waiting-list', type='http', auth='public', website=True, sitemap=False, methods=['GET', 'POST'])
+    def waitlist(self, **post):
+        """Put the guest on the list for the stay in ``post``; nobody is asked to wait for a room that is free."""
+        stay = Stay(request.env, post)
+        if request.httprequest.method == 'GET' or stay.error or post.get('website'):  # a field people do not see
+            return request.redirect(stay.url('/book'))
+        guest = {**self._default_guest(), **{key: (post.get(key) or '').strip()[:120] for key in ('name', 'email', 'phone')}}
+        email, wanted = email_normalize(guest['email']), post.get('room_type') or ''
+        offers = [offer for offer in stay.offers() if offer['sellable'] and offer['fits'] and (not wanted.isdigit() or offer['room_type'].id == int(wanted))]
+        if not offers or any(stay.bookable(offer) for offer in offers):
+            return request.redirect(stay.url('/book'))
+        errors = {key: value for key, value in self._check_guest(guest, {'accept_terms': True}).items() if key in ('name', 'email')}
+        Waitlist = request.env['hotel.waitlist'].sudo()
+        mine = Waitlist.search([('email_normalized', '=', email), ('state', 'in', ('waiting', 'told'))]) if email else Waitlist
+        vals = {'stay_type': stay.kind, 'arrival': stay.arrival, 'departure': stay.departure, 'start_hour': stay.start_hour, 'hours': stay.hours,
+                'adults': stay.adults, 'children': stay.children, 'room_type_id': offers[0]['room_type'].id if wanted.isdigit() else False}
+        entry = mine.filtered_domain([(key, '=', value) for key, value in vals.items()])[:1]
+        if not entry and len(mine) >= WAITLIST_MAX:
+            errors['email'] = request.env._("You are already waiting for several stays. Please call us for more.")
+        if errors:
+            return request.render('hotel_website.results', hotel_values(
+                stay=stay, full=[offer['room_type'] for offer in offers], wait=wanted or 'any', guest=guest, errors=errors, offers=[], closed=False,
+                too_many=False, story=stay.story()))
+        if not entry:
+            entry = Waitlist.create({**vals, 'name': guest['name'], 'email': guest['email'], 'phone': guest['phone'],
+                                     'company_id': request.env.company.id, 'lang': request.env.lang})
+            request.env['hotel.frontdesk'].sudo()._hotel_live(
+                'waitlist', request.env._("New on the waiting list: %s", entry.name), stay.dates_label, record=entry)
+        return request.render('hotel_website.waitlist_joined', hotel_values(entry=entry))
+
+    def _waitlist_entry(self, token):
+        entry = request.env['hotel.waitlist'].sudo().search([('access_token', '=', token)], limit=1)
+        if not entry:
+            raise NotFound()
+        return entry
+
+    @http.route('/waiting-list/<string:token>', type='http', auth='public', website=True, sitemap=False, methods=['GET', 'POST'])
+    def waitlist_entry(self, token, **post):
+        """The guest's own place on the list, where they can leave it."""
+        entry = self._waitlist_entry(token)
+        if request.httprequest.method == 'POST' and entry.state in ('waiting', 'told'):
+            entry.state = 'expired'
+            entry.message_post(body=request.env._("The guest left the waiting list."))
+        return request.render('hotel_website.waitlist_entry', hotel_values(entry=entry))
+
+    @http.route('/waiting-list/<string:token>/book', type='http', auth='public', website=True, sitemap=False)
+    def waitlist_book(self, token, **kwargs):
+        """The rooms for the dates the guest waited for, with their details filled in."""
+        entry = self._waitlist_entry(token)
+        request.session['hotel_guest'] = {**self._default_guest(), 'name': entry.name, 'email': entry.email, 'phone': entry.phone or ''}
+        room_type = entry.offered_type_id or entry.room_type_id
+        return request.redirect(entry._stay().url('/book', wait=room_type.id) + (f'#room-{room_type.id}' if room_type else ''))
 
     # ------------------------------------------------------------------
     # Find a booking without an account

@@ -2,6 +2,7 @@ import { Component } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { user } from "@web/core/user";
 import { useService } from "@web/core/utils/hooks";
+import { moonPath } from "@hotel_base/stay/sky_ribbon";
 import { formatMoney, trendInfo } from "../frontdesk_utils";
 
 const { DateTime } = luxon;
@@ -13,6 +14,7 @@ export class HotelHero extends Component {
         house: Object,
         view: { validate: (view) => ["desk", "manager", "forecast"].includes(view) },
         updatedAt: String,
+        handover: { type: String, optional: true }, // the day in a sentence, for whoever takes over the desk
         onRefresh: Function,
         slots: Object,
     };
@@ -39,13 +41,19 @@ export class HotelHero extends Component {
         return name ? `${greeting}, ${name}` : greeting;
     }
 
+    /** Tonight's moon over the hotel, in its real shape. */
+    get moon() {
+        const { moon, waxing } = this.props.house.sky;
+        return moonPath(moon, waxing, 5);
+    }
+
     get occupancyTrend() {
         return trendInfo(this.props.house.occupancy_trend, _t(" pts"));
     }
 
     get facts() {
         const { house } = this.props;
-        const facts = [
+        const facts = this.props.view === "desk" ? [] : [ // the front desk has them as figures of their own
             { label: _t("Still to arrive"), value: house.arrivals },
             { label: _t("Still to leave"), value: house.departures },
         ];

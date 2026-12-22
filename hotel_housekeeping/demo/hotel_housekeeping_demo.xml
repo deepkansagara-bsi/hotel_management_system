@@ -89,4 +89,22 @@
         <field name="name">Room 102: dripping bathroom tap</field>
         <field name="hotel_room_id" ref="hotel_base.room_102"/>
     </record>
+
+    <record id="demo_lost_glasses" model="hotel.lost.item">
+        <field name="name">Reading glasses</field>
+        <field name="category">other</field>
+        <field name="room_id" ref="hotel_base.room_101"/>
+        <field name="location">Desk drawer</field>
+        <field name="found_by" ref="demo_user_maria"/>
+        <field name="image_1920" type="base64" file="hotel_housekeeping/static/img/room/glasses.svg"/>
+    </record>
+
+    <record id="demo_lost_charger" model="hotel.lost.item">
+        <field name="name">Phone charger</field>
+        <field name="category">electronics</field>
+        <field name="room_id" ref="hotel_base.room_103"/>
+        <field name="location">Housekeeping office</field>
+        <field name="found_by" ref="demo_user_maria"/>
+        <field name="image_1920" type="base64" file="hotel_housekeeping/static/img/room/charger.svg"/>
+    </record>
 </odoo>

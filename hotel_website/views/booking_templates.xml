@@ -5,15 +5,126 @@
         <div class="hw-rate">
             <h3><t t-if="stay.kind == 'night'" t-out="rate['name']"/><t t-else=""><t t-out="stay.hours"/> hours</t></h3>
             <ul>
-                <li t-if="stay.kind == 'night'"><t t-call="hotel_website.icon" icon.f="plate"/><span><t t-if="rate['breakfast']">Breakfast included</t><t t-else="">Breakfast not included</t></span></li>
+                <li t-if="stay.kind == 'night'"><t t-call="hotel_website.icon" icon.f="plate"/><span><t t-if="rate['breakfast']">Breakfast every morning, included</t><t t-else="">Breakfast not included</t></span></li>
                 <li><t t-call="hotel_website.icon" icon.f="calendar"/><span t-out="rate['terms']"/></li>
                 <li><t t-call="hotel_website.icon" icon.f="card"/><span><t t-if="rate['refundable'] and stay.kind == 'night'">Pay in full, or the first night now</t><t t-else="">Pay in full when you book</t></span></li>
             </ul>
             <p class="hw-rate__price mb-0">
                 <strong t-out="stay.money(rate['total'])"/> <t t-if="stay.kind == 'night'">for <t t-out="stay.length_label"/></t>
-                <small><t t-if="stay.kind == 'night'"><t t-if="stay.nights > 1"><t t-out="stay.money(rate['per_night'])"/> per night on average. </t></t>Before tax.</small>
+                <small><t t-out="stay.money(rate['taxed'], True)"/> with tax.<t t-if="stay.nights > 1"> <t t-out="stay.money(rate['per_night'])"/> per night on average.</t></small>
             </p>
-            <a class="btn btn-primary" rel="nofollow" t-att-href="stay.url('/book/extras', room=offer['room_type'].id, rate=rate['id'])">Choose <t t-if="stay.kind == 'night'" t-out="rate['name']"/><t t-else="">this room</t></a>
+            <a class="btn btn-primary" rel="nofollow" t-att-href="stay.url('/book/extras', room=offer['room_type'].id, rate=rate['id'])">Choose <t t-if="stay.kind == 'night'" t-out="rate['name']"/><t t-else="">this room</t><span class="visually-hidden">, <t t-out="offer['room_type'].name"/></span></a>
+        </div>
+    </template>
+
+    <!-- "Tell me when a room is free": the room types in ``full``; ``wait`` is the one already chosen -->
+    <template id="waitlist_form">
+        <form class="hw-wait__form hw-form hw-checked" action="/waiting-list" method="post">
+            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+            <input t-foreach="stay.params.items()" t-as="param" type="hidden" t-att-name="param[0]" t-att-value="str(param[1])"/>
+            <input type="text" name="website" class="d-none" tabindex="-1" autocomplete="off" aria-hidden="true"/>
+            <div class="hw-field">
+                <label for="w_type">Room</label>
+                <select id="w_type" name="room_type" class="form-select">
+                    <option t-if="not offers" value="">Any room for <t t-out="stay.guests_label"/></option>
+                    <option t-foreach="full" t-as="room_type" t-att-value="room_type.id" t-att-selected="str(room_type.id) == wait" t-out="room_type.name"/>
+                </select>
+            </div>
+            <div class="hw-field">
+                <label for="w_name">Full name</label>
+                <input id="w_name" name="name" t-attf-class="form-control{{' is-invalid' if errors.get('name') else ''}}" required="required" maxlength="120" autocomplete="name" t-att-value="guest['name']" aria-describedby="err_name"/>
+                <t t-call="hotel_website.field_error" name.f="name"/>
+            </div>
+            <div class="hw-field">
+                <label for="w_email">Email</label>
+                <input id="w_email" type="email" name="email" t-attf-class="form-control{{' is-invalid' if errors.get('email') else ''}}" required="required" maxlength="120" autocomplete="email" t-att-value="guest['email']" aria-describedby="err_email"/>
+                <t t-call="hotel_website.field_error" name.f="email"/>
+                <button type="button" class="hw-suggest" hidden="hidden"/>
+            </div>
+            <div class="hw-field">
+                <label for="w_phone">Phone <span class="hw-muted fw-normal">(optional)</span></label>
+                <input id="w_phone" type="tel" name="phone" class="form-control" maxlength="40" autocomplete="tel" t-att-value="guest['phone']"/>
+            </div>
+            <div class="hw-wait__go">
+                <button type="submit" class="btn btn-primary">Tell me when a room is free</button>
+                <p class="hw-small hw-muted mb-0">No promise and no charge: you hear it first and book if you like. You can leave the list at any time.</p>
+            </div>
+        </form>
+    </template>
+
+    <template id="waitlist_joined" name="Hotel: on the waiting list">
+        <t t-call="website.layout">
+            <t t-set="additional_title">Waiting list</t>
+            <t t-set="no_index" t-value="True"/>
+            <t t-set="stay" t-value="entry._stay()"/>
+            <div id="wrap" class="hw hw--book">
+                <t t-call="hotel_website.stay_sky" story="stay.story()" glow.f=".2" height="220"/>
+                <div class="hw-wrap"><div class="hw-sheet hw-wait__page">
+                    <h1>You are on the list</h1>
+                    <p class="hw-lead">When a room gets free for your dates we write to <strong t-out="entry.email"/>, one guest after the other in the order they asked. We cannot promise a room.</p>
+                    <t t-call="hotel_website.waitlist_facts"/>
+                    <div class="hw-actions"><a class="btn btn-primary" t-att-href="stay.url('/book')">See other rooms and dates</a><a class="hw-link" href="/">Back to the hotel</a></div>
+                </div></div>
+            </div>
+        </t>
+    </template>
+
+    <template id="waitlist_facts">
+        <dl class="hw-dl mb-4"><t t-foreach="entry._mail_facts()" t-as="fact"><dt t-out="fact[0]"/><dd t-out="fact[1]"/></t></dl>
+    </template>
+
+    <template id="waitlist_entry" name="Hotel: my place on the waiting list">
+        <t t-call="website.layout">
+            <t t-set="additional_title">Waiting list</t>
+            <t t-set="no_index" t-value="True"/>
+            <t t-set="open" t-value="entry.state in ('waiting', 'told')"/>
+            <div id="wrap" class="hw hw--book">
+                <t t-call="hotel_website.stay_sky" story="entry._stay().story()" glow="'.3' if open else '0'" height="220"/>
+                <div class="hw-wrap"><div class="hw-sheet hw-wait__page">
+                    <h1><t t-if="entry.state == 'waiting'">You are on the waiting list</t><t t-elif="entry.state == 'told'">A room is free for your dates</t><t t-elif="entry.state == 'booked'">You have booked your stay</t><t t-else="">You are no longer on the list</t></h1>
+                    <p t-if="entry.state == 'waiting'" class="hw-lead">We write to <strong t-out="entry.email"/> as soon as a room gets free.</p>
+                    <p t-elif="entry.state == 'told'" class="hw-lead">It is not held for you, so it is best to book soon.</p>
+                    <t t-call="hotel_website.waitlist_facts"/>
+                    <form t-if="open" class="hw-actions" method="post">
+                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                        <a t-if="entry.state == 'told'" class="btn btn-primary" t-attf-href="/waiting-list/{{entry.access_token}}/book">See the room and book</a>
+                        <button type="submit" class="btn btn-outline-secondary">Take me off the list</button>
+                    </form>
+                    <a t-else="" class="btn btn-primary" href="/book">Search again</a>
+                </div></div>
+            </div>
+        </t>
+    </template>
+
+    <template id="no_reminder" name="Hotel: no more reminders">
+        <t t-call="website.layout">
+            <t t-set="additional_title">Reminders</t>
+            <t t-set="no_index" t-value="True"/>
+            <div id="wrap" class="hw">
+                <div class="hw-wrap"><div class="hw-sheet hw-wait__page">
+                    <t t-if="done"><h1>You will get no more reminders</h1><p class="hw-lead mb-0">Emails about stays you do book still reach you.</p></t>
+                    <t t-else="">
+                        <h1>Stop reminders of unfinished bookings?</h1>
+                        <form class="hw-actions" method="post"><input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/><button type="submit" class="btn btn-primary">Never remind me</button></form>
+                    </t>
+                </div></div>
+            </div>
+        </t>
+    </template>
+
+    <!-- The pictures of a room type, to look through without leaving the list -->
+    <template id="offer_photos">
+        <t t-set="images" t-value="room_type._website_image_urls()"/>
+        <div class="hw-gallery hw-gallery--offer" t-attf-aria-label="Pictures of the {{room_type.name}}" role="group">
+            <div t-if="images" class="hw-gallery__track" tabindex="0">
+                <img class="hw-gallery__photo" t-foreach="images" t-as="image" t-att-src="image if image_index else website.image_url(room_type, 'image_1024')" t-attf-alt="{{room_type.name}}, picture {{image_index + 1}} of {{len(images)}}" t-att-loading="'eager' if first and image_first else 'lazy'" width="1024" height="683"/>
+            </div>
+            <p t-if="story['days'][0]['sunset'] and not stay.error" class="hw-gallery__sun"><t t-call="hotel_website.icon" icon.f="sunset"/>Sunset <t t-out="story['days'][0]['sunset']"/><span t-if="stay.kind == 'night'"> on your first evening</span></p>
+            <div t-if="len(images) > 1" class="hw-gallery__nav">
+                <span class="visually-hidden" aria-live="polite">Picture <span data-out="at">1</span> of <t t-out="len(images)"/></span>
+                <button type="button" data-go="-1" aria-label="Previous picture"><t t-call="hotel_website.icon" icon.f="prev"/></button>
+                <button type="button" data-go="1" aria-label="Next picture"><t t-call="hotel_website.icon" icon.f="next"/></button>
+            </div>
         </div>
     </template>
 
@@ -22,27 +133,39 @@
             <t t-set="additional_title">Choose a room</t>
             <t t-set="no_index" t-value="True"/>
             <div id="wrap" class="hw hw--book">
+                <t t-call="hotel_website.stay_sky" glow.f=".12" height="200" live="True"/>
                 <div class="hw-wrap">
                     <t t-call="hotel_website.progress" step="1"/>
                     <div t-if="sold" class="hw-note hw-note--bad" role="alert"><t t-call="hotel_website.icon" icon.f="info"/><div><p><strong>That room has just been taken.</strong></p><p>Nothing was charged. These are the rooms still free for your dates.</p></div></div>
-                    <div t-if="expired" class="hw-note" role="alert"><t t-call="hotel_website.icon" icon.f="info"/><div><p><strong>We could no longer hold your room.</strong></p><p>Nothing was charged. Search again and your details will still be filled in.</p></div></div>
+                    <div t-if="expired" class="hw-note" role="alert"><t t-call="hotel_website.icon" icon.f="info"/><div><p><strong>We could no longer hold your room.</strong></p><p>Nothing was charged. Choose a room again: your details are still filled in.</p></div></div>
                     <t t-call="hotel_website.search" show_error="True" search_label.f="Update search"/>
                     <t t-if="not stay.error">
-                        <h1 class="mt-5 mb-1" t-if="offers"><t t-out="len(offers)"/> <t t-if="len(offers) == 1">room type is free</t><t t-else="">room types are free</t></h1>
-                        <p t-if="offers" class="hw-lead mb-4"><t t-out="stay.dates_label"/>. <t t-out="stay.length_label"/>, <t t-out="stay.guests_label"/>.</p>
-                        <p t-if="offers" class="mb-4"><a class="hw-link" t-att-href="stay.url('/choose-room')">Or choose your own floor and room in the 3D model</a></p>
-                        <article t-foreach="offers" t-as="offer" class="hw-sheet hw-offer">
+                        <header t-if="offers" class="hw-choose">
+                            <div>
+                                <h1>Choose your room</h1>
+                                <p class="hw-lead mb-0"><t t-out="stay.dates_label"/>. <t t-out="stay.length_label"/>, <t t-out="stay.guests_label"/>.</p>
+                            </div>
+                            <a class="hw-link" t-att-href="stay.url('/choose-room')">Pick your floor and room in the 3D model</a>
+                        </header>
+                        <article t-foreach="offers" t-as="offer" class="hw-sheet hw-offer" t-attf-id="room-{{offer['room_type'].id}}">
                             <t t-set="room_type" t-value="offer['room_type']"/>
-                            <t t-call="hotel_website.room_photo" sizes.f="(min-width: 992px) 23rem, 100vw"/>
+                            <t t-call="hotel_website.offer_photos" first="offer_first"/>
                             <div>
                                 <h2 t-out="room_type.name"/>
                                 <p class="hw-muted mb-2" t-out="room_type.website_tagline"/>
                                 <t t-call="hotel_website.room_facts"/>
-                                <a class="hw-link" t-att-href="stay.url('/rooms/%s' % request.env['ir.http']._slug(room_type))">See pictures and details</a>
+                                <a class="hw-link" t-att-href="stay.url('/rooms/%s' % request.env['ir.http']._slug(room_type))">Everything about this room</a>
                                 <div class="hw-rates"><t t-foreach="offer['rates']" t-as="rate" t-call="hotel_website.rate"/></div>
                             </div>
                         </article>
-                        <div t-if="not offers" class="hw-sheet mt-5">
+                        <section t-if="offers and full" class="hw-sheet hw-wait" id="waiting-list">
+                            <div>
+                                <h2>Full for your dates: <t t-out="', '.join(room_type.name for room_type in full)"/></h2>
+                                <p class="hw-lead">Plans change and rooms come free. Leave your email and we tell you the moment it happens.</p>
+                            </div>
+                            <t t-call="hotel_website.waitlist_form"/>
+                        </section>
+                        <div t-if="not offers" class="hw-sheet mt-4" t-att-id="full and 'waiting-list'">
                             <t t-if="closed">
                                 <h1>Online booking is not open yet</h1>
                                 <p><a class="hw-link" href="/contact">Contact the hotel</a> and we will arrange your stay.</p>
@@ -53,7 +176,8 @@
                             </t>
                             <t t-else="">
                                 <h1>We are full for these dates</h1>
-                                <p>Try a day earlier or later, or a shorter stay. If your dates are fixed, call us: cancellations do happen.</p>
+                                <p class="hw-lead">Plans change and rooms come free. Leave your email and we tell you the moment it happens, or try a day earlier or later.</p>
+                                <t t-if="full" t-call="hotel_website.waitlist_form"/>
                             </t>
                             <div class="hw-actions">
                                 <a t-if="hotel_company.phone" class="btn btn-primary" t-attf-href="tel:{{hotel_company.phone}}">Call <t t-out="hotel_company.phone"/></a>
@@ -75,49 +199,58 @@
         <t t-call="website.layout">
             <t t-set="additional_title">Extras</t>
             <div id="wrap" class="hw hw--book hw-has-bar">
+                <t t-call="hotel_website.stay_sky" glow.f=".35" height="260"/>
                 <div class="hw-wrap">
                     <t t-call="hotel_website.progress"/>
                     <form class="hw-flow hw-live" action="/book/details" method="get">
-                        <div class="hw-sheet">
+                        <div>
                             <t t-call="hotel_website.room_taken"/>
-                            <h1 class="mb-2">Anything to add?</h1>
-                            <p class="hw-lead mb-4">You can skip this step. Prices are before tax.</p>
+                            <h1 class="mb-2">Shape your stay</h1>
+                            <p class="hw-lead mb-4">Add what you like and see it land on your days above, or simply go on. Prices are before tax.</p>
                             <input t-foreach="{**stay.params, **selection.base_params}.items()" t-as="param" type="hidden" t-att-name="param[0]" t-att-value="str(param[1])"/>
-                            <div t-foreach="selection.addons" t-as="product" class="hw-extra">
-                                <t t-set="info" t-value="selection.addon_info(product)"/>
-                                <div>
-                                    <h2 t-out="product.name"/>
-                                    <p t-if="info['included']">Included in the <t t-out="stay.rate_info(selection.rate)['name']"/> rate</p>
-                                    <p t-else=""><t t-out="stay.money(info['price'])"/> <t t-out="info['unit_label']"/><t t-if="info['units'] > 1">: <t t-out="stay.money(info['price'] * info['units'])"/> for your stay</t></p>
-                                </div>
-                                <span t-if="info['included']" class="hw-tag hw-tag--ok">Included</span>
-                                <t t-elif="info['max'] > 1" t-call="hotel_website.stepper" name="'extra_%s' % product.id" label="product.name" value="info['qty']" low="0" high="info['max']"/>
-                                <div t-else="" class="hw-check">
-                                    <input type="checkbox" value="1" t-attf-name="extra_{{product.id}}" t-attf-id="extra_{{product.id}}" t-att-checked="info['qty'] > 0"/>
-                                    <label t-attf-for="extra_{{product.id}}">Add<span class="visually-hidden"> <t t-out="product.name"/></span></label>
-                                </div>
+                            <div class="hw-plan">
+                                <t t-foreach="selection.addons" t-as="product">
+                                    <t t-set="info" t-value="selection.addon_info(product)"/>
+                                    <div t-attf-class="hw-extra hw-extra--{{product.hotel_moment}}{{' is-on' if info['included'] or info['qty'] else ''}}" t-attf-data-key="service-{{product.id}}">
+                                        <span class="hw-extra__art"><t t-call="hotel_website.icon" icon="product.hotel_icon"/></span>
+                                        <div>
+                                            <h2 t-out="product.name"/>
+                                            <p class="hw-extra__when"><t t-if="product.hotel_moment == 'morning' and stay.nights">Every morning</t><t t-elif="product.hotel_moment == 'evening' and stay.nights"><t t-if="product.hotel_charge_per == 'once'">Your first evening</t><t t-else="">Every night</t></t><t t-elif="product.hotel_moment == 'departure'">When you leave</t><t t-else="">When you arrive</t></p>
+                                            <p t-if="info['included']">Included in the <t t-out="stay.rate_info(selection.rate)['name']"/> rate</p>
+                                            <p t-else=""><strong class="hw-num" t-out="stay.money(info['price'] * info['units'])"/><t t-if="info['units'] > 1"> for your stay (<t t-out="stay.money(info['price'])"/> <t t-out="info['unit_label']"/>)</t></p>
+                                        </div>
+                                        <span t-if="info['included']" class="hw-extra__pick is-fixed"><t t-call="hotel_website.icon" icon.f="check"/>On your plan</span>
+                                        <t t-elif="info['max'] > 1" t-call="hotel_website.stepper" name="'extra_%s' % product.id" label="product.name" value="info['qty']" low="0" high="info['max']"/>
+                                        <label t-else="" class="hw-extra__pick">
+                                            <input type="checkbox" value="1" t-attf-name="extra_{{product.id}}" t-att-checked="info['qty'] > 0"/>
+                                            <t t-call="hotel_website.icon" icon.f="check"/><span class="off">Add</span><span class="on">On your plan</span><span class="visually-hidden">: <t t-out="product.name"/></span>
+                                        </label>
+                                    </div>
+                                </t>
                             </div>
-                            <div class="hw-actions"><button type="submit" class="btn btn-primary">Continue to your details</button><a class="hw-link" t-att-href="stay.url('/book')">Change room</a></div>
+                            <div class="hw-actions"><button type="submit" class="btn btn-primary hw-go">Continue to your details</button><a class="hw-link" t-att-href="stay.url('/book')">Change room</a></div>
                         </div>
-                        <t t-call="hotel_website.summary" total="stay.money(quote['total'], True)"><t t-call="hotel_website.summary_body"/></t>
+                        <t t-call="hotel_website.summary" total="stay.money(quote['total'], True)" go_label.translate="Continue"><t t-call="hotel_website.summary_body"/></t>
                     </form>
                 </div>
             </div>
         </t>
     </template>
 
-    <template id="field_error"><p t-if="errors.get(name)" class="hw-error" t-attf-id="err_{{name}}" t-out="errors[name]"/></template>
+    <template id="field_error"><p class="hw-error" t-attf-id="err_{{name}}" aria-live="polite"><t t-out="errors.get(name)"/></p></template>
 
     <template id="details" name="Hotel: guest details">
         <t t-call="website.layout">
             <t t-set="additional_title">Your details</t>
             <div id="wrap" class="hw hw--book hw-has-bar">
+                <t t-call="hotel_website.stay_sky" glow.f=".55" height="200"/>
                 <div class="hw-wrap">
                     <t t-call="hotel_website.progress"/>
                     <form class="hw-flow hw-live hw-form" t-att-action="selection.url('/book/details')" method="post" novalidate="novalidate">
                         <div class="hw-sheet">
                             <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                             <t t-call="hotel_website.room_taken"/>
+                            <div t-if="expired" class="hw-note" role="alert"><t t-call="hotel_website.icon" icon.f="info"/><div><p><strong>We had to let your room go, but it is still free.</strong></p><p>Nothing was charged. Your details are below: accept the terms and go on.</p></div></div>
                             <h1 class="mb-4">Who is staying?</h1>
                             <div t-if="errors" class="hw-note hw-note--bad" role="alert" tabindex="-1"><t t-call="hotel_website.icon" icon.f="info"/><p>Please check <t t-out="len(errors)"/> <t t-if="len(errors) == 1">field</t><t t-else="">fields</t> below.</p></div>
                             <div class="hw-field">
@@ -130,6 +263,7 @@
                                     <label for="g_email">Email</label>
                                     <input id="g_email" type="email" name="email" autocomplete="email" required="required" t-att-value="guest['email']" t-attf-class="form-control {{errors.get('email') and 'is-invalid'}}" aria-describedby="err_email"/>
                                     <t t-call="hotel_website.field_error" name.f="email"/>
+                                    <button type="button" class="hw-suggest" hidden="hidden"/>
                                 </div>
                                 <div class="hw-field">
                                     <label for="g_phone">Phone</label>
@@ -152,10 +286,13 @@
                                     </select>
                                 </div>
                             </div>
-                            <div class="hw-field">
-                                <label for="g_requests">Special requests <span class="hw-muted fw-normal">(optional)</span></label>
-                                <textarea id="g_requests" name="requests" rows="3" class="form-control" t-out="guest['requests']"/>
-                            </div>
+                            <details t-att-open="'open' if guest['requests'] else None">
+                                <summary>Add a wish or a question</summary>
+                                <div>
+                                    <label for="g_requests">Your wish <span class="hw-muted fw-normal">(we do our best, but cannot promise)</span></label>
+                                    <textarea id="g_requests" name="requests" rows="3" maxlength="2000" class="form-control" t-out="guest['requests']"/>
+                                </div>
+                            </details>
                             <details t-att-open="'open' if promo_error or stay.code else None">
                                 <summary>I have a promo code</summary>
                                 <div>
@@ -169,9 +306,10 @@
                             <p t-out="stay.rate_info(selection.rate)['terms']"/>
                             <div class="hw-check"><input type="checkbox" id="g_terms" name="accept_terms" value="1" aria-describedby="err_accept_terms"/><label for="g_terms">I have read and accept these cancellation terms</label></div>
                             <t t-call="hotel_website.field_error" name.f="accept_terms"/>
-                            <div class="hw-actions"><button type="submit" class="btn btn-primary">Continue to payment</button><a class="hw-link" t-att-href="selection.url('/book/extras')">Back to extras</a></div>
+                            <div class="hw-actions"><button type="submit" class="btn btn-primary hw-go">Continue to payment</button><a class="hw-link" t-att-href="selection.url('/book/extras')">Back to extras</a></div>
+                            <p class="hw-small hw-muted mt-3 mb-0">Nothing is charged yet. We hold the room for you while you pay.<t t-if="hotel_company.hotel_msg_unfinished"> If you do not finish, we send you one reminder, and that is all.</t></p>
                         </div>
-                        <t t-call="hotel_website.summary" total="stay.money(quote['total'], True)"><t t-call="hotel_website.summary_body"/></t>
+                        <t t-call="hotel_website.summary" total="stay.money(quote['total'], True)" go_label.translate="To payment"><t t-call="hotel_website.summary_body"/></t>
                     </form>
                 </div>
             </div>
@@ -182,13 +320,15 @@
         <t t-call="website.layout">
             <t t-set="additional_title">Payment</t>
             <div id="wrap" class="hw hw--book hw-has-bar">
+                <t t-call="hotel_website.stay_sky" glow.f=".8" height="200"/>
                 <div class="hw-wrap">
                     <t t-if="booking.state == 'draft'" t-call="hotel_website.progress"/>
                     <div class="hw-flow">
                         <div class="hw-sheet">
                             <h1 class="mb-3">Payment</h1>
                             <div t-if="failed" class="hw-note hw-note--bad" role="alert"><t t-call="hotel_website.icon" icon.f="info"/><div><p><strong>The payment did not go through.</strong></p><p>Nothing was charged and your details are saved. Try again, or use another payment method.</p></div></div>
-                            <p t-if="minutes_left" class="mb-4">We are holding this room for you for the next <t t-out="minutes_left"/> minutes.</p>
+                            <p t-if="minutes_left" class="hw-hold" t-att-data-minutes="minutes_left"><t t-call="hotel_website.icon" icon.f="hourglass"/><span>We are holding this room for you for the next <strong t-out="minutes_left"/> minutes. When it is paid, your lantern lights.</span></p>
+                            <div class="hw-note hw-hold__over" hidden="hidden" role="alert"><t t-call="hotel_website.icon" icon.f="info"/><div><p><strong>We could not hold the room any longer.</strong></p><p>Nothing was charged. <a class="hw-link" t-attf-href="/book/{{booking.id}}/pay?access_token={{access_token}}">Take it again if it is still free</a></p></div></div>
                             <t t-if="len(options) > 1">
                                 <h2 class="h3 mb-3">How much do you want to pay now?</h2>
                                 <div class="hw-choice mb-5">
@@ -213,19 +353,51 @@
     <template id="confirmed" name="Hotel: booking confirmed">
         <t t-call="website.layout">
             <t t-set="additional_title">Your booking</t>
+            <t t-set="query" t-value="'?access_token=%s' % booking._portal_ensure_token()"/>
+            <t t-set="booked" t-value="booking.state == 'confirmed'"/>
             <div id="wrap" class="hw hw--book hw-has-bar">
+                <t t-if="booked">
+                    <section class="hw-lighting" aria-label="Your lantern" t-att-data-story="json.dumps(story)" t-att-data-key="booking._hotel_lantern_key()" t-att-data-place="', '.join(filter(None, [hotel_company.name, hotel_company.city]))" t-att-data-night="night">
+                        <canvas data-part="sky" aria-hidden="true"/>
+                        <canvas data-part="front" aria-hidden="true"/>
+                        <div class="hw-lighting__lamp" data-part="lamp" t-out="lantern"/>
+                        <div class="hw-lighting__words">
+                            <h1>Your room is booked</h1>
+                            <p class="hw-lighting__sent">Booking <strong class="hw-num" t-out="booking.name"/>. The confirmation is on its way to <strong t-out="booking.partner_id.email"/>.</p>
+                            <div class="hw-lighting__act">
+                            <button type="button" class="hw-lighting__light" data-part="light"><i aria-hidden="true"/><span>Press and hold to light your lantern</span></button>
+                            <div class="hw-lighting__after">
+                                <h2 data-part="name" tabindex="-1" t-out="lantern_name"/>
+                                <p>This lantern belongs to your stay alone. <t t-out="sky_note"/></p>
+                                <div class="hw-actions">
+                                    <a class="btn btn-primary" t-attf-href="/my/bookings/{{booking.id}}{{query}}">View my booking</a>
+                                    <button type="button" class="hw-link" data-part="share"><t t-call="hotel_website.icon" icon.f="share"/>Save the picture</button>
+                                </div>
+                            </div>
+                            </div>
+                        </div>
+                        <button type="button" class="hw-lighting__sound" data-part="sound" aria-pressed="false" aria-label="Sound of the bay"><t t-call="hotel_website.icon" icon.f="sound"/></button>
+                        <p class="visually-hidden" role="status" data-part="said"/>
+                        <!-- Waits for the guest's hand only when the scene can answer: not without scripts, with reduced motion, or a second time -->
+                        <script>
+                            (function (scene) {
+                                var lit; try { lit = localStorage.getItem('hw-lit-' + scene.dataset.key); } catch (e) { lit = false; }
+                                if (lit || matchMedia('(prefers-reduced-motion: reduce)').matches) { return; }
+                                scene.classList.add('is-waiting');
+                                setTimeout(function () { if (!scene.classList.contains('is-ready')) { scene.classList.remove('is-waiting'); } }, 9000);
+                            })(document.currentScript.parentElement);
+                        </script>
+                        <script type="module" t-attf-src="{{scenes}}lighting.js"/>
+                    </section>
+                </t>
+                <t t-else="" t-call="hotel_website.stay_sky" glow.f=".8" height="200"/>
                 <div class="hw-wrap">
-                    <t t-call="hotel_website.progress"/>
-                    <t t-set="query" t-value="'?access_token=%s' % booking._portal_ensure_token()"/>
                     <div class="hw-flow">
                         <div class="hw-sheet">
-                            <t t-if="booking.state == 'confirmed'">
-                                <h1>Your room is booked</h1>
-                                <p class="hw-lead">We have sent the confirmation to <strong t-out="booking.partner_id.email"/>.</p>
-                            </t>
+                            <t t-if="booked"><h2>Your stay</h2></t>
                             <t t-elif="tx.state in ('pending', 'authorized')">
                                 <h1>We are waiting for your payment</h1>
-                                <p class="hw-lead">Your room is held. We will confirm by email as soon as the payment arrives.</p>
+                                <p class="hw-lead">Your room is held. We will confirm by email as soon as the payment arrives, and your lantern lights then.</p>
                                 <div t-if="tx.provider_id.pending_msg" class="hw-note" t-out="tx.provider_id.pending_msg"/>
                             </t>
                             <t t-else="">
@@ -238,15 +410,18 @@
                                 <dt>Paid</dt><dd class="hw-num" t-out="booking._hotel_money(booking.amount_paid)"/>
                                 <dt>Still to pay</dt><dd class="hw-num"><t t-set="to_pay" t-value="booking._hotel_amount_to_pay()"/><t t-if="to_pay"><t t-out="booking._hotel_money(to_pay)"/>, at the hotel or online</t><t t-else="">Nothing</t></dd>
                             </dl>
-                            <div class="hw-actions mb-5">
-                                <a class="btn btn-primary" t-attf-href="/my/bookings/{{booking.id}}{{query}}">View my booking</a>
-                                <a t-if="booking.state == 'confirmed'" class="hw-link" t-attf-href="/my/bookings/{{booking.id}}/confirmation.pdf{{query}}">Download confirmation</a>
+                            <div t-if="booked" class="hw-actions mb-5">
+                                <a class="btn btn-outline-primary" t-attf-href="/book/{{booking.id}}/stay.ics{{query}}"><t t-call="hotel_website.icon" icon.f="calendar"/>Add to my calendar</a>
+                                <a class="hw-link" t-attf-href="/my/bookings/{{booking.id}}/confirmation.pdf{{query}}"><t t-call="hotel_website.icon" icon.f="download"/>Download confirmation</a>
                             </div>
-                            <h2 class="h3">When you arrive</h2>
+                            <div t-else="" class="hw-actions mb-5"><a class="btn btn-primary" t-attf-href="/my/bookings/{{booking.id}}{{query}}">View my booking</a></div>
+                            <h2 class="h3">What comes next</h2>
                             <dl class="hw-dl mt-3">
-                                <dt>Time</dt><dd><t t-if="booking.line_ids[:1].stay_type == 'night'">Your room is ready from <t t-out="'%02d:00' % hotel_company.hotel_checkin_time"/>.</t><t t-else="">Your room is ready from <span t-field="booking._hotel_tz().line_ids[:1].check_in" t-options="{'widget': 'datetime', 'format': 'HH:mm'}"/>.</t></dd>
+                                <t t-if="booked"><dt>Before you travel</dt><dd><t t-if="checkin_opens">Check in online from <span t-out="checkin_opens" t-options="{'widget': 'date', 'format': 'EEEE d MMMM'}"/>, and your key is ready when you walk in.</t><t t-else="">Check in online from your booking page, and your key is ready when you walk in.</t></dd></t>
+                                <dt>Arrive</dt><dd><t t-if="booking.line_ids[:1].stay_type == 'night'">Your room is ready from <t t-out="'%02d:00' % hotel_company.hotel_checkin_time"/>.</t><t t-else="">Your room is ready from <span t-field="booking._hotel_tz().line_ids[:1].check_in" t-options="{'widget': 'datetime', 'format': 'HH:mm'}"/>.</t></dd>
                                 <dt>Bring</dt><dd>A passport or ID card for each adult.</dd>
                                 <dt>Address</dt><dd t-out="', '.join(filter(None, [hotel_company.partner_id.street, hotel_company.partner_id.zip, hotel_company.partner_id.city]))"/>
+                                <t t-if="booked"><dt>Travelling together?</dt><dd><a class="hw-link" t-attf-href="/book?{{another}}">Book another room for the same dates</a></dd></t>
                             </dl>
                         </div>
                         <t t-call="hotel_website.summary" total="booking._hotel_money(to_pay or booking.amount_paid)"><t t-call="hotel_website.booking_summary_body"/></t>

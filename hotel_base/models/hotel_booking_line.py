@@ -1,5 +1,5 @@
 import math
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 
 import pytz
 
@@ -8,6 +8,7 @@ from odoo.exceptions import ValidationError
 from odoo.tools import format_date
 
 from .hotel_rate_rules import GUEST_DATE
+from .hotel_request import OPEN_STATES
 
 STAY_TYPES = [('night', 'Night Stay'), ('day_use', 'Day Use')]
 BLOCKING_STATES = ('draft', 'confirmed', 'checked_in')
@@ -70,6 +71,17 @@ class HotelBookingLine(models.Model):
         return fields.Datetime.context_timestamp(self, value).date()
 
     @api.model
+    def _hotel_room_stay(self, room, cleaning_since=False):
+        """The stay that what is found or used in ``room`` belongs to (superuser record): the guest in house or, when
+        they only arrived after ``cleaning_since`` (the room was due for cleaning), the last one who left."""
+        lines = self.sudo()
+        current = lines.search([('room_id', '=', room.id), ('state', '=', 'checked_in')], limit=1)
+        if current and not (cleaning_since and current.check_in > cleaning_since):
+            return current
+        return lines.search([('room_id', '=', room.id), ('state', '=', 'checked_out'),
+                             ('check_in', '<=', fields.Datetime.now())], order='check_out desc', limit=1)
+
+    @api.model
     def _hotel_default_check_in(self):
         return self._hotel_datetime(fields.Date.context_today(self), self.env.company.hotel_checkin_time)
 
@@ -104,14 +116,14 @@ class HotelBookingLine(models.Model):
     # ------------------------------------------------------------------
     # Pricing
     # ------------------------------------------------------------------
-    def _hotel_quote(self, check_out=None, room_type=None):
-        """Quote of this stay (or of it ending at ``check_out``): the booking's own rooms do not count in the
-        occupancy, and the nights agreed at confirmation keep their price. With ``room_type``, a fresh quote for it."""
+    def _hotel_quote(self, check_out=None, room_type=None, check_in=None):
+        """Quote of this stay (or of it on other dates): the booking's own rooms do not count in the occupancy,
+        and the nights agreed at confirmation keep their price. With ``room_type``, a fresh quote for it."""
         self.ensure_one()
         fresh = bool(room_type)
         room_type = room_type or self.room_type_id
         quote = room_type._hotel_quote(
-            self.check_in, check_out or self.check_out, self.booking_id.pricelist_id, self.stay_type,
+            check_in or self.check_in, check_out or self.check_out, self.booking_id.pricelist_id, self.stay_type,
             self.dayuse_product_id if room_type == self.room_type_id else None, self.booking_id.line_ids._origin.ids)
         frozen = self.night_prices or {}
         if not fresh and frozen.get('room_type') == room_type.id and frozen.get('rate') == self.booking_id.pricelist_id.id:
@@ -142,7 +154,12 @@ class HotelBookingLine(models.Model):
             }
 
     def write(self, vals):
+        before = {line: line.room_id for line in self} if 'room_id' in vals else {}
         res = super().write(vals)
+        for line, room in before.items():
+            if room and room != line.room_id:  # what the guest asked for follows them to the new room
+                line.booking_id.request_ids.filtered(
+                    lambda request: request.room_id == room and request.state in OPEN_STATES).room_id = line.room_id
         if vals.keys() & {'room_type_id', 'stay_type', 'check_in', 'check_out', 'price_total'}:
             self._hotel_freeze_prices()
         return res
@@ -153,12 +170,13 @@ class HotelBookingLine(models.Model):
         return [error for line in self.filtered(lambda line: line.stay_type == 'night') for error in Rule._hotel_errors(
             line.room_type_id, line._hotel_local_date(line.check_in), line._hotel_local_date(line.check_out))]
 
-    def _hotel_price_taxed(self):
-        """Room price of the whole stay, taxes included."""
+    def _hotel_price_taxed(self, quote=None, room_type=None):
+        """Room price of the whole stay, taxes included. With ``quote`` (see _hotel_quote), what the stay would cost
+        after a change of its dates or ``room_type``."""
         self.ensure_one()
-        product = self.dayuse_product_id or self.room_type_id.product_id
-        quantity = self.nights or 1
-        return self.booking_id._hotel_taxed(product, self.price_total / quantity, quantity)
+        product = self.dayuse_product_id or (room_type or self.room_type_id).product_id
+        total, quantity = (quote['total'], len(quote['nights'])) if quote else (self.price_total, self.nights or 1)
+        return self.booking_id._hotel_taxed(product, total / quantity, quantity)
 
     # ------------------------------------------------------------------
     # Constraints
@@ -233,19 +251,28 @@ class HotelBookingLine(models.Model):
             vals['price_unit'] = price
         return vals
 
-    def _hotel_post_company_charge(self, product_field):
-        """Post the company's early check-in / late check-out charge (``product_field``) once per line."""
+    def _hotel_company_charge_vals(self, product_field):
+        """The company's early check-in / late check-out charge (``product_field``), once per line."""
         today = fields.Date.context_today(self)
-        self.env['sale.order.line'].create([
-            line._hotel_folio_line_vals(product, today)
+        return [
+            line._hotel_folio_line_vals(product, today, line.booking_id._hotel_service_price(product))
             for line in self
             if (product := line.company_id[product_field]) and not line.booking_id.folio_id.order_line.filtered(
                 lambda sol: sol.hotel_booking_line_id == line and sol.product_id == product)
-        ])
+        ]
+
+    def _hotel_checkout_vals(self, now):
+        """Everything check-out at ``now`` still puts on the folio: open nights, day use and the late charge."""
+        return self._hotel_nights_vals(date.max) + self._hotel_day_use_vals(now) + self.filtered(
+            lambda line: line.stay_type == 'night' and now > line.check_out,
+        )._hotel_company_charge_vals('hotel_late_checkout_product_id')
 
     def _hotel_post_nights(self, until):
-        """Post every night dated before ``until`` that is not on the folio yet, with the rate plan's
-        included services (meal plan) at zero price. Safe to call repeatedly (night audit, check-out)."""
+        self.env['sale.order.line'].create(self._hotel_nights_vals(until))
+
+    def _hotel_nights_vals(self, until):
+        """Every night dated before ``until`` that is not on the folio yet, with the rate plan's included
+        services (meal plan) at zero price: posting them repeatedly (night audit, check-out) is safe."""
         vals_list = []
         for line in self.filtered(lambda line: line.stay_type == 'night'):
             posted = set(line.booking_id.folio_id.order_line.filtered(
@@ -263,10 +290,10 @@ class HotelBookingLine(models.Model):
                         label=self.env._("%(service)s (included)", service=product.display_name))
                     for product in included
                 ]
-        self.env['sale.order.line'].create(vals_list)
+        return vals_list
 
-    def _hotel_post_day_use(self, now):
-        """Post the day-use slab, plus extra hours from the slab end until ``now`` (or the booked end if later)."""
+    def _hotel_day_use_vals(self, now):
+        """The day-use slab, plus extra hours from the slab end until ``now`` (or the booked end if later)."""
         vals_list = []
         for line in self.filtered(lambda line: line.stay_type == 'day_use'):
             if line.booking_id.folio_id.order_line.filtered(lambda sol: sol.hotel_booking_line_id == line):
@@ -277,5 +304,5 @@ class HotelBookingLine(models.Model):
             hours = math.ceil((max(now, line.check_out) - slab_end).total_seconds() / 3600)
             extra = line.dayuse_product_id.product_tmpl_id.product_variant_ids.filtered(_is_extra_hour)[:1]
             if hours > 0 and extra:
-                vals_list.append(line._hotel_folio_line_vals(extra, day, qty=hours))
-        self.env['sale.order.line'].create(vals_list)
+                vals_list.append(line._hotel_folio_line_vals(extra, day, line.booking_id._hotel_service_price(extra), hours))
+        return vals_list

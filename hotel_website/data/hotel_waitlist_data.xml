@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- A freed room starts it at once (hotel.waitlist._hotel_room_freed); every 15 minutes it also passes the word on to the next in line -->
+        <record id="ir_cron_hotel_waitlist" model="ir.cron">
+            <field name="name">Hotel: Waiting List and Unfinished Bookings</field>
+            <field name="model_id" ref="model_hotel_waitlist"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_waitlist()
+env['hotel.booking']._cron_unfinished()</field>
+            <field name="user_id" ref="base.user_root"/>
+            <field name="interval_number">15</field>
+            <field name="interval_type">minutes</field>
+        </record>
+    </data>
+
+    <record id="mail_template_hotel_waitlist" model="mail.template">
+        <field name="name">Hotel: Waiting List, a Room Is Free</field>
+        <field name="model_id" ref="model_hotel_waitlist"/>
+        <field name="subject">{{ object.company_id.name }} - A room is free for your dates</field>
+        <field name="email_from">{{ (object.company_id.email_formatted or user.email_formatted) }}</field>
+        <field name="email_to">{{ object.email }}</field>
+        <field name="lang">{{ object.lang }}</field>
+        <field name="auto_delete" eval="True"/>
+        <field name="description">Sent to the first guest on the waiting list when a room is free for their dates</field>
+        <field name="body_html" type="html">
+<div>
+    <p style="margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #8f4796;">Good news</p>
+    <h1 style="margin: 0 0 16px; font-family: 'Space Grotesk', 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 26px; line-height: 1.2; font-weight: 600; color: #16123a;">A room is free for your dates, <t t-out="object.name or ''">Guest</t></h1>
+    <p style="margin: 0 0 12px;">You asked us to tell you. You are the first on the list to hear it, and we wait <t t-out="object.company_id.hotel_waitlist_hours">4</t> hours before we tell the next guest. The room is not held for you, and others can book it on our website, so it is best to book soon.</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin: 20px 0; border-collapse: collapse; background-color: #f8f5fa;">
+        <tr t-foreach="object._mail_facts()" t-as="fact">
+            <td style="padding: 10px 16px; width: 34%; font-size: 14px; color: #5c567c; border-bottom: 1px solid #ece4f1;" t-out="fact[0]"/>
+            <td style="padding: 10px 16px; font-size: 14px; font-weight: 600; border-bottom: 1px solid #ece4f1;" t-out="fact[1]"/>
+        </tr>
+    </table>
+    <p style="margin: 24px 0;"><a t-att-href="object._website_url('/book')" style="display: inline-block; padding: 14px 28px; border-radius: 10px; background-color: #ff9e7a; background-image: linear-gradient(100deg, #ffd07a, #ff9e7a 55%, #f2819d); color: #1a1038; font-weight: 600; text-decoration: none;">See the room and book</a></p>
+    <p style="margin: 0; font-size: 13px; color: #5c567c;">Your plans have changed? <a t-att-href="object._website_url()" style="color: #8f4796;">Take me off the list</a></p>
+</div>
+        </field>
+    </record>
+
+    <record id="mail_template_hotel_unfinished" model="mail.template">
+        <field name="name">Hotel: Unfinished Booking</field>
+        <field name="model_id" ref="hotel_base.model_hotel_booking"/>
+        <field name="subject">{{ object.company_id.name }} - Your stay is waiting where you left it</field>
+        <field name="email_from">{{ (object.company_id.email_formatted or user.email_formatted) }}</field>
+        <field name="partner_to">{{ object.partner_id.id }}</field>
+        <field name="lang">{{ object.partner_id.lang }}</field>
+        <field name="email_layout_xmlid">hotel_base.mail_layout_hotel</field>
+        <field name="auto_delete" eval="True"/>
+        <field name="description">Sent once to a guest who gave their details on the website and did not pay (see Settings)</field>
+        <field name="body_html" type="html">
+<div>
+    <t t-set="links" t-value="object._hotel_guest_links()"/>
+    <p style="margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #8f4796;">Not booked yet</p>
+    <h1 style="margin: 0 0 16px; font-family: 'Space Grotesk', 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 26px; line-height: 1.2; font-weight: 600; color: #16123a;">Your stay is waiting where you left it, <t t-out="object.partner_id.name or ''">Guest</t></h1>
+    <p style="margin: 0 0 12px;">You put together a stay with us and did not finish it. Nothing was charged, and no room is held any more. The link below brings back everything you chose, if the room is still free.</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin: 20px 0; border-collapse: collapse; background-color: #f8f5fa;">
+        <tr t-foreach="object._hotel_mail_facts()[1:]" t-as="fact">
+            <td style="padding: 10px 16px; width: 34%; font-size: 14px; color: #5c567c; border-bottom: 1px solid #ece4f1;" t-out="fact[0]"/>
+            <td style="padding: 10px 16px; font-size: 14px; font-weight: 600; border-bottom: 1px solid #ece4f1;" t-out="fact[1]"/>
+        </tr>
+    </table>
+    <p style="margin: 0 0 12px;" t-out="object._hotel_first_evening()">On your first evening the sun sets at 18:21.</p>
+    <p style="margin: 24px 0;"><a t-att-href="links['pay']" style="display: inline-block; padding: 14px 28px; border-radius: 10px; background-color: #ff9e7a; background-image: linear-gradient(100deg, #ffd07a, #ff9e7a 55%, #f2819d); color: #1a1038; font-weight: 600; text-decoration: none;">Go on with my stay</a></p>
+    <p style="margin: 0; font-size: 13px; color: #5c567c;">This is the only reminder. <a t-att-href="links['no_reminder']" style="color: #8f4796;">Never remind me of a booking</a></p>
+</div>
+        </field>
+    </record>
+</odoo>

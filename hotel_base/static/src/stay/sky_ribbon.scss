@@ -1,0 +1,57 @@
+// The sky ribbon (sky_ribbon.js). Its colours are the sky's own, so it looks the same by day, by night and in the back office.
+.o_sky {
+    position: relative;
+    border-radius: 18px;
+    overflow: hidden;
+    background: #0e1440;
+    color: #fff;
+    font-size: .8125rem;
+    svg { display: block; }
+    text { fill: #fff; font-size: 11px; font-weight: 600; text-anchor: middle; paint-order: stroke; stroke: rgba(10, 12, 50, .45); stroke-width: 3px; }
+}
+.o_sky_scroll { overflow-x: auto; overflow-y: hidden; position: relative; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .4) transparent; &:focus-visible { outline: 3px solid #ffc27a; outline-offset: -3px; } }
+.o_sky_star { fill: #fff; animation: o_sky_twinkle 4.2s ease-in-out calc(var(--i) * -.6s) infinite; }
+.o_sky_path { fill: none; stroke: #fff3c9; stroke-opacity: .55; stroke-width: 1.5; stroke-dasharray: 2 6; stroke-linecap: round; }
+.o_sky_line { stroke: #ffe3b0; stroke-opacity: .4; }
+.o_sky_wave { stroke: #fff; stroke-opacity: .3; stroke-width: 1.2; stroke-linecap: round; animation: o_sky_wave 5s ease-in-out calc(var(--i) * -.7s) infinite alternate; }
+.o_sky_moon_lit { fill: #fdf6dc; }
+.o_sky_moon_dark { fill: rgba(160, 165, 220, .22); }
+.o_sky_sun path { fill: #ffd98a; filter: drop-shadow(0 0 6px rgba(255, 190, 110, .9)); }
+.o_sky_now { path { stroke: #fff; stroke-width: 1.5; } circle { fill: #ffd98a; stroke: #fff; stroke-width: 2; filter: drop-shadow(0 0 8px #ffc27a); } }
+.o_sky_moments {
+    list-style: none;
+    position: relative;
+    height: calc(var(--rows) * 3.4rem + .8rem);
+    margin: 0;
+    padding: 0;
+    background: #0b1036;
+    li {
+        position: absolute;
+        left: var(--x);
+        top: calc(.6rem + var(--row, 0) * 3.4rem);
+        display: flex;
+        gap: .5rem;
+        align-items: center;
+        width: max-content;
+        max-width: 10.5rem;
+        padding-left: .5rem;
+        border-left: 2px solid #ffc27a;
+        &::before { content: ""; position: absolute; left: -2px; bottom: 100%; width: 2px; height: calc(.6rem + var(--row, 0) * 3.4rem); background: linear-gradient(#ffc27a00, #ffc27a); }
+        &.is-end { transform: translateX(-100%); flex-direction: row-reverse; text-align: right; padding: 0 .5rem 0 0; border-left: 0; border-right: 2px solid #ffc27a; &::before { left: auto; right: -2px; } }
+        &.is-past { opacity: .62; }
+    }
+    i { width: 1.75rem; height: 1.75rem; flex: none; display: grid; place-items: center; border-radius: 50%; background: rgba(255, 194, 122, .18); color: #ffd49b; }
+    b, small { display: block; line-height: 1.25; }
+    b { font-weight: 600; }
+    small { color: #c6bfe0; }
+}
+.o_sky--compact {
+    border-radius: 10px;
+    .o_sky_moments { position: absolute; inset: 0; height: auto; background: none; pointer-events: none; }
+    li { top: auto; bottom: 1px; padding: 0; border: 0; transform: translateX(-50%); pointer-events: auto; max-width: none; &::before { display: none; } &.is-end { transform: translateX(-50%); padding: 0; border: 0; } }
+    i { width: 1.05rem; height: 1.05rem; font-size: .6rem; background: #14184e; }
+    span { display: none; }
+}
+@keyframes o_sky_twinkle { 50% { opacity: .25; } }
+@keyframes o_sky_wave { to { transform: translateX(9px); } }
+@media (prefers-reduced-motion: reduce) { .o_sky_star, .o_sky_wave { animation: none; } }

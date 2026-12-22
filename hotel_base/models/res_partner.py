@@ -1,5 +1,6 @@
 from odoo import api, fields, models
 from odoo.fields import Domain
+from odoo.tools import format_date
 
 FRONT_DESK = 'hotel_base.group_hotel_receptionist'  # identity data is for the front desk only
 
@@ -24,6 +25,7 @@ class ResPartner(models.Model):
     hotel_preferences = fields.Text(string="Guest Preferences")
     hotel_booking_ids = fields.One2many('hotel.booking', 'partner_id', string="Hotel Bookings")
     hotel_stay_count = fields.Integer(string="Bookings", compute='_compute_hotel_stay_count')
+    hotel_lanterns = fields.Json(string="Lanterns", compute='_compute_hotel_lanterns', groups=FRONT_DESK)
     # Stay history of completed stays, the base of the loyalty tier
     hotel_stays = fields.Integer(string="Stays", compute='_compute_hotel_history', store=True)
     hotel_nights = fields.Integer(string="Nights Stayed", compute='_compute_hotel_history', store=True)
@@ -33,10 +35,29 @@ class ResPartner(models.Model):
         compute_sudo=True)
     hotel_tier_benefits = fields.Text(related='hotel_tier_id.benefits', string="Member Benefits")
 
+    def write(self, vals):
+        res = super().write(vals)
+        if 'hotel_nationality_id' in vals:  # a guest in house may now belong in the register of foreign guests, or not
+            self.env['hotel.booking'].sudo().search([
+                ('state', '=', 'checked_in'), '|', ('partner_id', 'in', self.ids), ('guest_ids', 'in', self.ids),
+            ])._hotel_foreign_sync()
+        return res
+
     @api.depends('hotel_booking_ids')
     def _compute_hotel_stay_count(self):
         for partner in self:
             partner.hotel_stay_count = len(partner.hotel_booking_ids)
+
+    @api.depends('hotel_booking_ids.state', 'hotel_booking_ids.check_in')
+    def _compute_hotel_lanterns(self):
+        """A lantern for every stay of the guest, oldest first (the last 20); those still to come are not lit yet."""
+        for partner in self:
+            stays = partner.hotel_booking_ids.filtered(lambda booking: booking.state in ('confirmed', 'checked_in', 'checked_out'))
+            partner.hotel_lanterns = [{
+                'id': booking.id, 'url': booking.guest_lantern['url'], 'lit': booking.state != 'confirmed',
+                'title': booking.guest_lantern['name'],
+                'text': f"{format_date(self.env, booking.check_in, date_format='d MMM y')} · {booking.room_type_names}",
+            } for booking in stays.sorted('check_in')[-20:]]
 
     @api.depends('hotel_booking_ids.state', 'hotel_booking_ids.line_ids.nights', 'hotel_booking_ids.folio_id.amount_total')
     def _compute_hotel_history(self):

@@ -82,13 +82,14 @@
             <section class="hw-lost__body">
                 <img t-att-src="website.hotel_picture('hotel-dusk')" alt="" class="hw-lost__picture"/>
                 <div class="hw-wrap">
-                    <p class="hw-lost__code" aria-hidden="true">404</p>
-                    <h1>We can't find this page</h1>
-                    <p class="hw-lead">The link may be old, or the page has moved. Everything else is where you left it.</p>
+                    <p class="hw-lost__code" aria-hidden="true">4<img src="/hotel/lantern/7c1f0a93be5d2468.svg" alt="" width="240" height="360"/>4</p>
+                    <h1>No light on this page</h1>
+                    <p class="hw-lead">We can't find it. The link may be old, or the page has moved. Everything else is where you left it.</p>
                     <div class="hw-actions">
                         <a href="/" class="btn btn-primary hw-go">Back to the hotel</a>
                         <a href="/rooms" class="hw-link">See the rooms</a>
                         <a href="/my-booking" class="hw-link">Find my booking</a>
+                        <a href="/your-stay#answers" class="hw-link">Good to know</a>
                     </div>
                 </div>
             </section>

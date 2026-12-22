@@ -180,7 +180,7 @@
     }
 
     document.addEventListener("click", (ev) => {
-        const step = ev.target.closest("[data-step]");
+        const step = ev.target.closest(".o_hrs_qty [data-step]");
         if (step) {
             const productId = (step.closest(".o_hrs_dish") || step.closest("li[data-id]")).dataset.id;
             setQty(productId, (currentCart()[productId] || 0) + Number(step.dataset.step));

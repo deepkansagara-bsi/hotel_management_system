@@ -13,6 +13,10 @@ class HotelBooking(models.Model):
         self.env['hotel.housekeeping.task'].create([
             {'room_id': room.id, 'task_type': 'checkout'} for room in self.line_ids.room_id
         ])
+        for room in self.line_ids.room_id:
+            self.env['hotel.frontdesk']._hotel_live(
+                'housekeeping', self.env._("Room %s is free to clean", room.name), self.env._("The guest has checked out."),
+                room=room, group='hotel_housekeeping.group_hotel_housekeeper')
 
 
 class HotelBookingLine(models.Model):

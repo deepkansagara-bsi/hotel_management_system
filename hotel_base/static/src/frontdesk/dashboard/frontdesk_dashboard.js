@@ -1,13 +1,17 @@
-import { Component, onWillStart, useState } from "@odoo/owl";
+import { Component, onWillStart, useRef, useState } from "@odoo/owl";
+import { deserializeDateTime } from "@web/core/l10n/dates";
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
+import { useDebounced } from "@web/core/utils/timing";
+import { useHotelLive } from "@hotel_base/live/hotel_live";
 import { useSetupAction } from "@web/search/action_hook";
 import { standardActionServiceProps } from "@web/webclient/actions/action_service";
-import { formatMoney, formatStay, trendInfo, useDesk, usePolling } from "../frontdesk_utils";
+import { formatMoney, formatStay, openRecord, trendInfo, useDesk, usePolling } from "../frontdesk_utils";
 import { HotelBuilding } from "./hotel_building";
 import { HotelChart, token } from "./hotel_chart";
 import { HotelHero } from "./hotel_hero";
+import { NowStream, eventIcon } from "./now_stream";
 import { RoomPanel } from "./room_panel";
 
 const { DateTime } = luxon;
@@ -15,16 +19,19 @@ const { DateTime } = luxon;
 /** D1: the hotel as a living picture, the figures of the day that filter it, and today's work lists. */
 export class FrontDeskDashboard extends Component {
     static template = "hotel_base.FrontDeskDashboard";
-    static components = { HotelHero, HotelBuilding, HotelChart, RoomPanel };
+    static components = { HotelHero, HotelBuilding, HotelChart, NowStream, RoomPanel };
     static props = { ...standardActionServiceProps };
 
     setup() {
         this.orm = useService("orm");
         this.action = useService("action");
+        this.command = useService("command");
+        this.main = useRef("main");
         this.desk = useDesk(() => this.load());
         this.state = useState({
             data: null,
             updatedAt: "",
+            signals: {}, // room id -> what just happened there, for a few seconds
             view: {
                 lens: "occupancy",
                 tab: "arrivals",
@@ -40,6 +47,23 @@ export class FrontDeskDashboard extends Component {
         useSetupAction({ getLocalState: () => ({ view: this.state.view }) });
         onWillStart(() => this.load());
         usePolling(() => this.load(), 60000);
+        const reload = useDebounced(() => this.load(), 250);
+        useHotelLive((event) => {
+            this.signal(event);
+            reload();
+        });
+    }
+
+    /** Light up the windows of the rooms an event is about. */
+    signal(event) {
+        const { signals, data } = this.state;
+        const signal = { icon: eventIcon(event), tone: event.tone, key: Date.now() };
+        for (const id of new Set([event.room_id, ...(data.bookings[event.booking_id]?.lines.map((line) => line.room_id) || [])])) {
+            if (id) {
+                signals[id] = signal;
+                setTimeout(() => signals[id]?.key === signal.key && delete signals[id], 9000);
+            }
+        }
     }
 
     async load() {
@@ -95,6 +119,11 @@ export class FrontDeskDashboard extends Component {
         this.state.view[key] = this.state.view[key] === value ? false : value;
     }
 
+    filterType(typeId) {
+        this.toggle("typeId", typeId);
+        this.main.el.scrollTo({ top: 0, behavior: "smooth" }); // up to the picture
+    }
+
     toggleLegend(item) {
         this.state.view.legend = this.state.view.legend?.key === item.key ? false : { key: item.key, label: item.label };
     }
@@ -121,6 +150,42 @@ export class FrontDeskDashboard extends Component {
     showBooking(booking) {
         const roomId = booking.lines.find((line) => line.room_id)?.room_id || false;
         Object.assign(this.state.view, { roomId, bookingId: booking.id });
+    }
+
+    /** Room id -> the most urgent thing that waits for the staff there. */
+    get waiting() {
+        const waiting = {};
+        for (const item of this.state.data.attention) {
+            waiting[item.room_id] ??= item;
+        }
+        return waiting;
+    }
+
+    /** Lanterns of the guests expected today, in the order they come; lit once they are in. */
+    get lanterns() {
+        const today = DateTime.local().endOf("day");
+        return Object.values(this.state.data.bookings)
+            .filter((booking) => {
+                const arrival = deserializeDateTime(booking.check_in);
+                return booking.state === "confirmed" || (arrival <= today && arrival >= today.startOf("day"));
+            })
+            .sort((a, b) => a.check_in.localeCompare(b.check_in) || a.id - b.id)
+            .map((booking) => ({
+                id: booking.id, url: booking.lantern.url, lit: booking.state === "checked_in", title: booking.guest,
+                text: [booking.lantern.name, booking.state === "checked_in" ? _t("arrived") : booking.arrival_time || _t("still to come")].join(" · "),
+            }));
+    }
+
+    /** Open what an item or event is about: its stay or room in the panel, else its record. */
+    openItem(item) {
+        const booking = this.state.data.bookings[item.booking_id];
+        if (booking) {
+            this.showBooking(booking);
+        } else if (item.room_id) {
+            this.openRoom(item.room_id);
+        } else {
+            openRecord(this.action, item.res_model, item.res_id);
+        }
     }
 
     openSpace(space) {

@@ -29,6 +29,8 @@ class HotelRoom(models.Model):
         'hotel.booking', string="Current Booking", compute='_compute_occupancy_state', groups=FRONT_DESK)
     guest_id = fields.Many2one('res.partner', string="Guest", compute='_compute_occupancy_state', groups=FRONT_DESK)
     guest_check_out = fields.Datetime(string="Guest Leaves", compute='_compute_occupancy_state', groups=FRONT_DESK)
+    guest_lantern = fields.Json(string="Lantern", compute='_compute_guest_sky', groups=FRONT_DESK)
+    sky_strip = fields.Json(string="Nights", compute='_compute_guest_sky', groups=FRONT_DESK)
     block_ids = fields.One2many('hotel.room.block', 'room_id')
     note = fields.Text()
     history_count = fields.Integer(compute='_compute_history_count')
@@ -76,6 +78,20 @@ class HotelRoom(models.Model):
             room.current_booking_id = stay.booking_id
             room.guest_id = stay.partner_id or stay.booking_id.partner_id
             room.guest_check_out = stay.check_out
+
+    def _compute_guest_sky(self):
+        for room in self:
+            room.guest_lantern = room.current_booking_id.guest_lantern
+            room.sky_strip = room.current_booking_id.sky_strip
+
+    def write(self, vals):
+        ready = ('clean', 'inspected')
+        cleaned = self.filtered(lambda room: room.housekeeping_state not in ready) if vals.get('housekeeping_state') in ready else self.browse()
+        result = super().write(vals)
+        for room in cleaned:
+            self.env['hotel.frontdesk']._hotel_live('room_ready', self.env._("Clean and ready"), room.room_type_id.name, record=room,
+                                                    room=room, tone='success', quiet=True)
+        return result
 
     def action_mark_clean(self):
         """Extension point: hotel_housekeeping also finishes the open cleaning task."""

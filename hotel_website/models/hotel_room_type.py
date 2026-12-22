@@ -29,3 +29,24 @@ class HotelRoomType(models.Model):
         urls = [self.env['website'].image_url(self, 'image_1920')] if self.image_128 else []
         return urls + [f'/web/image/{image.id}?access_token={image.sudo().generate_access_token()[0]}'
                        for image in self.sudo().website_gallery_ids]
+
+    def _website_example_stay(self, nights=2):
+        """The stay the website tells its stories with: a real room (the best with one large bed that is no suite) and what
+        ``nights`` in it, a dinner and a breakfast would cost. Empty without rooms."""
+        kinds = self.filtered('room_ids').sorted('list_price')
+        kind = (kinds.filtered(lambda kind: kind.bed_type != 'twin' and kind.size_sqm < 45) or kinds)[-1:]
+        if not kind:
+            return {}
+        company = kind.company_id or self.env.company
+        meals = company.account_sale_tax_id
+        bills = {
+            'stay': kind.product_id.taxes_id.compute_all(kind.list_price, company.currency_id, nights),
+            'dinner': meals.compute_all(max(round(kind.list_price * 0.15), 1), company.currency_id),
+            'breakfast': meals.compute_all(max(round(kind.list_price * 0.08), 1), company.currency_id),
+        }
+        total = sum(bill['total_included'] for bill in bills.values())
+        return {
+            'kind': kind, 'nights': nights, **bills, 'total': total,
+            'room': kind.room_ids.sorted(lambda room: (room.floor_id.sequence, room.name))[-1:],
+            'tax': total - sum(bill['total_excluded'] for bill in bills.values()),
+        }

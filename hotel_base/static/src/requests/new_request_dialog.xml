@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="hotel_base.NewRequestDialog">
+        <Dialog title.translate="New request" size="'lg'">
+            <div class="o_hrq_new">
+                <t t-if="!state.room">
+                    <input class="form-control" t-ref="search" t-model="state.search" placeholder="Room number or guest" aria-label="Room number or guest"
+                           t-on-keydown="(ev) => ev.key === 'Enter' and found.length and this.pickRoom(found[0])"/>
+                    <div class="o_hrq_rooms">
+                        <button t-foreach="found" t-as="room" t-key="room.id" t-on-click="() => this.pickRoom(room)">
+                            <img t-att-src="room.lantern" alt=""/><b t-esc="room.name"/><span t-esc="room.guest"/>
+                        </button>
+                        <p t-if="!found.length" class="o_hms_muted">Nobody in house matches.</p>
+                    </div>
+                </t>
+                <t t-else="">
+                    <div class="o_hrq_for">
+                        <img t-att-src="state.room.lantern" alt=""/>
+                        <span><b>Room <t t-esc="state.room.name"/></b><t t-esc="state.room.guest"/></span>
+                        <button class="btn btn-link" t-on-click="() => this.state.room = null">Change</button>
+                    </div>
+                    <div class="o_hrq_types">
+                        <button t-foreach="state.types" t-as="type" t-key="type.id" t-att-aria-pressed="type.id === state.type?.id ? 'true' : 'false'" t-on-click="() => this.pickType(type)">
+                            <i class="fa" t-att-class="type.icon"/><span t-esc="type.name"/><small t-esc="type.prices[0]"/>
+                        </button>
+                    </div>
+                    <form t-if="state.type" class="o_hrq_details" t-on-submit.prevent="save" id="o_hrq_new_form">
+                        <label t-if="state.type.ask_quantity">How many
+                            <input type="number" class="form-control" min="1" max="10" required="" t-model.number="state.quantity"/>
+                        </label>
+                        <label t-if="state.type.ask_time">When
+                            <input type="datetime-local" class="form-control" required="" t-att-min="hotelNow" t-model="state.wantedAt"/>
+                        </label>
+                        <label class="o_hrq_note"><t t-esc="state.type.note_hint or 'Note'"/>
+                            <input class="form-control" maxlength="500" t-ref="note" t-att-required="state.type.ask_note" t-model="state.note"/>
+                        </label>
+                    </form>
+                </t>
+            </div>
+            <t t-set-slot="footer">
+                <button class="btn btn-primary" type="submit" form="o_hrq_new_form" t-att-disabled="!state.type or state.busy">Add the request</button>
+                <button class="btn btn-secondary" t-on-click="props.close">Close</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

@@ -64,6 +64,7 @@
                                 invisible="not payment_count">
                             <field name="payment_count" widget="statinfo" string="Payments"/>
                         </button>
+                        <field name="guest_services" widget="hotel_guest_services" invisible="not guest_services"/>
                     </div>
                     <widget name="web_ribbon" title="Cancelled" bg_color="text-bg-secondary" invisible="state != 'cancelled'"/>
                     <widget name="web_ribbon" title="No Show" bg_color="text-bg-danger" invisible="state != 'no_show'"/>
@@ -71,12 +72,12 @@
                     <field name="folio_id" invisible="1"/>
                     <field name="amount_guest_due" invisible="1"/>
                     <field name="room_type_ids" invisible="1"/>
+                    <field name="unassigned_count" invisible="1"/>
 
-                    <div class="o_hms_hero" name="hero">
+                    <div class="o_hms_hero o_hms_stay" name="hero">
                         <widget name="hotel_photo" class="o_hms_hero_photo" options="{'field': 'room_type_ids'}"/>
                         <div class="o_hms_hero_body">
-                            <widget name="hotel_photo" class="o_hms_hero_avatar" invisible="not partner_id"
-                                    options="{'field': 'partner_id', 'image': 'avatar_256'}"/>
+                            <field name="guest_lantern" widget="hotel_lantern" invisible="not guest_lantern"/>
                             <div class="o_hms_hero_who">
                                 <div class="o_hms_hero_ref">
                                     <field name="name" invisible="name == '/'"/>
@@ -102,7 +103,12 @@
                                 <div>Paid <field name="amount_paid"/></div>
                             </div>
                         </div>
-                        <widget name="hotel_stay_lights"/>
+                        <div class="o_hms_next_step">
+                            <strong>Next</strong><field name="next_step"/>
+                            <button name="action_auto_assign_rooms" type="object" string="Assign Rooms" class="btn-sm"
+                                    invisible="state not in ('draft', 'confirmed') or not unassigned_count"/>
+                        </div>
+                        <field name="sky_story" widget="hotel_sky_ribbon" options="{'height': 116}"/>
                     </div>
 
                     <div class="alert alert-warning mb-3" role="alert" invisible="not stay_rule_warning">
@@ -122,14 +128,6 @@
                             <i class="fa fa-check-circle" title="Checked in online"/><span>Checked in online</span>
                             <field name="online_checkin_date" class="oe_inline"/>
                             <span class="o_hms_muted">ID and signed registration card received: check-in prints the signed card.</span>
-                        </div>
-                        <div invisible="state != 'draft' or not hold_expiry">
-                            <i class="fa fa-hourglass-half" title="Hold"/><span>Held until</span><field name="hold_expiry" class="oe_inline"/>
-                            <span class="o_hms_muted">then released automatically</span>
-                        </div>
-                        <div invisible="state not in ('draft', 'confirmed') or not unassigned_count">
-                            <i class="fa fa-key" title="Rooms"/><span><field name="unassigned_count" class="oe_inline"/> room(s) still without a number</span>
-                            <button name="action_auto_assign_rooms" type="object" string="Assign Rooms" class="btn-secondary btn-sm"/>
                         </div>
                         <div invisible="state not in ('draft', 'confirmed') or not partner_id or guest_id_number"
                              groups="hotel_base.group_hotel_receptionist">
@@ -156,6 +154,7 @@
                                    readonly="state in ('checked_out', 'cancelled', 'no_show')"/>
                         </div>
                         <div><label for="cancel_policy_id" string="Cancellation"/><field name="cancel_policy_id" options="{'no_create': True}"/></div>
+                        <div invisible="state != 'draft'"><label for="hold_expiry" string="Held Until"/><field name="hold_expiry"/></div>
                         <div><label for="user_id"/><field name="user_id" widget="many2one_avatar_user"/></div>
                         <div groups="base.group_multi_company"><label for="company_id"/><field name="company_id" options="{'no_create': True}"/></div>
                     </div>
@@ -209,7 +208,7 @@
                             </group>
                             <group string="Stay">
                                 <field name="arrival_time" placeholder="e.g. 15:00 - 16:00"/>
-                                <field name="guest_names" placeholder="One name per line"/>
+                                <field name="guest_ids" widget="many2many_tags" placeholder="Who else is staying?" context="{'default_type': 'contact'}"/>
                             </group>
                             <group string="Preferences">
                                 <field name="guest_preferences" nolabel="1" colspan="2"
@@ -276,17 +275,19 @@
         <field name="arch" type="xml">
             <list string="Bookings" class="o_hms_booking_states" sample="1">
                 <field name="guest_is_vip" column_invisible="True"/>
+                <field name="guest_lantern" column_invisible="True"/>
                 <field name="room_type_ids" column_invisible="True"/>
                 <field name="room_type_names" column_invisible="True"/>
                 <field name="currency_id" column_invisible="True"/>
                 <field name="partner_id" widget="hotel_identity"
-                       options="{'image': 'avatar_128', 'sub': ['name'], 'star': 'guest_is_vip'}"/>
+                       options="{'image_of': 'guest_lantern', 'sub': ['name'], 'star': 'guest_is_vip'}"/>
                 <field name="name" optional="hide"/>
                 <field name="room_ids" string="Rooms" widget="hotel_identity" placeholder="To assign"
                        options="{'image_of': 'room_type_ids', 'sub': ['room_type_names']}"/>
                 <field name="check_in" string="Arrival" options="{'show_time': false}"/>
                 <field name="check_out" string="Departure" options="{'show_time': false}"/>
-                <field name="nights" optional="show"/>
+                <field name="sky_strip" widget="hotel_sky_strip" optional="show"/>
+                <field name="nights" optional="hide"/>
                 <field name="room_count" string="Room Count" optional="hide"/>
                 <field name="adults" optional="hide"/>
                 <field name="children" optional="hide"/>
@@ -317,6 +318,7 @@
                 <field name="state"/>
                 <field name="currency_id"/>
                 <field name="guest_is_vip"/>
+                <field name="guest_lantern"/>
                 <field name="room_type_ids"/>
                 <field name="room_ids"/>
                 <field name="has_day_use"/>
@@ -333,16 +335,16 @@
                         </div>
                         <div class="o_hms_kcard">
                             <field name="partner_id" widget="hotel_identity"
-                                   options="{'image': 'avatar_128', 'sub': ['name'], 'star': 'guest_is_vip'}"/>
+                                   options="{'image_of': 'guest_lantern', 'sub': ['name'], 'star': 'guest_is_vip'}"/>
                             <div class="o_hms_kcard_dates">
                                 <field name="check_in" options="{'show_time': false}"/>
                                 <i class="oi oi-arrow-right" title="to"/>
                                 <field name="check_out" options="{'show_time': false}"/>
                                 <span class="o_hms_muted ms-auto">
-                                    <t t-if="record.nights.raw_value"><i class="fa fa-moon-o me-1" title="Nights"/><field name="nights"/></t>
-                                    <i class="fa fa-user ms-2 me-1" title="Guests"/><field name="adults"/><t t-if="record.children.raw_value">+<field name="children"/></t>
+                                    <i class="fa fa-user me-1" title="Guests"/><field name="adults"/><t t-if="record.children.raw_value">+<field name="children"/></t>
                                 </span>
                             </div>
+                            <field name="sky_strip" widget="hotel_sky_strip"/>
                         </div>
                         <footer>
                             <field name="source" class="o_hms_muted"/>

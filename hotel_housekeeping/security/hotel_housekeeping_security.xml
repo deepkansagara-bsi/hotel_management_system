@@ -37,6 +37,18 @@
         <field name="domain_force">[(1, '=', 1)]</field>
         <field name="groups" eval="[(4, ref('hotel_base.group_hotel_receptionist'))]"/>
     </record>
+    <record id="hotel_request_team_rule" model="ir.rule">
+        <field name="name">Guest request: housekeepers see their team's requests</field>
+        <field name="model_id" ref="hotel_base.model_hotel_request"/>
+        <field name="domain_force">[('team', '=', 'housekeeping')]</field>
+        <field name="groups" eval="[(4, ref('group_hotel_housekeeper'))]"/>
+    </record>
+    <record id="hotel_request_all_rule" model="ir.rule">
+        <field name="name">Guest request: the front desk sees all</field>
+        <field name="model_id" ref="hotel_base.model_hotel_request"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('hotel_base.group_hotel_receptionist'))]"/>
+    </record>
     <record id="housekeeping_checklist_own_rule" model="ir.rule">
         <field name="name">Housekeeping checklist: own and unassigned tasks</field>
         <field name="model_id" ref="model_hotel_housekeeping_checklist_item"/>
@@ -48,5 +60,10 @@
         <field name="model_id" ref="model_hotel_housekeeping_checklist_item"/>
         <field name="domain_force">[(1, '=', 1)]</field>
         <field name="groups" eval="[(4, ref('hotel_base.group_hotel_receptionist'))]"/>
+    </record>
+    <record id="hotel_room_sale_company_rule" model="ir.rule">
+        <field name="name">Minibar and laundry: multi-company</field>
+        <field name="model_id" ref="model_hotel_room_sale"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
     </record>
 </odoo>

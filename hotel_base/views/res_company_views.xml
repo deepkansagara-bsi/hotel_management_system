@@ -37,12 +37,48 @@
                             <field name="hotel_msg_welcome"/>
                             <field name="hotel_msg_thankyou"/>
                             <field name="hotel_msg_cancellation"/>
+                            <field name="hotel_msg_unfinished"/>
+                            <field name="hotel_unfinished_hours" invisible="not hotel_msg_unfinished"/>
+                            <field name="hotel_waitlist_hours"/>
+                        </group>
+                    </group>
+                    <group string="Guest's Stay Page">
+                        <group string="Offers to guests with a confirmed booking">
+                            <field name="hotel_offer_upgrade"/>
+                            <label for="hotel_offer_upgrade_share" invisible="not hotel_offer_upgrade"/>
+                            <div invisible="not hotel_offer_upgrade"><field name="hotel_offer_upgrade_share" class="oe_inline"/> %</div>
+                            <field name="hotel_offer_early"/>
+                            <field name="hotel_offer_early_hour" widget="float_time" invisible="not hotel_offer_early"/>
+                            <field name="hotel_offer_late"/>
+                            <field name="hotel_offer_late_hour" widget="float_time" invisible="not hotel_offer_late"/>
+                            <field name="hotel_offer_addons"/>
+                            <div colspan="2" class="text-muted">Only what is really free is offered. Early and late hours cost the charges set under Stay Rules.</div>
+                        </group>
+                        <group string="What guests do themselves">
+                            <field name="hotel_online_dates"/>
+                            <field name="hotel_online_checkout"/>
                         </group>
                     </group>
                     <group string="Welcome Information">
                         <field name="hotel_wifi_name"/>
                         <field name="hotel_wifi_password"/>
                         <field name="hotel_dining_hours" placeholder="Restaurant 7:00-23:00, bar 17:00-1:00"/>
+                        <field name="hotel_lost_keep_days"/>
+                        <label for="hotel_latitude" string="Place on the Map"/>
+                        <div>
+                            <field name="hotel_latitude" class="oe_inline"/> , <field name="hotel_longitude" class="oe_inline"/>
+                            <div class="text-muted">Latitude and longitude: guests see the real sunrise and sunset of their dates.</div>
+                        </div>
+                    </group>
+                    <group string="Foreign Guests">
+                        <group>
+                            <field name="hotel_register_enabled"/>
+                            <field name="hotel_register_name" invisible="not hotel_register_enabled"/>
+                            <field name="hotel_register_hours" invisible="not hotel_register_enabled"/>
+                        </group>
+                        <group>
+                            <div class="text-muted">Guests whose nationality is not the hotel's country get a record at check-in. The front desk types it into the government's portal by hand; this system is not connected to it.</div>
+                        </group>
                     </group>
                     <group string="Daily Owner Report">
                         <group>

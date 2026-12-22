@@ -29,7 +29,10 @@
             </svg>
             <header class="o_hrs_sky">
                 <div class="o_hrs_lanterns" aria-hidden="true">
-                    <svg t-foreach="range(5)" t-as="i" class="o_hrs_lantern"><use href="#hrs-lantern"/></svg>
+                    <t t-foreach="range(5)" t-as="i">
+                        <img t-if="i == 2 and lantern" class="o_hrs_lantern o_hrs_own" t-att-src="lantern['url']" alt=""/>
+                        <svg t-else="" class="o_hrs_lantern"><use href="#hrs-lantern"/></svg>
+                    </t>
                 </div>
                 <p class="o_hrs_brand">
                     <span t-out="company.name"/><t t-if="company.city"> · <span t-out="company.city"/></t>
@@ -43,8 +46,8 @@
 
     <template id="room_service_closed" name="Room service unavailable">
         <t t-call="hotel_pos.room_service_layout">
-            <t t-set="title">In-room dining</t>
-            <h1>In-room dining</h1>
+            <t t-set="title">Your room</t>
+            <h1>Your room</h1>
             <p class="o_hrs_lede" t-out="message"/>
             <a t-if="company.phone" class="o_hrs_call" t-att-href="'tel:%s' % company.phone">
                 Call the front desk · <span t-out="company.phone"/>
@@ -52,16 +55,29 @@
         </t>
     </template>
 
-    <template id="room_service_page" name="Room service menu">
+    <template id="room_service_page" name="Room page: requests, food and drinks">
         <t t-call="hotel_pos.room_service_layout">
-            <t t-set="title">In-room dining</t>
-            <h1>In-room dining</h1>
+            <t t-set="title">Room <t t-out="room.name"/></t>
+            <h1>How can we help?</h1>
             <p class="o_hrs_lede">
                 <span class="o_hrs_key">Room <t t-out="room.name"/></span>
-                <span>Order from your phone; we bring it to your door and add it to your room bill.</span>
+                <span>Your lantern tonight is <em t-out="lantern['name']"/>.</span>
             </p>
             <t t-set="body">
-                <main class="o_hrs_main" t-att-data-token="token" t-att-data-room="room.name"
+                <div class="o_hrs_home">
+                    <div t-if="outlets" class="o_hrs_outlets o_hrs_tabs" role="tablist" aria-label="What would you like?">
+                        <button type="button" role="tab" id="hrs-tab-ask" class="o_hrs_tab" aria-controls="hrs-ask" aria-selected="true">Ask for something</button>
+                        <button type="button" role="tab" id="hrs-tab-food" class="o_hrs_tab" aria-controls="hrs-food" aria-selected="false">Food and drinks</button>
+                    </div>
+                    <main id="hrs-ask" t-att-role="'tabpanel' if outlets else None" t-att-aria-labelledby="'hrs-tab-ask' if outlets else None">
+                        <t t-call="hotel_base.guest_requests"/>
+                        <section class="o_hrs_stay" aria-labelledby="hrs-stay-title">
+                            <h2 id="hrs-stay-title">Your stay</h2>
+                            <div class="o_hrs_ribbon"/>
+                        </section>
+                    </main>
+                </div>
+                <main t-if="outlets" id="hrs-food" role="tabpanel" aria-labelledby="hrs-tab-food" hidden="" class="o_hrs_main" t-att-data-token="token" t-att-data-room="room.name"
                       t-att-data-money="json.dumps(money)">
                     <section class="o_hrs_track" aria-labelledby="hrs-track-title" hidden="">
                         <h2 id="hrs-track-title">Your orders</h2>
@@ -75,7 +91,6 @@
                             <small t-if="not outlet['open']">Closed now</small>
                         </button>
                     </div>
-                    <p t-if="not outlets" class="o_hrs_note">Room service is not offered at the moment. Please call the front desk.</p>
                     <section t-foreach="outlets" t-as="outlet" class="o_hrs_menu" role="tabpanel"
                              t-att-id="'hrs-menu-%s' % outlet['id']" t-att-aria-labelledby="'hrs-tab-%s' % outlet['id']"
                              t-att-data-outlet="outlet['id']" t-att-data-name="outlet['name']"
@@ -110,54 +125,56 @@
                     </section>
                     <p class="o_hrs_foot">Prices include taxes. Allergies or wishes? Add a note for the kitchen before you order.</p>
                 </main>
-                <div class="o_hrs_bar" hidden="">
-                    <button type="button" class="o_hrs_sun o_hrs_open_cart">
-                        <span class="o_hrs_bar_count"/>
-                        <span>View order</span>
-                        <span class="o_hrs_bar_total"/>
-                    </button>
-                </div>
-                <dialog class="o_hrs_cart" aria-labelledby="hrs-cart-title">
-                    <form method="dialog" class="o_hrs_cart_body">
-                        <header>
-                            <h2 id="hrs-cart-title">Your order</h2>
-                            <button type="submit" value="close" class="o_hrs_close" aria-label="Close">×</button>
-                        </header>
-                        <p class="o_hrs_cart_from"/>
-                        <ul class="o_hrs_cart_lines"/>
-                        <label for="hrs-note">Note for the kitchen</label>
-                        <textarea id="hrs-note" rows="2" maxlength="500" placeholder="No onions, extra ice, cutlery for two..."/>
-                        <p class="o_hrs_cart_total"><span>Total</span> <strong/></p>
-                        <p class="o_hrs_error" role="alert"/>
-                        <button type="button" class="o_hrs_sun o_hrs_send">Order to Room <t t-out="room.name"/></button>
-                        <p class="o_hrs_fine">Added to your room bill when it is served. You pay at check-out.</p>
-                    </form>
-                </dialog>
-                <p class="o_hrs_live" role="status" aria-live="polite"/>
-                <span id="hrs-sent" hidden="">Thank you. Your order is with the kitchen and you can follow it here.</span>
-                <template id="hrs-order">
-                    <li class="o_hrs_order">
-                        <header><span class="o_hrs_order_where"/><strong class="o_hrs_order_total"/></header>
-                        <p class="o_hrs_order_items"/>
-                        <ol class="o_hrs_steps">
-                            <li>Received</li>
-                            <li>Being prepared</li>
-                            <li>Served</li>
-                        </ol>
-                        <p class="o_hrs_cancelled" hidden="">Cancelled by the outlet. Nothing was charged.</p>
-                    </li>
-                </template>
-                <template id="hrs-line">
-                    <li>
-                        <span class="o_hrs_line_name"/>
-                        <span class="o_hrs_line_total"/>
-                        <div class="o_hrs_qty">
-                            <button type="button" class="o_hrs_less" data-step="-1" aria-label="One less">−</button>
-                            <output>0</output>
-                            <button type="button" class="o_hrs_more" data-step="1" aria-label="One more">+</button>
-                        </div>
-                    </li>
-                </template>
+                <t t-if="outlets">
+                    <div class="o_hrs_bar" hidden="">
+                        <button type="button" class="o_hrs_sun o_hrs_open_cart">
+                            <span class="o_hrs_bar_count"/>
+                            <span>View order</span>
+                            <span class="o_hrs_bar_total"/>
+                        </button>
+                    </div>
+                    <dialog class="o_hrs_cart" aria-labelledby="hrs-cart-title">
+                        <form method="dialog" class="o_hrs_cart_body">
+                            <header>
+                                <h2 id="hrs-cart-title">Your order</h2>
+                                <button type="submit" value="close" class="o_hrs_close" aria-label="Close">×</button>
+                            </header>
+                            <p class="o_hrs_cart_from"/>
+                            <ul class="o_hrs_cart_lines"/>
+                            <label for="hrs-note">Note for the kitchen</label>
+                            <textarea id="hrs-note" rows="2" maxlength="500" placeholder="No onions, extra ice, cutlery for two..."/>
+                            <p class="o_hrs_cart_total"><span>Total</span> <strong/></p>
+                            <p class="o_hrs_error" role="alert"/>
+                            <button type="button" class="o_hrs_sun o_hrs_send">Order to Room <t t-out="room.name"/></button>
+                            <p class="o_hrs_fine">Added to your room bill when it is served. You pay at check-out.</p>
+                        </form>
+                    </dialog>
+                    <p class="o_hrs_live" role="status" aria-live="polite"/>
+                    <span id="hrs-sent" hidden="">Thank you. Your order is with the kitchen and you can follow it here.</span>
+                    <template id="hrs-order">
+                        <li class="o_hrs_order">
+                            <header><span class="o_hrs_order_where"/><strong class="o_hrs_order_total"/></header>
+                            <p class="o_hrs_order_items"/>
+                            <ol class="o_hrs_steps">
+                                <li>Received</li>
+                                <li>Being prepared</li>
+                                <li>Served</li>
+                            </ol>
+                            <p class="o_hrs_cancelled" hidden="">Cancelled by the outlet. Nothing was charged.</p>
+                        </li>
+                    </template>
+                    <template id="hrs-line">
+                        <li>
+                            <span class="o_hrs_line_name"/>
+                            <span class="o_hrs_line_total"/>
+                            <div class="o_hrs_qty">
+                                <button type="button" class="o_hrs_less" data-step="-1" aria-label="One less">−</button>
+                                <output>0</output>
+                                <button type="button" class="o_hrs_more" data-step="1" aria-label="One more">+</button>
+                            </div>
+                        </li>
+                    </template>
+                </t>
             </t>
         </t>
     </template>

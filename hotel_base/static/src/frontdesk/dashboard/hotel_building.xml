@@ -51,12 +51,14 @@
                             <t t-set="plate" t-value="plateOf(room)"/>
                             <t t-set="info" t-value="summary(room)"/>
                             <button class="o_hms_window" t-attf-class="o_hms_tone_{{plate.tone}}" t-attf-style="--k: {{picture(room)}}"
-                                    t-att-class="{ o_hms_dimmed: props.highlight and !props.highlight.has(room.id), o_hms_tinted: props.lens !== 'occupancy' }"
+                                    t-att-class="{ o_hms_dimmed: props.highlight and !props.highlight.has(room.id), o_hms_tinted: props.lens !== 'occupancy', o_hms_signalled: props.signals[room.id] }"
                                     t-att-tabindex="room.id === (props.selectedId or storeys[0].rooms[0].id) ? 0 : -1"
                                     t-att-aria-pressed="room.id === props.selectedId ? 'true' : 'false'" t-att-aria-label="description(info)" t-att-data-room="room.name"
                                     data-tooltip-template="hotel_base.RoomTooltip" data-tooltip-delay="120" t-att-data-tooltip-info="info.json"
                                     t-on-click="() => props.onSelect(room.id)">
                                 <span class="o_hms_plate"><i t-if="plate.icon" class="fa" t-att-class="plate.icon"/><t t-esc="room.name"/><small t-if="plate.code" t-esc="plate.code"/></span>
+                                <i t-if="props.waiting[room.id]" class="o_hms_waiting fa" t-attf-class="{{props.waiting[room.id].icon}} o_hms_urgent_{{props.waiting[room.id].tone}}"/>
+                                <span t-if="props.signals[room.id]" t-key="props.signals[room.id].key" class="o_hms_signal" t-attf-class="o_hms_urgent_{{props.signals[room.id].tone}}"><i class="fa" t-att-class="props.signals[room.id].icon"/></span>
                             </button>
                         </t>
                     </div>
@@ -70,6 +72,7 @@
                     <t t-call="hotel_base.HotelSpaces"><t t-set="spaces" t-value="ground.left"/></t>
                     <i class="o_hms_door"/>
                     <t t-call="hotel_base.HotelSpaces"><t t-set="spaces" t-value="ground.right"/></t>
+                    <LanternString t-if="props.lanterns.length" lanterns="props.lanterns" gap="0.055" onPick="props.onLantern"/>
                 </div>
                 <div class="o_hms_reflection" aria-hidden="true"/>
             </div>

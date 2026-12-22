@@ -20,7 +20,7 @@ class HotelRoom(models.Model):
         string="QR Key", copy=False, groups=FRONT_DESK, default=lambda self: secrets.token_urlsafe(12))
     hotel_room_service_url = fields.Char(
         string="Room Service Link", compute='_compute_hotel_room_service_url', groups=FRONT_DESK,
-        help="The address on the room's QR card: guests open it to order from the restaurant and bar.")
+        help="The address on the room's QR card: guests open it to ask for something and to order food and drinks.")
 
     def _compute_hotel_room_service_url(self):
         for room in self:
@@ -49,12 +49,12 @@ class HotelRoom(models.Model):
         return 'data:image/svg+xml;base64,' + base64.b64encode(svg).decode()
 
     def _hotel_room_service_booking(self):
-        """Booking of the guest in house in this room, who may order to the room; raises otherwise."""
+        """Booking of the guest in house in this room, who may ask and order from it; raises otherwise."""
         self.ensure_one()
         line = self.env['hotel.booking.line'].sudo().search(
             [('room_id', '=', self.id), ('state', '=', 'checked_in')], order='check_in desc', limit=1)
         if not line:
-            raise UserError(self.env._("Ordering from room %(room)s opens when a guest checks in.", room=self.name))
+            raise UserError(self.env._("The page of room %(room)s opens when a guest checks in.", room=self.name))
         if line.booking_id.partner_id.hotel_is_blacklisted:
             raise UserError(self.env._("Room service cannot be charged to this room. Please call the front desk."))
         return line.booking_id

@@ -13,11 +13,13 @@ from odoo import Command, fields
 from odoo.tests import HttpCase, tagged
 from odoo.tools import file_path, mute_logger
 
+from odoo.addons.base.tests.test_ir_cron import CronMixinCase
 from odoo.addons.hotel_website.controllers.stay import Selection, Stay
+from odoo.addons.mail.tests.common import MailCase
 
 
 @tagged('post_install', '-at_install')
-class TestWebsiteBooking(HttpCase):
+class TestWebsiteBooking(HttpCase, MailCase, CronMixinCase):
     """The example stay of the design brief: 3 weekday nights, 2 adults."""
 
     @classmethod
@@ -115,7 +117,9 @@ class TestWebsiteBooking(HttpCase):
         self.assertEqual((booking.state, booking.source), ('draft', 'website'))
         self.assertTrue(booking.hold_expiry)
         self.assertEqual(booking._hotel_amount_to_pay(), 770.5)
-        self.assertNotIn('Web Deluxe', self.url_open(f'/book?{urlencode(self.stay)}').text, "The last room is held")
+        page = self.url_open(f'/book?{urlencode(self.stay)}').text
+        self.assertNotIn(f'id="room-{self.room_type.id}"', page, "The last room is held")
+        self.assertIn('Tell me when a room is free', page)
         tx = self._pay(booking, amount=1.0)
         self.assertEqual(tx.amount, 770.5, "The server decides the amount")
         self.assertEqual(booking.state, 'confirmed')
@@ -269,7 +273,7 @@ class TestWebsiteBooking(HttpCase):
         self.assertIn('ready from <span>10:00', page)
 
     def test_pages(self):
-        for url in ('/', '/rooms', '/day-use', '/restaurant-bar', '/contact', '/my-booking',
+        for url in ('/', '/rooms', '/day-use', '/restaurant-bar', '/contact', '/my-booking', '/your-stay',
                     f"/rooms/{self.env['ir.http']._slug(self.room_type)}"):
             self.assertEqual(self.url_open(url).status_code, 200, url)
 
@@ -288,7 +292,7 @@ class TestWebsiteBooking(HttpCase):
         (self.flexible | self.saver).hotel_website_rate = False
         self.assertIn('not open yet', self.url_open(url).text)
         self.env['hotel.room.type'].search([]).active = False
-        for path in ('/hotel', '/rooms', '/day-use', '/book'):
+        for path in ('/hotel', '/rooms', '/day-use', '/book', '/your-stay'):
             page = self.url_open(path)
             self.assertEqual(page.status_code, 200)
             self.assertNotRegex(page.text, r'>\s*0 rooms|Side by side|>Prices<')
@@ -306,6 +310,39 @@ class TestWebsiteBooking(HttpCase):
         self.assertEqual(section.xpath(".//button[hasclass('hw-journey__open')]/@aria-expanded"), ['false'])
         self.assertEqual(len(section.xpath(".//div[hasclass('hw-journey__rail')]/button")), len(section.xpath(".//li[hasclass('hw-step')]")))
         self.assertFalse(section.xpath(".//input | .//button[hasclass('hw-journey__play')]"))
+
+    def test_sky_of_the_dates(self):
+        """The ribbon and the words follow the search bar; the sun is the one over the hotel, not over the visitor."""
+        self.env.company.partner_id.write({'tz': 'Asia/Kolkata', 'partner_latitude': 15.01, 'partner_longitude': 74.023})
+        sky = self.make_jsonrpc_request('/hotel/sky', {'params': self.stay})
+        story = sky['story']
+        self.assertEqual((story['start'][:10], story['end'][:10]), (self.stay['check_in'], self.stay['check_out']))
+        self.assertEqual([moment['key'] for moment in story['moments']], ['arrival', 'departure'])
+        self.assertIn(story['days'][0]['sunset'], sky['words'])
+        self.assertEqual(self.make_jsonrpc_request('/hotel/sky', {'params': {'check_in': '2020-01-01'}}), {})
+        self.env.company.partner_id.write({'partner_latitude': 0, 'partner_longitude': 0})
+        self.assertIn('The moon over', self.make_jsonrpc_request('/hotel/sky', {'params': self.stay})['words'])
+
+    def test_your_stay(self):
+        company = self.env.company
+        company.write({'hotel_dining_hours': 'Dinner from 19:00', 'hotel_wifi_password': 'SECRETWIFI', 'hotel_directions': False})
+        page = html.fromstring(self.url_open('/your-stay').text)
+        questions = page.xpath("//details/summary/text()")
+        self.assertIn('When are the restaurant and the bar open?', questions)
+        self.assertNotIn('How do I get to the hotel?', questions, "An empty setting has no question")
+        self.assertNotIn('SECRETWIFI', page.text_content())
+        chapters = page.xpath("//*[hasclass('hw-ys__chapter')]/@id")
+        self.assertEqual([link.lstrip('#') for link in page.xpath("//nav[hasclass('hw-ys__dock')]//a/@href")], chapters)
+        self.env['hotel.request.type'].search([]).active = False
+        page = html.fromstring(self.url_open('/your-stay').text)
+        self.assertFalse(page.xpath("//*[@id='requests'] | //a[@href='#requests']"))
+
+    def test_lantern_name(self):
+        name = self.make_jsonrpc_request('/your-stay/lantern', {'key': '0123456789abcdef'})
+        self.assertTrue(name)
+        self.assertEqual(name, self.make_jsonrpc_request('/your-stay/lantern', {'key': '0123456789abcdef'}))
+        for key in ('Priya', '0123456789ABCDEF', '', None, {'a': 1}):
+            self.assertEqual(self.make_jsonrpc_request('/your-stay/lantern', {'key': key}), '')
 
     def test_scene_files_have_an_address_per_version(self):
         scenes = html.fromstring(self.url_open('/hotel').text).xpath("//section[hasclass('hw-journey')]/@data-scenes")[0]
@@ -450,6 +487,135 @@ class TestWebsiteBooking(HttpCase):
         booking.partner_id.property_account_position_id = position
         self.assertFalse(booking._website_has_tax(), "No tax, so no 'Tax is included'")
 
+    # -- the sky, the plan and the lantern --------------------------------
+    def test_choices_land_on_the_sky(self):
+        story = self.make_jsonrpc_request('/book/quote', {
+            'params': self._params(**{f'extra_{self.breakfast.id}': 1, f'extra_{self.pickup.id}': 1}), 'arrival_time': '17:00 - 18:00'})['story']
+        keys = [moment['key'] for moment in story['moments']]
+        self.assertEqual(keys.count(f'service-{self.breakfast.id}'), 3, "Breakfast on each morning of three nights")
+        self.assertEqual(keys.count(f'service-{self.pickup.id}'), 1)
+        self.assertIn(f'{self.arrival.isoformat()}T17:00', [moment['at'] for moment in story['moments'] if moment['key'] == 'eta'])
+        self.assertEqual(len(self.make_jsonrpc_request('/book/sky', {'params': self.stay})['days']), 4)
+        self.assertTrue(self.make_jsonrpc_request('/book/sky', {'params': {'check_in': 'x', 'check_out': "'"}})['days'])
+
+    def test_own_hold_does_not_block_the_guest(self):
+        self._book()
+        url = f'/book/details?{urlencode(self._params())}'
+        self.assertNotIn('sold=1', self.url_open(url).url, "Back from the payment page: the room is still theirs")
+        self.opener.cookies.clear()
+        self.assertIn('sold=1', self.url_open(url).url, "Nobody else gets it")
+
+    def test_confirmation_lights_the_lantern(self):
+        _response, booking = self._book()
+        self._pay(booking)
+        url = f'/book/{booking.id}/confirmed?access_token={booking.access_token}'
+        page = self.url_open(url).text
+        for text in ('hw-lighting', booking._hotel_lantern()['name'], booking.name, 'stay.ics'):
+            self.assertIn(text, page)
+        event = self.url_open(f'/book/{booking.id}/stay.ics?access_token={booking.access_token}')
+        self.assertIn('text/calendar', event.headers['Content-Type'])
+        self.assertIn(f'DTSTART:{booking.check_in:%Y%m%dT%H%M%SZ}', event.text)
+        self.assertEqual(self.url_open(f'/book/{booking.id}/stay.ics?access_token=wrong').status_code, 404)
+
+    # -- waiting list -----------------------------------------------------
+    def _wait(self, **values):
+        token = re.search(r'name="csrf_token" value="([^"]+)"', self.url_open(f'/book?{urlencode(self.stay)}').text).group(1)
+        before = self.env['hotel.waitlist'].search([]).ids
+        response = self.url_open('/waiting-list', data={
+            'csrf_token': token, **self.stay, 'room_type': self.room_type.id, 'name': 'Wanda', 'email': 'wanda@example.com', **values})
+        return response, self.env['hotel.waitlist'].search([('id', 'not in', before)])
+
+    def test_waiting_list(self):
+        held = self._hold_room(self.room_type.room_ids)
+        response, first = self._wait()
+        self.assertIn('You are on the list', response.text)
+        self.assertEqual((first.state, first.room_type_id, first.arrival), ('waiting', self.room_type, self.arrival))
+        self.assertFalse(self._wait()[1], "Asking twice is waiting once")
+        self.assertFalse(self._wait(email='bot@example.com', website='spam')[1])
+        self.assertIn('Enter a valid email', self._wait(email='nobody')[0].text)
+        second = self._wait(name='Zoe', email='zoe@example.com')[1]
+        Waitlist = self.env['hotel.waitlist']
+        Waitlist._cron_waitlist()
+        self.assertEqual(first.state, 'waiting', "The room is still taken")
+        with self.capture_triggers('hotel_website.ir_cron_hotel_waitlist') as triggers:
+            held.action_cancel()
+        self.assertTrue(triggers.records, "A freed room is looked at now")
+        with self.mock_mail_gateway():
+            Waitlist._cron_waitlist()
+            Waitlist._cron_waitlist()
+        self.assertEqual((first + second).mapped('state'), ['told', 'waiting'], "One room, one guest at a time")
+        self.assertEqual(self._new_mails.mapped('email_to'), ['wanda@example.com'])
+        self.assertIn(f'waitlist-{first.id}', [item['key'] for item in Waitlist._hotel_attention()])
+        self.assertIn(f'id="room-{self.room_type.id}"', self.url_open(f'/waiting-list/{first.access_token}/book').text)
+        first.told_until = fields.Datetime.now() - timedelta(minutes=1)
+        Waitlist._cron_waitlist()
+        self.assertEqual((first + second).mapped('state'), ['expired', 'told'])
+        self._pay(self._book(guest={**self.guest, 'email': 'Zoe@example.com'})[1])
+        self.assertEqual(second.state, 'booked')
+
+    def test_waiting_list_is_private(self):
+        self._hold_room(self.room_type.room_ids)
+        entry = self._wait()[1]
+        self.assertEqual(self.url_open('/waiting-list/abc').status_code, 404)
+        page = self.url_open(f'/waiting-list/{entry.access_token}')
+        self.assertEqual(entry.state, 'waiting', "Opening the page changes nothing")
+        self.url_open(f'/waiting-list/{entry.access_token}', data={
+            'csrf_token': re.search(r'name="csrf_token" value="([^"]+)"', page.text).group(1)})
+        self.assertEqual(entry.state, 'expired')
+        for group in ('base.group_public', 'base.group_portal'):
+            user = self.env['res.users'].create({'name': group, 'login': group, 'group_ids': [Command.set(self.env.ref(group).ids)]})
+            self.assertFalse(self.env['hotel.waitlist'].with_user(user).has_access('read'))
+            self.assertEqual(self.env['hotel.waitlist'].with_user(user)._hotel_attention(), [])
+        desk = self.env['res.users'].create({
+            'name': 'Desk', 'login': 'desk.wait', 'group_ids': [Command.set(self.env.ref('hotel_base.group_hotel_receptionist').ids)]})
+        self.assertTrue(entry.with_user(desk).has_access('write'))
+        self.assertFalse(entry.with_user(desk).has_access('unlink'))
+
+    # -- unfinished bookings ----------------------------------------------
+    def _unfinished(self, **guest):
+        booking = self._book(guest={**self.guest, **guest})[1]
+        booking.hold_expiry = fields.Datetime.now() - timedelta(hours=2)
+        self.env.flush_all()
+        self.env.cr.execute("UPDATE hotel_booking SET create_date = create_date - interval '3 hours' WHERE id = %s", [booking.id])
+        booking.invalidate_recordset(['create_date'])
+        self.opener.cookies.clear()
+        return booking
+
+    def test_unfinished_booking_is_remembered_once(self):
+        booking = self._unfinished()
+        self.env.company.hotel_msg_unfinished = False
+        self.env['hotel.booking']._cron_unfinished()
+        self.assertFalse(booking.reminder_state, "Switched off")
+        self.env.company.hotel_msg_unfinished = True
+        with self.mock_mail_gateway():
+            self.env['hotel.booking']._cron_unfinished()
+            self.env['hotel.booking']._cron_unfinished()
+        self.assertEqual(booking.reminder_state, 'sent')
+        self.assertEqual(len(self._new_mails.filtered(lambda mail: 'waiting where you left it' in (mail.subject or ''))), 1)
+        page = self.url_open(f'/book/{booking.id}/pay?access_token={booking.access_token}')
+        self.assertIn('/book/details', page.url)
+        self.assertIn('value="Emma Wilson"', page.text)
+        self._pay(self._book()[1])
+        self.assertEqual(booking.reminder_state, 'back')
+
+    def test_who_is_not_reminded(self):
+        self.room_type.room_ids = [Command.create({'name': f'W{number}'}) for number in range(2, 6)]
+        off = self._unfinished(email='off@example.com')
+        url = f'/book/{off.id}/no-reminder?access_token={off.access_token}'
+        page = self.url_open(url)
+        self.assertFalse(off.reminder_state)
+        self.url_open(url, data={'csrf_token': re.search(r'name="csrf_token" value="([^"]+)"', page.text).group(1)})
+        self.assertEqual(off.reminder_state, 'off')
+        again = self._unfinished(email='off@example.com')
+        gave_up = self._unfinished(email='gaveup@example.com')
+        gave_up.write({'state': 'cancelled', 'closed_on': gave_up.hold_expiry - timedelta(minutes=5)})
+        booked = self._unfinished(email='booked@example.com')
+        self._pay(self._book(guest={**self.guest, 'email': 'booked@example.com'})[1])
+        paying = self._unfinished(email='paying@example.com')
+        self._pay(paying, state='pending')
+        self.env['hotel.booking']._cron_unfinished()
+        self.assertEqual((again + gave_up + booked + paying).mapped('reminder_state'), [False] * 4)
+
 
 
 @tagged('post_install', '-at_install')
@@ -476,7 +642,8 @@ class TestOnlineCheckin(HttpCase):
         cls.form = {
             'name': 'Ana Silva', 'phone': '+1 555 0100', 'street': '1 Beach Rd', 'city': 'Goa',
             'country_id': str(cls.company_country.id), 'nationality_id': str(cls.company_country.id),
-            'id_type': 'passport', 'id_number': 'X1234567', 'guest_1': 'Ben Silva', 'accept_rules': '1'}
+            'id_type': 'passport', 'id_number': 'X1234567', 'guest_1': 'Ben Silva',
+            'nationality_1': str(cls.company_country.id), 'accept_rules': '1'}
         cls.png = cls._picture('PNG', (200, 120), 'white')
         cls.signature = cls._picture('PNG', (300, 100), (0, 0, 0, 0), stroke=True)
 
@@ -505,16 +672,39 @@ class TestOnlineCheckin(HttpCase):
         with patch('odoo.addons.hotel_website.models.hotel_booking.ID_DOCUMENT_MAX_MB', 0):
             self.assertIn('id_document', self.booking._website_checkin_save(self.form, self.png), "Too large")
 
-    def test_foreign_guest_needs_passport(self):
-        other = self.env.ref('base.fr') if self.company_country != self.env.ref('base.fr') else self.env.ref('base.de')
-        form = {**self.form, 'nationality_id': str(other.id), 'id_type': 'national_id'}
-        self.assertIn('passport_number', self.booking._website_checkin_save(form, self.png))
+    def test_travellers_from_abroad(self):
+        abroad = self.env.ref('base.fr') if self.company_country != self.env.ref('base.fr') else self.env.ref('base.de')
+        form = {**self.form, 'nationality_id': str(abroad.id), 'nationality_1': str(abroad.id)}
+        self.assertFalse(self.booking._website_checkin_save(form, self.png))
+        other = self.booking.guest_ids
+        self.assertEqual(self.booking._website_travellers(), self.guest | other)
+        self.assertEqual(self.guest.hotel_passport_number, 'X1234567', "The ID given as a passport")
+        self.assertEqual(self.booking._website_traveller_missing(), 2)
+        self.assertTrue(self.booking._website_checkin_sign('Ana', base64.b64encode(self.signature).decode()))
+        self.assertIn('passport_number', self.booking._website_traveller_save(2, {'at_desk': '1'}))
+        self.assertIn('sex', self.booking._website_traveller_save(2, {'passport_number': 'F77'}))
+        self.assertFalse(other.hotel_passport_number, "Nothing saved with errors")
+        self.assertIn('passport_expiry', self.booking._website_traveller_save(
+            2, {'passport_number': 'F77', 'passport_expiry': '2001-01-01', 'at_desk': '1'}))
+        self.assertFalse(self.booking._website_traveller_save(2, {'passport_number': 'F77', 'at_desk': '1'}))
+        self.assertEqual(other.hotel_passport_number, 'F77')
+        page = self.url_open(f'/my/bookings/{self.booking.id}/checkin/traveller/2?access_token={self.token}').text
+        self.assertNotIn('F77', page)
+        self.assertNotIn('value="X1234567"', page)
+        self.assertEqual(self.url_open(f'/my/bookings/{self.booking.id}/checkin/traveller/1?access_token=bad').status_code, 404)
+        self.assertEqual(self.booking._website_checkin_sign('Ana', base64.b64encode(self.signature).decode()), '')
+
+    def test_companions_are_kept(self):
+        self.assertFalse(self.booking._website_checkin_save(self.form, self.png))
+        ben = self.booking.guest_ids
+        self.assertFalse(self.booking._website_checkin_save(self.form))
+        self.assertEqual(self.booking.guest_ids, ben, "The same name keeps its contact")
 
     def test_full_flow_and_access(self):
         self.assertFalse(self.booking._website_checkin_save(self.form, self.png))
         self.assertEqual(self.guest.hotel_id_number, 'X1234567')
         self.assertTrue(self.guest.hotel_id_document)
-        self.assertEqual(self.booking.guest_names, 'Ben Silva')
+        self.assertEqual(self.booking.guest_ids.mapped('name'), ['Ben Silva'])
         self.assertIn('4567', self.booking._website_on_file()['hotel_id_number'])
         self.assertNotIn('X1234567', self.url_open(f'/my/bookings/{self.booking.id}/checkin?access_token={self.token}').text)
         self.assertEqual(self.booking._website_checkin_sign('Ana', 'not base64!'), "Please sign in the box.")

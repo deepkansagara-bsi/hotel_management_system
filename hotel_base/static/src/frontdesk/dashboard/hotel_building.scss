@@ -170,6 +170,49 @@ $hms-wall: #86647f;
     &.o_hms_dimmed:not([aria-pressed=true]) { filter: brightness(.36) saturate(.55); }
 }
 
+// What waits for the staff in a room, and the moment something happens there
+.o_hms_waiting {
+    position: absolute;
+    top: 2%;
+    right: 5%;
+    display: grid;
+    place-items: center;
+    width: clamp(14px, calc(var(--ch) * .36), 19px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    color: var(--hms-ink);
+    background: color-mix(in srgb, var(--urgent) 62%, #fff);
+    box-shadow: 0 0 0 1.5px rgba(26, 12, 48, .75);
+    font-size: clamp(8px, calc(var(--ch) * .2), 11px);
+}
+.o_hms_signalled { z-index: 4; }
+.o_hms_signal {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+
+    &::before, &::after { content: ""; position: absolute; inset: -4px; border: 3px solid var(--urgent); border-radius: 10px; opacity: 0; animation: o_hms_ring 1.5s ease-out 4; }
+    &::after { animation-delay: .5s; }
+    .fa {
+        position: absolute;
+        bottom: 88%;
+        left: 50%;
+        display: grid;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+        margin-left: -17px;
+        border-radius: 50% 50% 50% 6px;
+        color: var(--hms-ink);
+        background: #fff;
+        box-shadow: 0 0 0 3px var(--urgent), 0 8px 18px rgba(10, 6, 40, .55);
+        font-size: 1rem;
+        animation: o_hms_pop 9s var(--hms-ease) both;
+    }
+}
+@keyframes o_hms_ring { from { opacity: .95; transform: scale(.9); } to { opacity: 0; transform: scale(1.9); } }
+@keyframes o_hms_pop { 0%, 100% { opacity: 0; transform: translateY(14px) scale(.4); } 6%, 92% { opacity: 1; transform: none; } }
+
 .o_hms_ground {
     position: relative;
     display: grid;
@@ -177,6 +220,16 @@ $hms-wall: #86647f;
     height: calc(var(--ch) * 1.45);
     margin: 0 -8px;
     box-shadow: 0 10px 40px 6px rgba(255, 170, 90, .34);
+}
+.o_hms_ground .o_hms_string { // tonight's guests over the entrance
+    --size: clamp(20px, calc(var(--ch) * .56), 32px);
+    --sag: calc(var(--ch) * .26);
+    position: absolute;
+    z-index: 2; // the names of the rooms below stay readable
+    inset: -2px 6px auto;
+    pointer-events: none;
+    button { pointer-events: auto; }
+    .o_lit { filter: drop-shadow(0 0 7px rgba(255, 190, 110, .95)); }
 }
 .o_hms_arcade {
     display: flex;
@@ -283,7 +336,6 @@ $hms-wall: #86647f;
 
 // Free tonight, per room type
 .o_hms_free {
-    flex: 1;
     padding: 18px 10px 10px;
 
     h2 {

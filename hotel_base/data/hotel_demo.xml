@@ -170,6 +170,7 @@
         <field name="hotel_product_type">service</field>
         <field name="hotel_charge_per">guest_night</field>
         <field name="hotel_website_addon" eval="True"/>
+        <field name="hotel_icon">fa-coffee</field>
         <field name="list_price">15</field>
     </record>
     <record id="product_extra_bed" model="product.product">
@@ -178,6 +179,7 @@
         <field name="hotel_product_type">service</field>
         <field name="hotel_charge_per">night</field>
         <field name="hotel_website_addon" eval="True"/>
+        <field name="hotel_icon">fa-bed</field>
         <field name="list_price">25</field>
     </record>
     <record id="product_extra_adult" model="product.product">
@@ -207,7 +209,20 @@
         <field name="hotel_product_type">service</field>
         <field name="hotel_charge_per">once</field>
         <field name="hotel_website_addon" eval="True"/>
+        <field name="hotel_icon">fa-car</field>
         <field name="list_price">40</field>
+    </record>
+    <record id="request_type_airport_car" model="hotel.request.type">
+        <field name="name">Hotel car to the airport</field>
+        <field name="description">Our own driver, with your luggage</field>
+        <field name="icon">fa-plane</field>
+        <field name="sequence">65</field>
+        <field name="team">front_desk</field>
+        <field name="target_minutes">30</field>
+        <field name="ask_time" eval="True"/>
+        <field name="ask_note" eval="True"/>
+        <field name="note_hint">Which flight, and how many are you?</field>
+        <field name="product_id" ref="product_airport_pickup"/>
     </record>
     <record id="product_early_checkin" model="product.product">
         <field name="name">Early Check-in</field>
@@ -355,6 +370,16 @@
         <field name="hotel_nationality_id" ref="base.in"/>
         <field name="hotel_passport_number">Z4417820</field>
         <field name="hotel_birthdate">1978-02-11</field>
+    </record>
+
+    <!-- People travelling with a main guest -->
+    <record id="guest_julien" model="res.partner">
+        <field name="name">Julien Laurent</field>
+        <field name="hotel_nationality_id" ref="base.fr"/>
+    </record>
+    <record id="guest_kavita" model="res.partner">
+        <field name="name">Kavita Mehta</field>
+        <field name="hotel_nationality_id" ref="base.in"/>
     </record>
 
     <!-- The demo hotel runs on India time: booking times below are local to the admin -->
@@ -532,6 +557,7 @@
         <field name="pricelist_id" ref="rate_plan_rack"/>
         <field name="source">phone</field>
         <field name="special_requests">Anniversary stay: arrange a cake on the last evening.</field>
+        <field name="guest_ids" eval="[Command.link(ref('guest_kavita'))]"/>
         <field name="line_ids" model="hotel.booking.line" eval="[
             Command.create({'room_type_id': ref('room_type_deluxe'), 'room_id': ref('room_301'), 'check_in': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=-2)).date(), 14.0), 'check_out': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=2)).date(), 12.0), 'adults': 2, 'children': 0}),
         ]"/>
@@ -584,6 +610,7 @@
         <field name="pricelist_id" ref="rate_plan_website"/>
         <field name="source">website</field>
         <field name="special_requests">Repeat guest: quiet room away from the lift.</field>
+        <field name="guest_ids" eval="[Command.link(ref('guest_julien'))]"/>
         <field name="line_ids" model="hotel.booking.line" eval="[
             Command.create({'room_type_id': ref('room_type_deluxe'), 'room_id': ref('room_302'), 'check_in': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=0)).date(), 14.0), 'check_out': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=3)).date(), 12.0), 'adults': 2, 'children': 0}),
         ]"/>
@@ -688,6 +715,11 @@
               eval="[[ref('demo_booking_h7')], obj(ref('demo_booking_h7')).amount_due, obj(ref('demo_booking_h7')).env['account.journal'].browse(ref('account.1_bank'))]"/>
     <function model="hotel.booking" name="action_check_out" eval="[[ref('demo_booking_h7')]]"/>
     <function model="hotel.booking" name="action_check_out" eval="[[ref('demo_booking_h8')]]"/>
+    <!-- Foreign guests of past stays were registered -->
+    <function model="hotel.foreign.guest" name="write">
+        <value model="hotel.foreign.guest" eval="obj().search([('booking_id.state', '=', 'checked_out')]).ids"/>
+        <value eval="{'submitted_ref': 'IN-C-DEMO', 'submitted_on': DateTime.now()}"/>
+    </function>
     <!-- Rooms from past stays were cleaned since -->
     <function model="hotel.room" name="write"
               eval="[[ref('room_101'), ref('room_102'), ref('room_106'), ref('room_301')], {'housekeeping_state': 'clean'}]"/>

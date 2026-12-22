@@ -22,5 +22,9 @@ from . import hotel_booking_report
 from . import hotel_channel
 from . import hotel_channel_reservation
 from . import hotel_owner_report
+# guest services
+from . import hotel_request
+from . import hotel_lost_item
+from . import hotel_foreign_guest
 # the hotel's identity in the back office
 from . import hotel_brand

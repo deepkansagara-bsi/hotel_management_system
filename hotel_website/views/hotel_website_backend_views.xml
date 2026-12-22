@@ -41,6 +41,8 @@
         <field name="arch" type="xml">
             <field name="special_requests" position="before">
                 <field name="website_addon_summary" invisible="not website_addon_summary"/>
+                <field name="offers_summary" invisible="not offers_summary"/>
+                <field name="hotel_upsell_amount" invisible="not hotel_upsell_amount"/>
             </field>
         </field>
     </record>

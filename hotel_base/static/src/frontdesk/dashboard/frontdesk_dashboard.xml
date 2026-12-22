@@ -5,9 +5,10 @@
             <t t-set="data" t-value="state.data"/>
             <t t-set="view" t-value="state.view"/>
             <t t-set="panel" t-value="opened"/>
-            <div class="o_hms_dash_main">
-                <HotelHero house="data.house" view="'desk'" updatedAt="state.updatedAt" onRefresh="() => this.load()">
+            <div class="o_hms_dash_main" t-ref="main">
+                <HotelHero house="data.house" view="'desk'" handover="data.handover" updatedAt="state.updatedAt" onRefresh="() => this.load()">
                     <t t-set-slot="actions">
+                        <button class="o_hms_ask" t-on-click="() => command.openMainPalette()"><i class="fa fa-search"/>Find or do anything<kbd>Ctrl K</kbd></button>
                         <button class="btn btn-primary" data-hotkey="w" t-on-click="() => desk.walkIn()"><i class="fa fa-user-plus"/>Walk-in</button>
                         <button class="btn btn-secondary" t-on-click="() => this.openAction('hotel_base.action_hotel_tape_chart')"><i class="fa fa-th"/>Tape chart</button>
                     </t>
@@ -30,22 +31,16 @@
                     </t>
                     <HotelBuilding house="data.house" floors="data.floors" bookings="data.bookings" roomTypes="data.room_types" labels="data.labels"
                                    lens="view.lens" legend="view.legend?.key" highlight="highlight" selectedId="view.roomId"
+                                   signals="state.signals" waiting="waiting" lanterns="lanterns"
                                    onLens="(lens) => this.setLens(lens)" onLegend="(item) => this.toggleLegend(item)"
-                                   onSelect="(id) => this.openRoom(id)" onOpenSpace="(space) => this.openSpace(space)">
+                                   onSelect="(id) => this.openRoom(id)" onOpenSpace="(space) => this.openSpace(space)"
+                                   onLantern="(lantern) => this.showBooking(data.bookings[lantern.id])">
                         <t t-set-slot="empty">
                             <button t-if="'revenue' in data.house" class="btn btn-primary" t-on-click="() => this.openAction('hotel_base.action_hotel_room')"><i class="fa fa-plus"/>Set up rooms</button>
                         </t>
                     </HotelBuilding>
                     <t t-set-slot="aside">
-                        <section t-if="data.room_types.length" class="o_hms_card o_hms_free">
-                            <h2>Free tonight<small>per night, taxes included</small></h2>
-                            <button t-foreach="data.room_types" t-as="type" t-key="type.id" t-att-aria-pressed="view.typeId === type.id ? 'true' : 'false'"
-                                    title="Show these rooms in the picture" t-on-click="() => this.toggle('typeId', type.id)">
-                                <b t-esc="type.free"/>
-                                <span><t t-esc="type.name"/><small><t t-esc="type.ready"/> ready now</small></span>
-                                <em t-esc="money(type.price)"/>
-                            </button>
-                        </section>
+                        <NowStream attention="data.attention" events="data.events" desk="desk" onOpen.bind="openItem"/>
                     </t>
                 </HotelHero>
 
@@ -69,6 +64,7 @@
                                     <small t-esc="row.lines[0]?.room_type"/>
                                 </div>
                                 <button class="o_hms_row_guest">
+                                    <img t-att-src="row.lantern.url" t-att-alt="row.lantern.name" t-att-title="row.lantern.name"/>
                                     <b><t t-esc="row.guest"/><i t-if="row.vip" class="fa fa-star" title="VIP"/></b>
                                     <small><t t-esc="row.name"/><t t-if="row.phone"> · <t t-esc="row.phone"/></t></small>
                                     <span t-if="row.state === 'confirmed' and row.online_checkin" class="o_hms_chip o_hms_tone_clean"><i class="fa fa-check-circle"/>Checked in online</span>
@@ -86,14 +82,25 @@
                         </ul>
                     </section>
 
-                    <section class="o_hms_card o_hms_hours">
-                        <h2 class="o_hms_card_title">Today by the hour</h2>
-                        <div t-if="!hours" class="o_hms_empty"><i class="fa fa-clock-o"/>No arrivals or departures today</div>
-                        <t t-else="">
-                            <p class="o_hms_legend"><span class="o_hms_tone_arriving"><i class="o_hms_dot"/>Arrivals, up</span><span class="o_hms_tone_departing"><i class="o_hms_dot"/>Departures, down</span></p>
-                            <HotelChart type="'bar'" label="'Arrivals and departures of today by hour'" height="230" data="hours.data" options="hours.options" table="hours.table" onPick="(index) => this.openHour(index)"/>
-                        </t>
-                    </section>
+                    <div class="o_hms_side">
+                        <section t-if="data.room_types.length" class="o_hms_card o_hms_free">
+                            <h2>Free tonight<small>per night, taxes included</small></h2>
+                            <button t-foreach="data.room_types" t-as="type" t-key="type.id" t-att-aria-pressed="view.typeId === type.id ? 'true' : 'false'"
+                                    title="Show these rooms in the picture" t-on-click="() => this.filterType(type.id)">
+                                <b t-esc="type.free"/>
+                                <span><t t-esc="type.name"/><small><t t-esc="type.ready"/> ready now</small></span>
+                                <em t-esc="money(type.price)"/>
+                            </button>
+                        </section>
+                        <section class="o_hms_card o_hms_hours">
+                            <h2 class="o_hms_card_title">Today by the hour</h2>
+                            <div t-if="!hours" class="o_hms_empty"><i class="fa fa-clock-o"/>No arrivals or departures today</div>
+                            <t t-else="">
+                                <p class="o_hms_legend"><span class="o_hms_tone_arriving"><i class="o_hms_dot"/>Arrivals, up</span><span class="o_hms_tone_departing"><i class="o_hms_dot"/>Departures, down</span></p>
+                                <HotelChart type="'bar'" label="'Arrivals and departures of today by hour'" height="230" data="hours.data" options="hours.options" table="hours.table" onPick="(index) => this.openHour(index)"/>
+                            </t>
+                        </section>
+                    </div>
                 </div>
             </div>
             <RoomPanel t-if="panel" t-props="panel" labels="data.labels" currencyId="data.house.currency_id" desk="desk" onClose="() => this.openRoom(false)"/>

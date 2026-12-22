@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-name="hotel_base.CopySheet">
+        <div class="o_hms_sheet w-100">
+            <t t-set="count" t-value="this.progress"/>
+            <div class="o_hms_sheet_head">
+                <p>Open the government portal beside this window and copy box by box. Nothing is sent from here: the hotel system is not connected to the portal.</p>
+                <span class="o_hms_sheet_count" aria-live="polite"><t t-esc="count.done"/> of <t t-esc="count.total"/> copied</span>
+                <span class="o_hms_sheet_bar" aria-hidden="true"><span t-attf-style="transform: scaleX({{count.share}})"/></span>
+            </div>
+            <div class="o_hms_sheet_groups">
+                <section t-foreach="groups" t-as="group" t-key="group.group">
+                    <h3 t-esc="group.group"/>
+                    <button t-foreach="group.rows" t-as="row" t-key="row.label" type="button" class="o_hms_sheet_row"
+                            t-att-class="{'is-copied': isCopied(row)}" t-att-disabled="!row.value" t-on-click="(ev) => this.copy(row, ev)">
+                        <span class="o_hms_sheet_label" t-esc="row.label"/>
+                        <span class="o_hms_sheet_value" t-esc="row.value || 'Missing'"/>
+                        <i t-attf-class="fa {{isCopied(row) ? 'fa-check' : 'fa-clone'}}" aria-hidden="true"/>
+                        <span class="visually-hidden" t-if="row.value">Copy</span>
+                    </button>
+                </section>
+            </div>
+        </div>
+    </t>
+</templates>

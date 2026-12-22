@@ -6,8 +6,8 @@
     align-items: flex-end;
     gap: 14px 20px;
 
-    > div:first-child { flex: 1 1 200px; min-width: 0; }
     h1 {
+        flex: 1 1 200px;
         margin: 0;
         font-size: 1.75rem;
         font-weight: 600;
@@ -16,13 +16,32 @@
     }
 }
 .o_hms_eyebrow {
-    margin: 0 0 4px;
-    white-space: nowrap;
+    flex: 1 0 100%;
+    margin: 0 0 -8px;
     color: var(--hms-action);
     font-size: .875rem;
     font-weight: 600;
 
-    span { color: var(--hms-text-muted); font-weight: 400; &::before { content: "·"; margin: 0 7px; } }
+    span { display: inline-block; color: var(--hms-text-muted); font-weight: 400; &::before { content: "·"; margin: 0 7px; } }
+    @media (max-width: 991px) { .o_hms_handover { display: block; &::before { content: none; } } }
+}
+
+// The way to the command bar
+.o_hms_ask {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 38px;
+    padding: 0 8px 0 13px;
+    border: 1px solid var(--hms-border);
+    border-radius: var(--hms-radius-sm);
+    color: var(--hms-text-muted);
+    background: var(--hms-surface);
+    font-size: .86rem;
+    white-space: nowrap;
+    &:hover { color: var(--hms-ink); border-color: var(--hms-primary); }
+    @media (pointer: coarse) { kbd { display: none; } }
+    kbd { padding: 2px 7px; border-radius: 6px; color: var(--hms-text-muted); background: var(--hms-surface-sunk); font-family: inherit; font-size: .75rem; }
 }
 
 // Buttons of a page or of the open room
@@ -78,7 +97,7 @@
 // The large card of the page, and the night beside it
 .o_hms_stage {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 316px;
+    grid-template-columns: minmax(0, 1fr) 336px;
     gap: 16px;
 }
 .o_hms_aside {
@@ -101,7 +120,16 @@
 
     header, dl { grid-column: 1 / -1; }
     header { display: flex; align-items: center; justify-content: space-between; }
-    h2 { margin: 0; color: inherit; font-size: 1.12rem; font-weight: 600; }
+    h2 {
+        margin: 0;
+        color: inherit;
+        font-size: 1.12rem;
+        font-weight: 600;
+        small { display: block; margin-top: 3px; color: var(--hms-on-night-muted); font-family: var(--body-font-family); font-size: .8rem; font-weight: 400; letter-spacing: 0; }
+        svg { width: 15px; margin-right: 6px; vertical-align: -3px; }
+        circle { fill: rgba(220, 205, 255, .22); }
+        path { fill: #fdf6dc; }
+    }
     dl { display: grid; gap: 0; margin: 0; }
     dl > div {
         display: flex;

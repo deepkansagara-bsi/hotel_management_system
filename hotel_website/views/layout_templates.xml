@@ -74,7 +74,7 @@
                 <div class="hw-wrap">
                     <div class="hw-footer__grid">
                         <div>
-                            <p class="hw-footer__line">The lanterns are lit from dusk. Come and stay.</p>
+                            <p class="hw-footer__line">The lanterns are lit from dusk. One of them is yours.</p>
                             <a class="btn btn-primary hw-go" href="/book">Book a room</a>
                         </div>
                         <div>
@@ -91,6 +91,8 @@
                                 <li>Check-in from <t t-out="'%02d:00' % res_company.hotel_checkin_time"/></li>
                                 <li>Check-out until <t t-out="'%02d:00' % res_company.hotel_checkout_time"/></li>
                                 <li><a href="/my-booking">Find my booking</a></li>
+                                <li><a href="/your-stay">What your phone can do</a></li>
+                                <li><a href="/your-stay#answers">Good to know</a></li>
                             </ul>
                         </div>
                         <div>

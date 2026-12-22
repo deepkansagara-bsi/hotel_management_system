@@ -23,18 +23,41 @@ class HotelBooking(models.Model):
         """Paid POS orders charged to this booking (read as superuser: the front desk may lack POS rights)."""
         return self.sudo().pos_order_ids.filtered(lambda order: order.state in ('paid', 'done') and order.hotel_room_charge)
 
+    def _hotel_open_outlets(self):
+        return self.sudo().pos_order_ids.filtered(lambda order: order.state == 'draft').config_id.mapped('name')
+
+    def _hotel_extra_charges(self):
+        return [(fields.Datetime.context_timestamp(self, order.date_order).date(), order.config_id.name, order.hotel_room_charge)
+                for order in self._hotel_pos_charge_orders()]
+
     def action_check_out(self):
         # An open restaurant or room-service order of the stay would leave the hotel unpaid.
-        if open_orders := self.sudo().pos_order_ids.filtered(lambda order: order.state == 'draft'):
-            raise UserError(self.env._(
-                "%(booking)s still has open orders at %(outlets)s. Ask the outlet to charge them to the room or cancel them first.",
-                booking=open_orders[0].hotel_booking_id.name, outlets=", ".join(open_orders.config_id.mapped('name'))))
+        for booking in self:
+            if outlets := booking._hotel_open_outlets():
+                raise UserError(self.env._(
+                    "%(booking)s still has open orders at %(outlets)s. Ask the outlet to charge them to the room or cancel them first.",
+                    booking=booking.name, outlets=", ".join(outlets)))
         return super().action_check_out()
+
+    def _hotel_guest_links(self):
+        """The room's own menu, for a guest in house where an outlet serves the rooms: {'room_service': {room: url}}."""
+        rooms = self.line_ids.room_id if self.state == 'checked_in' else self.line_ids.room_id.browse()
+        if not rooms or not self.env['pos.order']._hotel_room_service_outlets(self.company_id):
+            return super()._hotel_guest_links()
+        return {**super()._hotel_guest_links(), 'room_service': {room.name: room.hotel_room_service_url for room in rooms}}
 
     def _hotel_after_checkout(self):
         super()._hotel_after_checkout()
         # A photo of the room's QR card must not order to the next guest's bill: the card is reprinted per stay.
         self.line_ids.room_id._hotel_renew_qr_key()
+
+    def _hotel_moments(self):
+        """Meals and drinks of the stay on the sky ribbon, at the time they were ordered."""
+        # sudo: the front desk and the guest see their own orders without point of sale rights
+        return super()._hotel_moments() + [{
+            'at': order.date_order, 'key': f'pos-{order.id}', 'icon': 'fa-cutlery', 'label': order.config_id.name,
+            'detail': self._hotel_money(order.amount_total),
+        } for order in self.sudo().pos_order_ids if order.state != 'cancel' and self.check_in < order.date_order < self.check_out]
 
     def action_view_pos_orders(self):
         self.ensure_one()

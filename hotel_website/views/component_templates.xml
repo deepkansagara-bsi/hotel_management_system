@@ -13,13 +13,18 @@
             'fa-bath': 'M2 12h20v3a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4zM5 12V5.500A2.500 2.500 0 0 1 10 5M6 19v2M18 19v2',
             'fa-sun-o': 'M3 21h18M3 13h18M5 13v8M9.700 13v8M14.300 13v8M19 13v8M8 9a4 4 0 0 1 8 0M12 2v1.500M5.500 5l1 1M18.500 5l-1 1',
             'fa-building': 'M3 21h18M5 21V8h6v13M11 21V3h8v18M14 7h2M14 11h2M14 15h2M8 12v.01M8 16v.01',
-            'bed': 'M3 19v-7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7M3 16h18M6 10V6h12v4M9.500 10V8.500h5V10',
             'size': 'M4 4h16v16H4zM4 9h3M4 14h3M9 20v-3M14 20v-3',
             'guests': 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20a6.500 6.500 0 0 1 13 0M16 4.500a3.500 3.500 0 0 1 0 6.300M18 14a6.500 6.500 0 0 1 3.500 6',
             'plate': 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
             'calendar': 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4',
             'look': 'M12 5c5.500 0 10 1.600 10 3.500S17.500 12 12 12 2 10.400 2 8.500 6.500 5 12 5zM2 8.500v7C2 17.400 6.500 19 12 19M22 8.500v7c0 1.500-2.500 2.700-6 3.200M14 16l2 2.700-2.500 2.300',
             'check': 'M4 12.500 9.500 18 20 6.500', 'info': 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8v.01',
+            'fa-car': 'M3 16v-4l2-1 2-5h9l3 5 2 1v4zM5 11h14M7 16a1.800 1.800 0 1 0 0 3.600A1.800 1.800 0 0 0 7 16zM17 16a1.800 1.800 0 1 0 0 3.600 1.800 1.800 0 0 0 0-3.600z',
+            'fa-bed': 'M3 19v-7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7M3 16h18M6 10V6h12v4M9.500 10V8.500h5V10',
+            'fa-gift': 'M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-2-4-6-3.500-5-1 .5 1 3 1 5 1zM12 7c2-4 6-3.500 5-1-.5 1-3 1-5 1z',
+            'sunset': 'M2 17.500h20M5.500 13.500a6.500 6.500 0 0 1 13 0M7 21h10M12 2.500v2M4 6l1.500 1.500M20 6l-1.500 1.500', 'hourglass': 'M6.500 3h11M6.500 21h11M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9',
+            'download': 'M12 4v11M7.500 11 12 15.500 16.500 11M4 19.500h16', 'share': 'M12 15V4M8 7.500 12 3.500l4 4M6 11H5v9h14v-9h-1',
+            'sound': 'M4 9.500h3.500L12 5.500v13l-4.500-4H4zM15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11',
             'card': 'M2 5h20v14H2zM2 10h20M6 15h4', 'prev': 'M15 5l-7 7 7 7', 'next': 'M9 5l7 7-7 7',
         }"/>
         <svg t-if="icon in paths" class="hw-icon" viewBox="0 0 24 24" aria-hidden="true"><path t-att-d="paths[icon]"/></svg>
@@ -103,7 +108,7 @@
     <template id="room_facts">
         <ul class="hw-facts">
             <li><t t-call="hotel_website.icon" icon.f="size"/><span><t t-out="'%g' % room_type.size_sqm"/> m²</span></li>
-            <li><t t-call="hotel_website.icon" icon.f="bed"/><span><t t-out="dict(room_type._fields['bed_type']._description_selection(room_type.env)).get(room_type.bed_type)"/> bed<t t-if="room_type.bed_type == 'twin'">s</t></span></li>
+            <li><t t-call="hotel_website.icon" icon.f="fa-bed"/><span><t t-out="dict(room_type._fields['bed_type']._description_selection(room_type.env)).get(room_type.bed_type)"/> bed<t t-if="room_type.bed_type == 'twin'">s</t></span></li>
             <li><t t-call="hotel_website.icon" icon.f="guests"/><span>Up to <t t-out="room_type.max_adults"/> adults<t t-if="room_type.max_children">, <t t-out="room_type.max_children"/> <t t-if="room_type.max_children == 1">child</t><t t-else="">children</t></t></span></li>
         </ul>
     </template>
@@ -156,6 +161,47 @@
                 </tbody>
             </table>
         </div>
+    </template>
+
+    <!-- The sky over the hotel for a ``story`` (hotel_base/tools/sky.py), drawn by static/lib/hotel3d/ribbon.js before the page's other
+         scripts arrive. ``live``: it follows the dates in the page's search bar. ``height``: px of the sky; ``top``: px more above it. -->
+    <template id="sky_ribbon">
+        <div class="hw-ribbon" role="group" aria-label="The sky of your stay" t-att-data-story="json.dumps(story)" t-att-data-height="height or 190" t-att-data-top="top or 0" t-att-data-live="live and '1'" t-attf-style="--sky: {{int(height or 190) + int(top or 0)}}px"/>
+        <ul class="hw-ribbon__facts">
+            <li t-foreach="story['days'][:8]" t-as="day"><strong t-out="day['date']" t-options="{'widget': 'date', 'format': 'EEE d MMM'}"/>: <t t-if="day['sunrise']">sunrise <t t-out="day['sunrise']"/>, sunset <t t-out="day['sunset']"/>, </t><t t-out="day['moon_name'].lower()"/></li>
+        </ul>
+        <script type="module" t-attf-src="{{scenes}}ribbon.js"/>
+    </template>
+
+    <!-- Top of every booking step: the sky of the stay behind the header. Scrolled away, its lower part with what is planned stays in view.
+         The guest's lantern hangs beside it, still clear glass; ``glow`` (0 to 1) says how far the booking is. -->
+    <template id="stay_sky">
+        <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
+        <section class="hw-stage" t-attf-style="--glow: {{glow}}; --sky: {{int(height) + 64}}px">
+            <t t-call="hotel_website.sky_ribbon" top="64"/>
+            <svg class="hw-stage__lantern" viewBox="0 0 240 360" role="img" aria-label="Your lantern. It lights when your room is booked.">
+                <defs>
+                    <radialGradient id="hw-halo"><stop offset="0" stop-color="#ffe2a8" stop-opacity=".9"/><stop offset=".35" stop-color="#ffb765" stop-opacity=".45"/><stop offset="1" stop-color="#ff9e7a" stop-opacity="0"/></radialGradient>
+                    <clipPath id="hw-glass"><path d="M86 92C58 110 32 148 32 190s30 74 58 92h60c28-18 58-50 58-92s-26-80-54-98z"/></clipPath>
+                </defs>
+                <g>
+                <path class="cord" d="M120 26V-1600"/>
+                <circle class="glow" cx="120" cy="196" r="170" fill="url(#hw-halo)"/>
+                <g clip-path="url(#hw-glass)">
+                    <path class="glass" d="M20 80h200v210H20z"/>
+                    <circle class="glow" cx="120" cy="212" r="100" fill="url(#hw-halo)"/>
+                    <path class="lead" d="M104 92c-22 50-22 140 2 190M136 92c22 50 22 140-2 190M32 150q88 26 176 0M34 226q86 26 172 0"/>
+                    <path class="shine" d="M58 130c-14 26-16 74 0 104"/>
+                    <path class="wax" d="M110 246h20v40h-20z"/>
+                    <path class="flame" d="M120 192c12 18 15 28 15 37a15 15 0 0 1-30 0c0-9 3-19 15-37z"/>
+                </g>
+                <path class="brass" d="M86 92C58 110 32 148 32 190s30 74 58 92h60c28-18 58-50 58-92s-26-80-54-98z" fill="none"/>
+                <circle class="brass" cx="120" cy="38" r="11" fill="none"/>
+                <path class="metal" d="M78 94h84l-8-14-21-18h-26l-21 18zM111 62h18l-4-12h-10zM83 280h74l-9 14-20 12h-16l-20-12zM117 306h6l3 40h-12z"/>
+                <path class="light" d="M78 94h84l-4-6H82zM83 280h74l-4 5H87z"/>
+                </g>
+            </svg>
+        </section>
     </template>
 
     <template id="progress">
@@ -213,6 +259,7 @@
                 <span><small><t t-if="not booking or not booking.amount_paid">Total for the stay, tax included</t><t t-elif="booking._hotel_amount_to_pay() > 0">Still to pay</t><t t-else="">Paid</t></small><strong class="hw-num" data-out="total" t-out="total"/></span><span>Details</span>
             </button>
             <div class="hw-summary__body" t-out="0"/>
+            <button t-if="go_label" type="submit" class="btn btn-primary hw-summary__go" t-out="go_label"/>
         </aside>
     </template>
 

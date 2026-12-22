@@ -1,13 +1,20 @@
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from urllib.parse import urlencode
+
+from pytz import UTC
 
 from odoo import Command, api, fields, models
 from odoo.exceptions import UserError
 from odoo.fields import Domain
-from odoo.tools import format_amount, format_date, format_datetime, html2plaintext
+from odoo.tools import format_amount, format_date, format_datetime, hmac, html2plaintext
+from odoo.tools.translate import LazyTranslate
 
+from ..tools import lantern, sky
 from .hotel_rate_rules import GUEST_DATE
+from .hotel_request import OPEN_STATES, REQUEST_MAX_QUANTITY, clock_ms
+
+_lt = LazyTranslate(__name__)
 
 BOOKING_STATES = [
     ('draft', 'Tentative'), ('confirmed', 'Confirmed'), ('checked_in', 'Checked In'),
@@ -18,6 +25,7 @@ BOOKING_SOURCES = [
     ('corporate', 'Corporate'), ('ota', 'Booking Site'),
 ]
 MANAGER = 'hotel_base.group_hotel_manager'
+REQUESTS_PER_HOUR = 10  # of one stay: enough for every real wish, too few to flood the desk
 # Guest messages: key -> (mail template, company switch). Each is sent at most once per booking.
 GUEST_MESSAGES = {
     'confirmation': ('hotel_base.mail_template_hotel_booking_confirmation', 'hotel_msg_confirmation'),
@@ -25,6 +33,14 @@ GUEST_MESSAGES = {
     'welcome': ('hotel_base.mail_template_hotel_welcome', 'hotel_msg_welcome'),
     'thankyou': ('hotel_base.mail_template_hotel_thankyou', 'hotel_msg_thankyou'),
     'cancellation': ('hotel_base.mail_template_hotel_cancellation', 'hotel_msg_cancellation'),
+    'unfinished': ('hotel_website.mail_template_hotel_unfinished', 'hotel_msg_unfinished'),
+}
+
+# Guest services shown as buttons on the booking when it has any: model -> (icon, label)
+GUEST_SERVICES = {
+    'hotel.request': ('fa-bell-o', _lt("Requests")),
+    'hotel.foreign.guest': ('fa-globe', _lt("Foreign Guests")),
+    'hotel.lost.item': ('fa-suitcase', _lt("Lost and Found")),
 }
 
 
@@ -94,6 +110,9 @@ class HotelBooking(models.Model):
     amount_stay = fields.Monetary(
         string="Stay Total", compute='_compute_amount_to_pay',
         help="Posted charges plus the nights still to be posted, taxes included.")
+    hotel_upsell_amount = fields.Monetary(
+        string="Extra Sales", readonly=True, copy=False,
+        help="What the guest added after booking (better room, early or late hours, extras), before taxes.")
     amount_to_pay = fields.Monetary(
         string="To Pay", compute='_compute_amount_to_pay',
         help="What the guest still pays for the whole stay. Negative: refund the guest.")
@@ -109,7 +128,9 @@ class HotelBooking(models.Model):
     guest_signature = fields.Binary(copy=False, attachment=True)
     guest_signed_by = fields.Char(string="Signed By", copy=False)
     arrival_time = fields.Char(string="Expected Arrival", copy=False)
-    guest_names = fields.Text(string="Other Guests", copy=False, help="One name per line.")
+    guest_ids = fields.Many2many(
+        'res.partner', 'hotel_booking_guest_rel', 'booking_id', 'partner_id', string="Other Guests", copy=False,
+        help="Everyone staying besides the main guest. Their identity is kept on their own contact.")
     online_checkin_date = fields.Datetime(
         string="Checked In Online", copy=False, readonly=True,
         help="When the guest gave their details and signed the registration card online.")
@@ -122,6 +143,12 @@ class HotelBooking(models.Model):
     review_text = fields.Text(string="Review", copy=False, groups=MANAGER)
     review_date = fields.Datetime(string="Reviewed On", copy=False, readonly=True, groups=MANAGER)
     closed_on = fields.Datetime(string="Cancelled / No-show On", copy=False, readonly=True)
+    guest_lantern = fields.Json(string="Lantern", compute='_compute_guest_lantern')
+    sky_story = fields.Json(string="Stay", compute='_compute_sky_story', help="The stay on the sky ribbon, with what happens in it.")
+    sky_strip = fields.Json(string="Nights", compute='_compute_sky_strip', help="Days and nights of the stay, for lists and cards.")
+    next_step = fields.Char(compute='_compute_next_step')
+    guest_services = fields.Json(compute='_compute_guest_services')
+    request_ids = fields.One2many('hotel.request', 'booking_id', string="Guest Requests")
 
     @api.depends('line_ids.check_in', 'line_ids.check_out', 'line_ids.adults', 'line_ids.children')
     def _compute_stay(self):
@@ -320,10 +347,11 @@ class HotelBooking(models.Model):
                 raise UserError(self.env._(
                     "%(booking)s arrives later. Change the dates to check in early.", booking=booking.name))
         self.write({'state': 'checked_in'})
+        self._hotel_tell_desk('check_in', self.env._("Checked in"))
         now = fields.Datetime.now()
-        self.line_ids.filtered(
+        self.env['sale.order.line'].create(self.line_ids.filtered(
             lambda line: line.stay_type == 'night' and now < line.check_in,
-        )._hotel_post_company_charge('hotel_early_checkin_product_id')
+        )._hotel_company_charge_vals('hotel_early_checkin_product_id'))
         self._hotel_send_guest_message('welcome')
         if len(self) == 1 and self.online_checkin_date:
             # Signed online: hand the guest the printed card with their signature.
@@ -333,13 +361,9 @@ class HotelBooking(models.Model):
         """Post the remaining charges, then check out if the guest's share of the balance is settled.
         Otherwise open the payment dialog, which checks out once the payment is registered."""
         self._hotel_check_state('checked_in')
-        now = fields.Datetime.now()
-        lines = self.line_ids
-        lines._hotel_post_nights(date.max)
-        lines._hotel_post_day_use(now)
-        lines.filtered(
-            lambda line: line.stay_type == 'night' and now > line.check_out,
-        )._hotel_post_company_charge('hotel_late_checkout_product_id')
+        # A guest who checks out online leaves at the time they started: paying does not make them late.
+        now = self.env.context.get('hotel_leaving_at') or fields.Datetime.now()
+        self.env['sale.order.line'].create(self.line_ids._hotel_checkout_vals(now))
         if due := self.filtered(lambda b: b.currency_id.compare_amounts(b.amount_guest_due, 0) > 0):
             if len(self) > 1:
                 raise UserError(self.env._("Settle the balance of %(booking)s before check-out.", booking=due[0].name))
@@ -351,6 +375,7 @@ class HotelBooking(models.Model):
         self.line_ids.room_id.housekeeping_state = 'dirty'
         self._hotel_invoice()
         self._hotel_after_checkout()
+        self._hotel_tell_desk('check_out', self.env._("Checked out"))
 
     def action_cancel(self, penalty=None):
         """Cancel and post the policy charge; ``penalty`` overrides the policy (cancel dialog)."""
@@ -368,6 +393,11 @@ class HotelBooking(models.Model):
             booking._hotel_close(booking._hotel_penalty(no_show=True), self.env._("No-show charge"))
         self.write({'state': 'no_show', 'closed_on': fields.Datetime.now()})
 
+    def _hotel_service_price(self, product):
+        """Unit price of a service for this booking, before taxes: the one its rate plan gives."""
+        pricelist = self.folio_id.pricelist_id or self.pricelist_id
+        return pricelist._get_product_price(product, 1.0) if pricelist and product else product.lst_price
+
     def _hotel_add_service(self, product, quantity, price_unit=None, service_date=None):
         """Post a service on the folio; without ``price_unit`` the folio's rate plan prices it."""
         self.ensure_one()
@@ -383,8 +413,18 @@ class HotelBooking(models.Model):
             vals['price_unit'] = price_unit
         return self.env['sale.order.line'].create(vals)
 
+    def _hotel_open_outlets(self):
+        """Names of the outlets with an order of this stay that is still open. Extension point: hotel_pos."""
+        return []
+
+    def _hotel_extra_charges(self):
+        """[(date, label, amount)] charged to the stay outside its folio. Extension point: hotel_pos."""
+        return []
+
     def _hotel_after_checkout(self):
         """Hook called after check-out (hotel_housekeeping creates cleaning tasks)."""
+        # Towels and wake-up calls end with the stay; a taxi, luggage help or a repair does not.
+        self.request_ids.filtered(lambda request: request.team == 'housekeeping' or request.type_id.rings).action_cancel()
         self._hotel_send_guest_message('thankyou')
 
     def action_auto_assign_rooms(self):
@@ -491,6 +531,8 @@ class HotelBooking(models.Model):
         })
         payment.action_post()
         self._hotel_reconcile_payments()
+        self._hotel_tell_desk('payment', self.env._("Paid %s", self._hotel_money(amount)) if amount > 0
+                              else self.env._("Refunded %s", self._hotel_money(-amount)))
         return payment
 
     # ------------------------------------------------------------------
@@ -534,6 +576,7 @@ class HotelBooking(models.Model):
         the pre-arrival messages."""
         self._hotel_release_expired_holds()
         self._hotel_send_prearrival()
+        self.env['hotel.foreign.guest']._hotel_remind()
         now = fields.Datetime.now()
         for company in self.env['res.company'].search([]):
             self.search([
@@ -548,6 +591,10 @@ class HotelBooking(models.Model):
     def _hotel_guest_links(self):
         """Links shown in guest messages, e.g. {'checkin': url, 'review': url}. hotel_website provides them."""
         return {}
+
+    def _hotel_mail_offers(self):
+        """[(name, text, price)] of the best offers for the pre-arrival message. hotel_website provides them."""
+        return []
 
     def _hotel_mail_facts(self):
         """[(label, value)] of the stay for guest messages, in the hotel's time and the reader's language."""
@@ -658,6 +705,248 @@ class HotelBooking(models.Model):
             'type': 'ir.actions.act_url', 'target': 'new',
             'url': f"https://wa.me/{number}?{urlencode({'text': html2plaintext(body)})}",
         }
+
+    # ------------------------------------------------------------------
+    # The guest's lantern and the sky of the stay
+    # ------------------------------------------------------------------
+    def _hotel_lantern_key(self):
+        """Key of the lantern this booking always gets (tools/lantern.py); the reference cannot be read from it."""
+        self.ensure_one()
+        return hmac(self.env(su=True), 'hotel-lantern', self.name)[:16]
+
+    def _hotel_lantern(self):
+        """{'url', 'png', 'name'} of the booking's lantern. Emails use the PNG with the full address."""
+        key = self._hotel_lantern_key()
+        return {'url': f'/hotel/lantern/{key}.svg', 'png': f'{self.get_base_url()}/hotel/lantern/{key}.png', 'name': lantern.name(key)}
+
+    def _hotel_moments(self):
+        """Moments of the stay pinned on the sky ribbon (see tools/sky.py). Extension point: extras, requests, orders."""
+        self.ensure_one()
+        _ = self.env._
+        rooms = ", ".join(self.line_ids.room_id.mapped('name'))
+        moments = [{'at': self.check_in, 'key': 'arrival', 'icon': 'fa-key', 'label': _("Check-in"), 'detail': rooms and _("Room %s", rooms)},
+                   {'at': self.check_out, 'key': 'departure', 'icon': 'fa-sign-out', 'label': _("Check-out"), 'detail': ''}]
+        # Services put on the bill during the stay, at that minute; what was added together is one moment
+        services = self.folio_id.order_line.filtered(
+            lambda line: line.product_id.hotel_product_type == 'service' and self.check_in < line.create_date < self.check_out)
+        for minute, lines in services.grouped(lambda line: line.create_date.replace(second=0, microsecond=0)).items():
+            moments.append({'at': minute, 'key': f'service-{lines[0].id}', 'icon': 'fa-plus', 'label': lines[0].product_id.name,
+                            'detail': _("and %s more", len(lines) - 1) if len(lines) > 1 else ''})
+        # Requests with a time of their own, those still open and those of the last day: the ribbon stays readable
+        yesterday = fields.Datetime.now() - timedelta(days=1)
+        requests = self.request_ids.filtered(lambda request: request.state != 'cancelled' and (
+            request.wanted_at or request.state in OPEN_STATES or request.done_on > yesterday))
+        moments += [{'at': request.wanted_at or request.create_date, 'key': f'request-{request.id}', 'icon': request.type_id.icon,
+                     'label': request._hotel_label(), 'detail': ''} for request in requests]
+        return moments
+
+    def _hotel_sky_story(self):
+        """Data of the sky ribbon for this stay."""
+        self.ensure_one()
+        return sky.story(self.env, self.company_id, self.check_in, self.check_out, self._hotel_moments())
+
+    def _hotel_first_evening(self):
+        """Sun and moon of the first evening in words, for guest messages."""
+        return sky.first_evening(self.env, self._hotel_sky_story())
+
+    @api.depends('name', 'state')
+    def _compute_guest_lantern(self):
+        """The guest lights the lantern by booking; a cancelled stay keeps it dark."""
+        for booking in self:
+            booking.guest_lantern = booking.name != '/' and {
+                **booking._hotel_lantern(), 'lit': booking.state in ('confirmed', 'checked_in', 'checked_out')}
+
+    @api.depends('line_ids.check_in', 'line_ids.check_out', 'line_ids.room_id')
+    def _compute_sky_story(self):
+        for booking in self:
+            booking.sky_story = booking.check_in and booking.check_out and booking._hotel_sky_story()
+
+    @api.depends('line_ids.check_in', 'line_ids.check_out')
+    def _compute_sky_strip(self):
+        for booking in self:
+            booking.sky_strip = booking.check_in and booking.check_out and sky.story(
+                self.env, booking.company_id, booking.check_in, booking.check_out)
+
+    # ------------------------------------------------------------------
+    # What the front desk does next
+    # ------------------------------------------------------------------
+    @api.depends('state', 'partner_id.hotel_id_number', 'line_ids.check_in', 'line_ids.check_out',
+                 'line_ids.room_id.housekeeping_state', 'hold_expiry', 'amount_to_pay')
+    def _compute_next_step(self):
+        for booking in self:
+            booking.next_step = booking._hotel_tz()._hotel_next_step()
+
+    def _hotel_next_step(self):
+        """The one thing to do next for this stay, in a sentence."""
+        self.ensure_one()
+        _ = self.env._
+        if not self.partner_id or not self.check_in or not self.check_out:
+            return _("Choose the guest and add a room.")
+        money = self._hotel_money(abs(self.amount_to_pay))
+        if self.state in ('checked_out', 'cancelled', 'no_show'):
+            if self.amount_to_pay > 0:
+                return _("Still to collect: %s.", money)
+            return _("Refund %s to the guest.", money) if self.amount_to_pay < 0 else _("Nothing left to do: everything is settled.")
+        today = fields.Date.context_today(self)
+        arrival, departure = (fields.Datetime.context_timestamp(self, moment).date() for moment in (self.check_in, self.check_out))
+        if self.state == 'checked_in':
+            if departure <= today:
+                return _("Collect %s, then check out.", money) if self.amount_to_pay > 0 else _("Nothing left to pay: check out.")
+            return _("Night %(night)s of %(nights)s. Leaves on %(date)s.", night=(today - arrival).days + 1,
+                     nights=(departure - arrival).days, date=format_date(self.env, departure, date_format=GUEST_DATE))
+        if self.state == 'draft':
+            return _("Confirm the booking before %s, or the room is released.", format_datetime(
+                self.env, self.hold_expiry, dt_format=f'{GUEST_DATE}, HH:mm')) if self.hold_expiry else _("Confirm the booking.")
+        if self.unassigned_count:
+            return _("Give every guest a room number.")
+        if not self.sudo().partner_id.hotel_id_number:
+            return _("Add the guest's ID: it is needed before check-in.")
+        if arrival > today:
+            rooms = ", ".join(self.room_ids.mapped('name'))
+            return _("Arrives tomorrow, room %s is set aside.", rooms) if (arrival - today).days == 1 else _(
+                "Arrives in %(days)s days, room %(rooms)s is set aside.", days=(arrival - today).days, rooms=rooms)
+        if waiting := self.room_ids.filtered(lambda room: room.housekeeping_state in ('dirty', 'cleaning')):
+            return _("Room %s is not clean yet.", ", ".join(waiting.mapped('name')))
+        return _("Everything is ready: check the guest in.")
+
+    def _hotel_tell_desk(self, kind, title):
+        """A step of the staff, on the front desk screens at once. As superuser it is the guest, or the system: the code that
+        lets a guest do it online tells the staff about it in its own words."""
+        for booking in self if not self.env.su else ():
+            self.env['hotel.frontdesk']._hotel_live(
+                kind, title, booking.partner_id.name, record=booking, room=booking.line_ids.room_id[:1], booking=booking,
+                tone='success', quiet=True)
+
+    @api.model
+    def _hotel_attention(self):
+        """Guests past their check-out time and today's arrivals whose room is not ready (see hotel.frontdesk._attention)."""
+        _ = self.env._
+        now = fields.Datetime.now()
+        midnight = self.env['hotel.booking.line']._hotel_datetime(fields.Date.context_today(self) + timedelta(days=1), 0)
+
+        def item(booking, key, tone, icon, title, text, due, action=False):
+            return {'key': f'{key}-{booking.id}', 'tone': tone, 'icon': icon, 'title': title, 'text': text, 'due': due,
+                    'room_id': booking.line_ids.room_id[:1].id, 'booking_id': booking.id, 'res_model': self._name,
+                    'res_id': booking.id, 'action': action}
+
+        def rooms(records):
+            return ", ".join(records.mapped('name'))
+        items = [item(
+            booking, 'late', 'warning', 'fa-sign-out', _("%s not left yet", rooms(booking.line_ids.room_id)),
+            " · ".join(filter(None, [booking.partner_id.name, booking.amount_guest_due > 0 and _(
+                "%s to pay", booking._hotel_money(booking.amount_guest_due))])),
+            booking.check_out, {'method': 'action_check_out', 'label': _("Check out")})
+            for booking in self.search([('state', '=', 'checked_in'), ('check_out', '<', now)])]
+        for booking in self.search([('state', '=', 'confirmed'), ('check_in', '<', midnight), ('check_out', '>', now)]):
+            tone = 'warning' if booking.check_in < now + timedelta(hours=1) else 'info'
+            waiting = booking.line_ids.room_id.filtered(lambda room: room.housekeeping_state in ('dirty', 'cleaning'))
+            if booking.unassigned_count:
+                items.append(item(booking, 'room', tone, 'fa-key', _("No room number yet"), booking.partner_id.name, booking.check_in,
+                                  {'method': 'action_auto_assign_rooms', 'label': _("Assign")}))
+            elif waiting:
+                items.append(item(booking, 'clean', tone, 'fa-paint-brush', _("%s is not clean", rooms(waiting)),
+                                  _("%s arrives", booking.partner_id.name), booking.check_in))
+        return items
+
+    def _compute_guest_services(self):
+        """Smart buttons of the guest services this stay really has (see GUEST_SERVICES)."""
+        services = {booking: [] for booking in self}
+        for model, (icon, label) in GUEST_SERVICES.items():
+            if model in self.env and self.env[model].has_access('read'):
+                for booking, count in self.env[model]._read_group([('booking_id', 'in', self.ids)], ['booking_id'], ['__count']):
+                    services[booking].append({'model': model, 'icon': icon, 'label': str(label), 'count': count})
+        for booking in self:
+            booking.guest_services = services[booking]
+
+    # ------------------------------------------------------------------
+    # Guest requests (template hotel_base.guest_requests; the page that shows it checks who the guest is)
+    # ------------------------------------------------------------------
+    def _hotel_request_refusal(self):
+        """Why this guest cannot ask online right now; empty when they can."""
+        self.ensure_one()
+        if self.state != 'checked_in':
+            return self.env._("You can ask for things here from check-in to check-out.")
+        if self.partner_id.hotel_is_blacklisted:
+            return self.env._("Please call the front desk. They will help you.")
+        return ''
+
+    def _hotel_request_page(self, room=None):
+        """What template hotel_base.guest_requests and its JavaScript show, as plain JSON: the types on offer, and the open
+        and recent requests of the stay. ``room`` (hotel.room) limits it to one room of the booking (its QR card)."""
+        self.ensure_one()
+        booking = self.sudo()
+        now = fields.Datetime.now()
+        refusal = booking._hotel_request_refusal()
+        rooms = room or booking.line_ids.room_id
+        requests = booking.request_ids.filtered(lambda request: request.room_id in rooms and (
+            request.state in OPEN_STATES or (request.done_on or request.write_date) > now - timedelta(hours=6)))
+        return {
+            'message': refusal,
+            'now': clock_ms(),
+            'types': [] if refusal else [
+                request_type._hotel_tile(booking) for request_type in self.env['hotel.request.type']._hotel_offered(booking.company_id)],
+            'rooms': [{'id': each.id, 'name': each.name} for each in rooms] if len(rooms) > 1 else [],
+            'requests': [request._hotel_guest_view() for request in requests.sorted(
+                lambda request: (request.state not in OPEN_STATES, -request.id))[:12]],
+            'story': booking._hotel_sky_story(),
+        }
+
+    def _hotel_request_submit(self, type_id, quantity=1, note='', wanted_at=None, room=None, source='stay'):
+        """Ask for something. ``type_id``, ``quantity``, ``note`` and ``wanted_at`` come from the browser and are checked here.
+        ``wanted_at``: 'YYYY-MM-DDTHH:MM' in the hotel's time. ``room``: a room of the booking (record or id), default the first.
+        Returns the request; asking the same again within two minutes (a double tap, a lost connection) returns the first one."""
+        self.ensure_one()
+        _ = self.env._
+        booking = self.sudo()
+        # Two taps at once: the second waits here, and Odoo then repeats it with the first one in view.
+        self.env.cr.execute("UPDATE hotel_booking SET id = id WHERE id = %s", (self.id,))
+        by_guest = source != 'desk'
+        if booking.state != 'checked_in' or by_guest and booking._hotel_request_refusal():
+            raise UserError(booking._hotel_request_refusal())
+        request_type = self.env['hotel.request.type']._hotel_offered(booking.company_id).filtered(lambda offered: offered.id == type_id)
+        if not request_type:
+            raise UserError(_("This is not offered at the moment. Please call the front desk."))
+        rooms = booking.line_ids.room_id
+        room = rooms.filtered(lambda each: each.id == (room if isinstance(room, int) else room and room.id)) or rooms[:1]
+        quantity = min(max(quantity, 1), REQUEST_MAX_QUANTITY) if request_type.ask_quantity and isinstance(quantity, int) else 1
+        note = str(note or '').strip()[:500]
+        if request_type.ask_note and not note:
+            raise UserError(request_type.note_hint or _("Please add a few words, so that we bring the right thing."))
+        wanted_at = booking._hotel_request_time(wanted_at) if request_type.ask_time else False
+        now = fields.Datetime.now()
+        asked = booking.request_ids.filtered(lambda request: request.create_date > now - timedelta(hours=1))
+        if same := asked.filtered(lambda request: (
+                request.state == 'new' and request.create_date > now - timedelta(minutes=2) and request.type_id == request_type
+                and (request.room_id, request.quantity, request.note or '', request.wanted_at) == (room, quantity, note, wanted_at))):
+            return same[0]
+        if by_guest and len(asked.filtered(lambda request: request.source != 'desk')) >= REQUESTS_PER_HOUR:
+            raise UserError(_("That is a lot to carry in one hour. Please call the front desk, they will sort it out with you."))
+        return self.env['hotel.request'].sudo().create({
+            'booking_id': self.id, 'room_id': room.id, 'type_id': request_type.id, 'quantity': quantity, 'note': note,
+            'wanted_at': wanted_at, 'source': source,
+        })
+
+    def _hotel_request_time(self, value):
+        """The time a guest chose, as naive UTC; it lies ahead and no later than the last day of the stay."""
+        try:
+            local = datetime.fromisoformat(value)
+            moment = self._hotel_tz().env.tz.localize(local).astimezone(UTC).replace(tzinfo=None)
+        except (TypeError, ValueError):
+            raise UserError(self.env._("Please choose a time.")) from None
+        now = fields.Datetime.now()
+        if moment < now - timedelta(minutes=2):
+            raise UserError(self.env._("This time has passed. Please choose a later one."))
+        if local.date() > fields.Datetime.context_timestamp(self._hotel_tz(), max(self.check_out, now)).date():
+            raise UserError(self.env._("Please choose a time during your stay."))
+        return moment
+
+    def _hotel_request_cancel(self, request_id):
+        """The guest takes a request back, as long as nobody is on the way."""
+        self.ensure_one()
+        request = self.sudo().request_ids.filtered(lambda each: each.id == request_id)
+        if request.state == 'accepted':
+            raise UserError(self.env._("%s. Please call the front desk to stop it.", request._hotel_status()))
+        request.action_cancel()
 
     # ------------------------------------------------------------------
     # Smart buttons

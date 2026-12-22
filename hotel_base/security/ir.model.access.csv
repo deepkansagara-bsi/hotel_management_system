@@ -36,3 +36,11 @@ access_hotel_channel_reservation_manager,hotel.channel.reservation manager,model
 access_hotel_channel_log_user,hotel.channel.log user,model_hotel_channel_log,group_hotel_receptionist,1,0,0,0
 access_hotel_channel_log_manager,hotel.channel.log manager,model_hotel_channel_log,group_hotel_manager,1,0,0,1
 access_account_payment_hotel_user,account.payment hotel receptionist,account.model_account_payment,group_hotel_receptionist,1,0,0,0
+access_hotel_request_type_user,hotel.request.type user,model_hotel_request_type,base.group_user,1,0,0,0
+access_hotel_request_type_manager,hotel.request.type manager,model_hotel_request_type,group_hotel_manager,1,1,1,1
+access_hotel_request_user,hotel.request user,model_hotel_request,group_hotel_receptionist,1,1,1,0
+access_hotel_request_manager,hotel.request manager,model_hotel_request,group_hotel_manager,1,1,1,1
+access_hotel_lost_item_user,hotel.lost.item user,model_hotel_lost_item,group_hotel_receptionist,1,1,1,0
+access_hotel_lost_item_manager,hotel.lost.item manager,model_hotel_lost_item,group_hotel_manager,1,1,1,1
+access_hotel_foreign_guest_user,hotel.foreign.guest user,model_hotel_foreign_guest,group_hotel_receptionist,1,1,1,0
+access_hotel_foreign_guest_manager,hotel.foreign.guest manager,model_hotel_foreign_guest,group_hotel_manager,1,1,1,1

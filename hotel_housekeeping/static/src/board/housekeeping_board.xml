@@ -55,6 +55,7 @@
                                 <t t-set="hkState" t-value="housekeepingStates[room.state]"/>
                                 <div t-attf-class="o_hms_key o_hms_tone_{{ room.state }}" t-att-title="room.room_type">
                                     <span class="o_hk_room" t-esc="room.name"/>
+                                    <img t-if="room.lantern" class="o_hk_lantern" t-att-src="room.lantern" alt="The guest's lantern"/>
                                 </div>
                                 <div class="o_hk_tile_main" t-att-role="room.task ? 'button' : null" t-att-tabindex="room.task ? 0 : null"
                                      t-on-click="() => this.openTask(room)" t-on-keydown="(ev) => ev.key === 'Enter' and this.openTask(room)">

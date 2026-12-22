@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Guest requests: what the guest taps on the phone. One piece for the room's QR page (hotel_pos) and the website's stay page.
+
+            <t t-call="hotel_base.guest_requests">
+                <t t-set="requests" t-value="booking._hotel_request_page()"/>
+                <t t-set="requests_url" t-value="'/my/bookings/%s/requests' % booking.id"/>
+            </t>
+
+        static/src/stay/guest_requests.js drives it. It posts JSON-RPC (type='jsonrpc') to three addresses; each one checks who the
+        guest is and returns booking._hotel_request_page() again. A UserError is shown to the guest as it is written.
+
+            <requests_url>          {}                                                   read again
+            <requests_url>/submit   {type_id, quantity, note, wanted_at, room_id}        booking._hotel_request_submit(type_id, quantity, note, wanted_at, room_id)
+            <requests_url>/cancel   {request_id}                                         booking._hotel_request_cancel(request_id)
+
+        After every answer the element sends the bubbling DOM event "hotel-requests" with that page as `detail`; `detail.story` is the
+        sky story of the stay with the requests pinned on it, ready for skyRibbon().update(). The colours are the CSS variables on .o_hgr.
+    -->
+    <template id="guest_requests" name="Guest requests">
+        <section class="o_hgr" t-att-data-url="requests_url" t-att-data-page="json.dumps(requests)" aria-label="Guest requests">
+            <div class="o_hgr_follow" hidden="">
+                <h2>Your requests</h2>
+                <ul class="o_hgr_list"/>
+            </div>
+            <p t-if="requests['message']" class="o_hgr_note" t-out="requests['message']"/>
+            <t t-if="requests['types']">
+                <h2>What may we do for you?</h2>
+                <ul class="o_hgr_tiles">
+                    <li t-foreach="requests['types']" t-as="tile">
+                        <button type="button" class="o_hgr_tile" t-att-data-type="tile['id']" aria-haspopup="dialog">
+                            <i t-attf-class="fa {{ tile['icon'] }}" aria-hidden="true"/>
+                            <strong t-out="tile['name']"/>
+                            <small t-out="tile['description']"/>
+                            <span t-if="tile['prices']" class="o_hgr_price" t-out="tile['prices'][0]"/>
+                        </button>
+                    </li>
+                </ul>
+            </t>
+            <noscript><p class="o_hgr_note">Please call the front desk: this page needs JavaScript to send your wish.</p></noscript>
+
+            <dialog class="o_hgr_sheet" aria-labelledby="hgr-sheet-title">
+                <form method="dialog">
+                    <div class="o_hgr_sky" hidden="">
+                        <span class="o_hgr_stars" aria-hidden="true"/>
+                        <span class="o_hgr_orb" aria-hidden="true"/>
+                        <label class="o_hgr_time">
+                            <span class="o_hgr_day"/>
+                            <strong class="o_hgr_digits" aria-hidden="true"/>
+                            <input type="time" class="o_hgr_clock" aria-label="Time" required=""/>
+                        </label>
+                    </div>
+                    <header>
+                        <i class="fa" aria-hidden="true"/>
+                        <div>
+                            <h2 id="hgr-sheet-title"/>
+                            <p class="o_hgr_about"/>
+                        </div>
+                        <button type="button" class="o_hgr_close" aria-label="Close">×</button>
+                    </header>
+                    <div class="o_hgr_when" hidden="">
+                        <div class="o_hgr_chips o_hgr_days" role="group" aria-label="Day"/>
+                        <input type="range" class="o_hgr_hours" min="0" max="1435" step="5" aria-label="Time of the day"/>
+                        <div class="o_hgr_chips o_hgr_times" role="group" aria-label="Quick times"/>
+                    </div>
+                    <div class="o_hgr_chips o_hgr_rooms" role="group" aria-label="Room" hidden=""/>
+                    <div class="o_hgr_qty" hidden="">
+                        <span>How many?</span>
+                        <button type="button" data-step="-1" aria-label="One less">−</button>
+                        <output aria-live="polite">1</output>
+                        <button type="button" data-step="1" aria-label="One more">+</button>
+                    </div>
+                    <label class="o_hgr_words">
+                        <span/>
+                        <textarea rows="2" maxlength="500"/>
+                    </label>
+                    <p class="o_hgr_error" role="alert"/>
+                    <button type="submit" class="o_hgr_send"><span>Send</span> <span class="o_hgr_total"/></button>
+                    <p class="o_hgr_fine" hidden="">Added to your room bill when it is done.</p>
+                </form>
+            </dialog>
+            <template class="o_hgr_card">
+                <li class="o_hgr_request">
+                    <div class="o_hgr_ring" aria-hidden="true">
+                        <svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28"/><circle cx="32" cy="32" r="28" pathLength="100"/></svg>
+                        <i class="fa"/>
+                    </div>
+                    <div class="o_hgr_body">
+                        <h3/>
+                        <p class="o_hgr_status"/>
+                        <p class="o_hgr_said"/>
+                        <p class="o_hgr_reply"/>
+                    </div>
+                    <span class="o_hgr_left"/>
+                    <ol class="o_hgr_steps"/>
+                    <button type="button" class="o_hgr_cancel">Take it back</button>
+                </li>
+            </template>
+            <!-- Words the script needs -->
+            <div hidden="" class="o_hgr_texts">
+                <span data-text="minutes">min</span>
+                <span data-text="sunrise">Sunrise</span>
+                <span data-text="sunset">Sunset</span>
+                <span data-text="soon">In 30 min</span>
+                <span data-text="hour">In 1 hour</span>
+                <span data-text="note">Anything we should know? (optional)</span>
+                <span data-text="sure">Tap again to take it back</span>
+                <span data-text="sent">Thank you. We have it, and you can follow it here.</span>
+                <span data-text="offline">No connection. Nothing is lost: please tap Send again.</span>
+            </div>
+            <p class="o_hgr_live" role="status"/>
+        </section>
+    </template>
+</odoo>

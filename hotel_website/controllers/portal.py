@@ -1,3 +1,5 @@
+import json
+
 from werkzeug.exceptions import NotFound
 
 from odoo import fields, http
@@ -37,28 +39,6 @@ class HotelPortal(CustomerPortal):
         return request.render('hotel_website.my_bookings', hotel_values(
             upcoming=upcoming, past=bookings - upcoming, page_name='hotel_bookings'))
 
-    @http.route('/my/bookings/<int:booking_id>', type='http', auth='public', website=True, sitemap=False)
-    def my_booking(self, booking_id, access_token=None, **kwargs):
-        booking = self._hotel_booking(booking_id, access_token)
-        return request.render('hotel_website.my_booking', hotel_values(
-            checkin_open=booking._hotel_online_checkin_open(),
-            booking=booking, token=booking._portal_ensure_token(), to_pay=booking._hotel_amount_to_pay(),
-            can_cancel=booking.state == 'confirmed', cancelled=request.params.get('cancelled'),
-            preview=booking._website_cancel_preview() if booking.state == 'confirmed' else {},
-            invoices=booking.folio_id.invoice_ids.filtered(lambda move: move.state == 'posted'),
-            page_name='hotel_bookings'))
-
-    @http.route('/my/bookings/<int:booking_id>/cancel', type='http', auth='public', website=True, methods=['POST'])
-    def my_booking_cancel(self, booking_id, access_token=None, charge=None, **kwargs):
-        booking = self._hotel_booking(booking_id, access_token)
-        url = f'/my/bookings/{booking.id}?access_token={booking._portal_ensure_token()}'
-        # Cancel only at the charge the guest agreed to: it can change at midnight.
-        if booking.state != 'confirmed' or charge != f"{booking._website_cancel_preview()['charge']:.2f}":
-            return request.redirect(url)
-        booking.action_cancel()
-        booking.message_post(body=request.env._("Cancelled by the guest on the website."))
-        return request.redirect(url + '&cancelled=1')
-
     @http.route('/my/bookings/<int:booking_id>/<string:document>.pdf', type='http', auth='public', website=True, sitemap=False)
     def my_booking_document(self, booking_id, document, access_token=None, invoice_id=None, **kwargs):
         booking = self._hotel_booking(booking_id, access_token)
@@ -73,30 +53,58 @@ class HotelPortal(CustomerPortal):
         return self._show_report(booking, 'pdf', DOCUMENTS[document], download=True)
 
     # ------------------------------------------------------------------
-    # Online check-in: 1. details and ID, 2. sign the registration card
+    # Online check-in: 1. details and ID, 2. the papers of each guest from abroad, 3. sign the registration card
     # ------------------------------------------------------------------
+    def _hotel_checkin_page(self, template, booking, **values):
+        story = booking._hotel_sky_story()
+        return request.render(template, hotel_values(
+            booking=booking, token=booking._portal_ensure_token(), lantern=booking._hotel_lantern(),
+            story=story, story_json=json.dumps(story), travellers=booking._website_travellers(),
+            page_name='hotel_bookings', **values))
+
+    def _hotel_checkin_next(self, booking, number):
+        """Where the guest goes after step ``number`` (0: the details)."""
+        step = f'traveller/{number + 1}' if number < len(booking._website_travellers()) else 'sign'
+        return request.redirect(f'/my/bookings/{booking.id}/checkin/{step}?access_token={booking._portal_ensure_token()}')
+
     @http.route('/my/bookings/<int:booking_id>/checkin', type='http', auth='public', website=True, sitemap=False,
                 methods=['GET', 'POST'])
     def my_booking_checkin(self, booking_id, access_token=None, **post):
         booking = self._hotel_booking(booking_id, access_token)
-        token = booking._portal_ensure_token()
         if booking.online_checkin_date:
-            return request.redirect(f'/my/bookings/{booking.id}?access_token={token}')
+            return request.redirect(f'/my/bookings/{booking.id}?access_token={booking._portal_ensure_token()}')
         errors = {}
         if request.httprequest.method == 'POST' and booking._hotel_online_checkin_open():
             upload = request.httprequest.files.get('id_document')
             errors = booking._website_checkin_save(post, upload and upload.read())
             if not errors:
-                return request.redirect(f'/my/bookings/{booking.id}/checkin/sign?access_token={token}')
+                return self._hotel_checkin_next(booking, 0)
         form = booking._website_checkin_form()
         if post:
-            form.update(post, guests=[post.get(f'guest_{index}', '') for index in range(1, booking.adults)])
-        return request.render('hotel_website.checkin', hotel_values(
-            booking=booking, token=token, errors=errors, form=form,
+            form.update(post, guests=[(post.get(f'guest_{index}', ''), post.get(f'nationality_{index}', ''))
+                                      for index in range(1, booking.adults)])
+        return self._hotel_checkin_page(
+            'hotel_website.checkin', booking, errors=errors, form=form,
             on_file=booking._website_on_file(), open=booking._hotel_online_checkin_open(),
             opens=booking._website_checkin_opens(), countries=request.env['res.country'].sudo().search([]),
-            id_types=booking.partner_id._fields['hotel_id_type']._description_selection(request.env),
-            page_name='hotel_bookings'))
+            id_types=booking.partner_id._fields['hotel_id_type']._description_selection(request.env))
+
+    @http.route('/my/bookings/<int:booking_id>/checkin/traveller/<int:number>', type='http', auth='public', website=True,
+                sitemap=False, methods=['GET', 'POST'])
+    def my_booking_checkin_traveller(self, booking_id, number, access_token=None, **post):
+        booking = self._hotel_booking(booking_id, access_token)
+        if booking.online_checkin_date or not booking._hotel_online_checkin_open() \
+                or not booking.partner_id.hotel_id_number or not 0 < number <= len(booking._website_travellers()):
+            return request.redirect(f'/my/bookings/{booking.id}/checkin?access_token={booking._portal_ensure_token()}')
+        errors = {}
+        if request.httprequest.method == 'POST':
+            upload = request.httprequest.files.get('id_document')
+            errors = booking._website_traveller_save(number, post, upload and upload.read())
+            if not errors:
+                return self._hotel_checkin_next(booking, number)
+        return self._hotel_checkin_page(
+            'hotel_website.checkin_traveller', booking, errors=errors, post=post,
+            page=booking._website_traveller(number))
 
     @http.route('/my/bookings/<int:booking_id>/checkin/sign', type='http', auth='public', website=True, sitemap=False)
     def my_booking_checkin_card(self, booking_id, access_token=None, **kwargs):
@@ -104,8 +112,9 @@ class HotelPortal(CustomerPortal):
         token = booking._portal_ensure_token()
         if booking.online_checkin_date or not booking._hotel_online_checkin_open() or not booking.partner_id.hotel_id_number:
             return request.redirect(f'/my/bookings/{booking.id}/checkin?access_token={token}')
-        return request.render('hotel_website.checkin_sign', hotel_values(
-            booking=booking, token=token, on_file=booking._website_on_file(), page_name='hotel_bookings'))
+        if number := booking._website_traveller_missing():
+            return request.redirect(f'/my/bookings/{booking.id}/checkin/traveller/{number}?access_token={token}')
+        return self._hotel_checkin_page('hotel_website.checkin_sign', booking, on_file=booking._website_on_file())
 
     @http.route('/my/bookings/<int:booking_id>/checkin/sign', type='jsonrpc', auth='public', website=True)
     def my_booking_checkin_sign(self, booking_id, access_token=None, name=None, signature=None):

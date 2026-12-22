@@ -280,3 +280,34 @@ class TestHousekeeping(TransactionCase):
         with self.assertRaises(UserError):
             task.with_user(self.housekeeper).action_report_issue_photos('Door', [], True)
         task.with_user(self.housekeeper).action_report_issue_photos('Door', [], True, True)
+
+    # ------------------------------------------------------------------
+    # Guest requests
+    # ------------------------------------------------------------------
+    def test_guest_requests_of_the_team(self):
+        booking = self._in_house_booking(self.room1)
+        types = self.env['hotel.request.type'].create([{'name': 'HK towels', 'team': 'housekeeping'}, {'name': 'HK taxi', 'team': 'front_desk'}])
+        towels, taxi = [booking._hotel_request_submit(each.id) for each in types]
+        mine = self.env['hotel.request'].with_user(self.housekeeper)
+        self.assertEqual(mine.search([('booking_id', '=', booking.id)]), towels)
+        self.assertEqual([card['id'] for card in mine.get_board_data('housekeeping')['requests'] if card['booking_id'] == booking.id], [towels.id])
+        towels.with_user(self.housekeeper).action_accept()
+        towels.with_user(self.housekeeper).action_done()
+        self.assertEqual((towels.state, towels.user_id), ('done', self.housekeeper))
+        with self.assertRaises(AccessError):
+            taxi.with_user(self.housekeeper).action_accept()
+
+    def test_broken_makes_a_repair(self):
+        booking = self._in_house_booking(self.room1)
+        broken = self.env['hotel.request.type'].create({'name': 'HK broken', 'team': 'maintenance', 'ask_note': True})
+        done_stage = self.env['maintenance.stage'].search([('done', '=', True)], limit=1)
+        by_technician, by_desk, taken_back = [
+            booking._hotel_request_submit(broken.id, note=note) for note in ('Lamp', 'Tap drips', 'Not broken after all')]
+        repair = by_technician.maintenance_request_id
+        self.assertEqual((repair.hotel_room_id, repair.name), (self.room1, 'Room HKT1: Lamp'))
+        repair.stage_id = done_stage
+        self.assertEqual(by_technician.state, 'done')
+        by_desk.with_user(self.receptionist).action_done()
+        self.assertTrue(by_desk.maintenance_request_id.done)
+        booking._hotel_request_cancel(taken_back.id)
+        self.assertTrue(taken_back.maintenance_request_id.archive)

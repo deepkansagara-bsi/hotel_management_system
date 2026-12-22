@@ -1,0 +1,162 @@
+// Booking: the stay is composed under the real sky of its dates. The colours are the --hw- variables of hotel_website.scss.
+
+// The ribbon in a page: it keeps its place until it is drawn, and its times are also there as text
+.hw-ribbon { min-height: calc(var(--sky) + 3.5rem); background: #141a55; svg { animation: hw-appear .5s; } }
+.hw-ribbon__facts { @include visually-hidden; }
+@media (scripting: none) {
+    .hw .hw-ribbon { display: none; }
+    .hw .hw-ribbon__facts { position: static !important; width: auto !important; height: auto !important; clip: auto !important; white-space: normal !important; display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; margin: 0 !important; padding: 6.5rem 1.25rem 1rem !important; list-style: none; }
+}
+
+// ---------------------------------------------------------------- the stage above every step
+.hw .hw-stage {
+    position: sticky; top: calc(34px - var(--sky)); z-index: 20; display: flex; background: var(--sky-end, #0b1036); color: #fff; view-transition-name: hw-stage;
+    .hw-ribbon { flex: 1; min-width: 0; border-radius: 0; background: none; }
+    .o_sky_moments {
+        height: calc(var(--rows) * 2.75rem + .75rem);
+        li { top: calc(.5rem + var(--row, 0) * 2.75rem); max-width: 12.5rem; white-space: nowrap; animation: hw-pin .5s $hw-ease both; &::before { height: calc(.5rem + var(--row, 0) * 2.75rem); } }
+        z-index: 0; li::before { z-index: -1; }
+        i { width: 1.9rem; height: 1.9rem; }
+        span { background: #0b1036; overflow: hidden; text-overflow: ellipsis; }
+    }
+    &.is-drawn .o_sky_moments li:not(.is-new), &.is-drawn .hw-ribbon svg { animation: none; }
+    // Clear glass with a flame that grows from step to step
+    &__lantern {
+        flex: none; align-self: flex-end; width: 5.6rem; height: 8.4rem; margin: 0 clamp(.75rem, 2.4vw, 2.5rem) .3rem clamp(.5rem, 1.5vw, 1.5rem); overflow: visible; view-transition-name: hw-lantern; transform-origin: 50% 100%; transition: transform .5s $hw-ease;
+        > g { transform-origin: 120px -600px; animation: hw-sway 7s ease-in-out infinite alternate; }
+        .glow { opacity: var(--glow); transition: opacity 1s; }
+        .cord { stroke: #c79a4b; stroke-width: 2.5; } .brass { stroke: #c79a4b; stroke-width: 5; } .metal { fill: #c79a4b; } .light { fill: #f3d592; }
+        .glass { fill: rgba(214, 226, 255, .17); } .lead { fill: none; stroke: #8f6a2c; stroke-width: 3; opacity: .8; } .shine { fill: none; stroke: #fff; stroke-width: 7; stroke-linecap: round; opacity: .28; } .wax { fill: #f5ead2; }
+        .flame { fill: #ffdf94; transform: scale(calc(.55 + var(--glow) * .75)); transform-origin: 120px 246px; filter: drop-shadow(0 0 10px #ffb347); }
+    }
+    &.is-stuck .hw-stage__lantern { transform: scale(.62); }
+    + .hw-wrap { padding-top: 1.4rem; }
+    @include media-breakpoint-down(md) { &__lantern { width: 3.9rem; height: 5.85rem; margin: 0 .6rem .4rem .35rem; } }
+}
+@keyframes hw-sway { from { transform: rotate(-.6deg); } to { transform: rotate(.6deg); } }
+@keyframes hw-pin { from { opacity: 0; transform: translateY(-1.5rem); } }
+.hw .hw-stage .o_sky_moments li.is-end { animation-name: hw-pin-end; }
+@keyframes hw-pin-end { from { opacity: 0; transform: translate(-100%, -1.5rem); } }
+// While the stage is stuck to the top it takes the place of the menu
+header { transition: visibility .3s, opacity .3s; }
+body:has(.hw-stage) header.o_header_is_scrolled { visibility: hidden; opacity: 0; }
+.hw--book:has(.hw-stage) {
+    .hw-progress { margin-bottom: 1.4rem; font-size: .9375rem; }
+    .hw-summary { @include media-breakpoint-up(lg) { top: calc(var(--hw-stuck, 6rem) + 1rem); } }
+    [id] { scroll-margin-top: calc(var(--hw-stuck, 6rem) + 1.5rem); }
+}
+// An element that flies to its place on the sky
+.hw-fly { position: fixed; z-index: 1040; left: 0; top: 0; display: grid; place-items: center; width: 3.5rem; height: 3.5rem; border-radius: 50%; color: #1a1038; background: $hw-sun; box-shadow: 0 0 2.5rem rgba(255, 190, 110, .9); pointer-events: none; .hw-icon { width: 1.7rem; height: 1.7rem; } }
+
+// ---------------------------------------------------------------- 1. rooms
+// On a wide screen the search is one row
+.hw--book .hw-search:not(.is-open) {
+    @include media-breakpoint-up(lg) {
+        display: flex; align-items: center; gap: 1rem; padding: .7rem; border-radius: 1.5rem;
+        .hw-search__kind { margin: 0; flex: none; } .hw-search__fields { flex: 1; } .hw-search__label { @include visually-hidden; } .hw-search__mobile-head, .hw-search__open { display: none; }
+        .hw-search__error { margin: 0; }
+    }
+}
+.hw-choose { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .5rem 2rem; margin: 2rem 0 1.4rem; h1 { margin: 0 0 .35rem; } .hw-lead { max-width: none; } }
+.hw-offer {
+    display: grid; margin-bottom: 1.75rem; padding: 0; overflow: hidden;
+    @include media-breakpoint-up(lg) { grid-template-columns: minmax(0, 11fr) minmax(0, 14fr); }
+    > :last-child { padding: clamp(1.4rem, 2.6vw, 2.25rem); } h2 { font-size: 2.2rem; margin-bottom: .35rem; }
+}
+.hw .hw-gallery--offer {
+    display: grid; min-height: 100%;
+    .hw-gallery__photo { height: 100%; aspect-ratio: 3 / 2; @include media-breakpoint-up(lg) { aspect-ratio: auto; min-height: 27rem; } }
+    &::after { background: linear-gradient(0deg, rgba(var(--hw-veil), .7), transparent 34%); }
+    .hw-gallery__sun { position: absolute; z-index: 2; left: 1.25rem; bottom: 1.1rem; display: flex; align-items: center; gap: .55rem; margin: 0; font-weight: 600; svg { color: #ffc27a; } }
+    @include media-breakpoint-down(md) { .hw-gallery__sun span { display: none; } }
+    .hw-gallery__nav { position: absolute; z-index: 2; right: 1rem; bottom: .8rem; gap: .4rem; button { width: 44px; height: 44px; display: grid; place-items: center; } }
+}
+.hw-rates { display: grid; gap: 1rem; margin-top: 1.25rem; @include media-breakpoint-up(md) { grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); } }
+.hw-rate {
+    display: flex; flex-direction: column; background: var(--hw-tint); border: 1px solid var(--hw-line); border-radius: 1.25rem; padding: 1.35rem; transition: border-color .4s, transform .6s $hw-ease;
+    &:hover, &:focus-within { border-color: var(--hw-accent); transform: translateY(-3px); }
+    h3 { font-size: 1.35rem; margin: 0; } ul { list-style: none; padding: 0; margin: .75rem 0 1.25rem; font-size: .9875rem; li { display: flex; gap: .6rem; padding-block: .2rem; } svg { color: var(--hw-accent); margin-top: .1em; } }
+    &__price { margin-top: auto; strong { font: 600 2.1rem/1.1 $hw-head; font-variant-numeric: tabular-nums; } small { display: block; color: var(--hw-muted); font-size: .9375rem; } }
+    .btn { width: 100%; margin-top: 1.1rem; }
+}
+
+// ---------------------------------------------------------------- 2. the plan: each extra carries the sky of its hour
+.hw-plan { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
+.hw-extra {
+    display: flex; flex-direction: column; border: 1px solid var(--hw-line); border-radius: 1.5rem; overflow: hidden; background: var(--hw-paper); box-shadow: var(--hw-shade); transition: border-color .4s, transform .6s $hw-ease;
+    &:hover { transform: translateY(-4px); } &.is-on { border-color: var(--hw-accent); box-shadow: 0 0 0 1px var(--hw-accent), var(--hw-shade); }
+    > div { padding: 1.1rem 1.35rem 1rem; } h2 { font-size: 1.4rem; margin: 0; } p { margin: .15rem 0 0; color: var(--hw-muted); strong { color: var(--hw-ink); font-size: 1.1rem; } }
+    &__when { font-weight: 600; color: var(--hw-accent) !important; }
+    &__art { display: grid; place-items: center; height: 7.5rem; color: #fff; background: linear-gradient(#3f7fd6, #9cc6f2 60%, #ffdcae); position: relative; svg { width: 3.4rem; height: 3.4rem; stroke-width: 1.1; filter: drop-shadow(0 2px 10px rgba(10, 20, 70, .55)); transition: transform .7s $hw-ease; } i { font-size: 2.8rem; } }
+    &:hover &__art svg { transform: translateY(-4px) scale(1.06); }
+    &--morning &__art { background: radial-gradient(9rem 6rem at 50% 110%, #ffd98a, transparent), linear-gradient(#3f4a9c, #b9649c 62%, #ff9d66); }
+    &--evening &__art { background: radial-gradient(2px 2px at 18% 30%, #fff, transparent), radial-gradient(2px 2px at 74% 22%, #fff, transparent), radial-gradient(1.5px 1.5px at 62% 58%, #fff, transparent), radial-gradient(1.5px 1.5px at 33% 66%, #fff, transparent), linear-gradient(#0b1038, #1d1d63 60%, #4a3590); }
+    // Add / on your plan
+    &__pick {
+        position: relative; display: flex; align-items: center; justify-content: center; gap: .55rem; min-height: 48px; margin: auto 1.1rem 1.1rem; border: 1px solid var(--hw-edge); border-radius: 10rem; font-weight: 600; cursor: pointer; transition: background-color .3s, color .3s, border-color .3s;
+        input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; margin: 0; }
+        .on, .hw-icon { display: none; } &:hover { border-color: var(--hw-accent); }
+        &:has(:checked), &.is-fixed { background: var(--hw-pick); border-color: var(--hw-pick); color: var(--hw-on-pick); .on, .hw-icon { display: inline; } .off { display: none; } }
+        &.is-fixed { cursor: default; } &:has(:focus-visible) { outline: 3px solid var(--hw-accent); outline-offset: 3px; }
+    }
+    .hw-stepper { margin: auto auto 1.1rem; }
+    @include media-breakpoint-down(sm) {
+        display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); &__art { grid-row: 1 / 3; height: 100%; svg { width: 2.4rem; height: 2.4rem; } } > div { padding: 1rem 1.1rem .6rem; } &__pick { margin: 0 1.1rem 1rem; }
+        .hw-stepper { margin: 0 1.1rem 1rem; justify-self: start; }
+    }
+}
+
+// ---------------------------------------------------------------- 3. details and payment
+.hw-form .hw-field {
+    position: relative;
+    &.is-good > label::after { content: "✓"; margin-left: .5rem; color: var(--hw-ok); }
+    .hw-suggest { padding: 0; min-height: 44px; border: 0; background: none; color: var(--hw-accent); font-weight: 600; text-decoration: underline; text-underline-offset: .22em; &[hidden] { display: none; } }
+}
+.hw-hold { display: flex; gap: .7rem; margin-bottom: 1.6rem; svg { color: var(--hw-accent); margin-top: .1em; } }
+.hw-hold__over[hidden] { display: none; }
+.hw-choice { display: grid; gap: .85rem; a { display: grid; grid-template-columns: 1.5rem 1fr auto; gap: 1rem; align-items: center; padding: 1.15rem 1.35rem; border: 1px solid var(--hw-edge); border-radius: 1.1rem; color: inherit !important; text-decoration: none; transition: border-color .3s, background-color .3s; &::before { content: ""; width: 1.3rem; height: 1.3rem; border: 1px solid var(--hw-edge); border-radius: 50%; } &:hover { border-color: var(--hw-accent); } &[aria-current=true] { border-color: var(--hw-accent); background: var(--hw-tint); box-shadow: 0 0 0 1px var(--hw-accent); &::before { border: 6px solid var(--hw-accent); } } small { display: block; color: var(--hw-muted); } > strong { font-size: 1.25rem; } } }
+// The step's button is also in the summary, always in reach
+.hw .hw-summary__go {
+    margin: 0 1.75rem 1.75rem; width: calc(100% - 3.5rem);
+    @include media-breakpoint-down(lg) { position: fixed; right: 1rem; bottom: .75rem; width: auto; margin: 0; min-height: 52px; z-index: 1031; }
+}
+.hw-summary:has(.hw-summary__go) .hw-summary__toggle { @include media-breakpoint-down(lg) { grid-template-columns: auto 1fr; gap: 1.1rem; padding-right: 11rem; span:last-child { font-size: .9375rem; } } }
+
+@media (prefers-reduced-motion: reduce) { .hw .hw-stage * { animation: none !important; } }
+
+// ---------------------------------------------------------------- 4. the guest lights their lantern (static/lib/hotel3d/lighting.js)
+.hw .hw-lighting {
+    --held: 0;
+    position: relative; min-height: #{"max(100svh, 40rem)"}; overflow: hidden; display: flex; align-items: flex-end; color: #fff; background: var(--flat, linear-gradient(#0b1038, #1d1d63 45%, #6b3f92 73%, #0b1a4a 73%, #070b2c));
+    canvas { position: absolute; inset: 0; width: 100%; height: 100%; } &.is-flat [data-part=sky] { display: none; }
+    &::after { content: ""; position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, rgba(5, 7, 32, .74) 62%); pointer-events: none; }
+    // Without the script the lantern simply burns in the sky
+    &__lamp { position: absolute; left: 0; top: 0; height: #{"min(46svh, 27rem)"}; aspect-ratio: 2 / 3; svg { position: absolute; inset: 0; width: 100%; height: 100%; } .is-out { filter: brightness(.3) saturate(.5); } }
+    &:not(.is-ready) .hw-lighting__lamp { left: 50%; top: 9rem; transform: translateX(-50%) scale(.7); transform-origin: 50% 0; @include media-breakpoint-up(md) { left: 66%; } }
+    &__words { position: relative; z-index: 2; width: #{"min(100%, 88rem)"}; margin-inline: auto; padding: 0 1.25rem clamp(1.75rem, 6vh, 4rem); h1 { font-size: clamp(2.3rem, 5vw, 4rem); margin: 0 0 .5rem; } h2 { font-size: clamp(1.7rem, 3vw, 2.4rem); margin: 0 0 .35rem; &:focus { outline: 0; } } p { max-width: 36rem; color: #e4e0f7; margin: 0; } }
+    &__act { display: grid; align-items: start; margin-top: 1.4rem; > * { grid-area: 1 / 1; justify-self: start; } } // both in one place: nothing jumps
+    &__after { .hw-actions { margin-top: 1.1rem; } .hw-link { color: #ffc27a; } }
+    // The button, and the ring that closes while it is held
+    &__light {
+        display: none; align-items: center; gap: 1.1rem; min-height: 5.5rem; padding: .6rem 1.75rem .6rem .7rem; border: 1px solid rgba(255, 255, 255, .4); border-radius: 10rem; background: rgba(9, 12, 50, .66); color: #fff; font-weight: 600; font-size: 1.15rem; text-align: start; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+        i { flex: none; width: 4.1rem; height: 4.1rem; border-radius: 50%; background: radial-gradient(circle, #ffe7b0 calc(var(--held) * 40%), #ff9e5a calc(var(--held) * 58% + 9%), #2a2358 calc(var(--held) * 62% + 12%) 62%, transparent 63%), conic-gradient(#ffd07a calc(var(--held) * 360deg), rgba(255, 255, 255, .22) 0); animation: hw-ask 2.4s ease-in-out infinite; }
+        &:focus-visible { outline: 3px solid #ffd07a; outline-offset: 4px; }
+    }
+    &__sound { position: absolute; z-index: 3; right: 1.25rem; bottom: clamp(1.75rem, 6vh, 4rem); display: none; place-items: center; width: 52px; height: 52px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .45); background: rgba(9, 12, 50, .66); color: #fff; &[aria-pressed=true] { background: #ffd07a; color: #1a1038; } &[aria-pressed=false]::after { content: ""; position: absolute; width: 2px; height: 30px; background: currentColor; rotate: -45deg; } }
+    &.is-ready .hw-lighting__sound { display: grid; }
+    &.is-waiting { .hw-lighting__light { display: inline-flex; } .hw-lighting__after { visibility: hidden; } }
+    &.is-held .hw-lighting__light i { animation: none; }
+    &.is-lit .hw-lighting__after > * { animation: hw-rise-in 1.1s $hw-ease both; @for $i from 1 through 3 { &:nth-child(#{$i}) { animation-delay: #{.55 + $i * .22}s; } } }
+    + .hw-wrap { padding-top: 2.5rem; .hw-dl .hw-link { min-height: 0; } }
+    @include media-breakpoint-down(md) { &__words { padding-bottom: 1.5rem; } &__sound { bottom: auto; right: auto; left: 1.25rem; top: 6.5rem; } &::after { background: linear-gradient(transparent, rgba(5, 7, 32, .86) 45%); } + .hw-wrap .hw-dl { grid-template-columns: 1fr; gap: 0; dd { margin-bottom: .9rem; } } }
+}
+@keyframes hw-ask { 50% { transform: scale(1.07); } }
+@keyframes hw-rise-in { from { opacity: 0; transform: translateY(1.4rem); } }
+
+// ---------------------------------------------------------------- waiting list
+.hw-wait {
+    scroll-margin-top: 8rem; @include media-breakpoint-up(lg) { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 3rem; } h2 { font-size: 1.8rem; }
+    &__form { display: grid; gap: 1.1rem 1.25rem; margin-top: 1.25rem; @include media-breakpoint-up(md) { grid-template-columns: 1fr 1fr; } .hw-field { margin: 0; } }
+    &__go { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem; p { flex: 1 1 18rem; } }
+    &__page { max-width: 46rem; margin-inline: auto; }
+}

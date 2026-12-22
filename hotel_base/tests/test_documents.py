@@ -46,9 +46,13 @@ class TestDocuments(TransactionCase):
 
     def test_booking_documents(self):
         for report in ('report_hotel_booking_confirmation', 'report_hotel_registration_card', 'report_hotel_bill',
-                       'report_hotel_foreign_guests', 'report_night_audit'):
+                       'report_night_audit'):
             self._assert_hotel_document('hotel_base.%s' % report, self.booking)
         self._assert_hotel_document('hotel_base.report_owner', self.company)
+        self.guest.hotel_nationality_id = self.env.ref('base.jp')
+        record = self.booking._hotel_foreign_record(self.guest)
+        for report in ('report_hotel_form_c', 'report_hotel_foreign_guests'):
+            self._assert_hotel_document('hotel_base.%s' % report, record)
 
     def test_sale_and_accounting_documents(self):
         invoice = self.env['account.move'].create({

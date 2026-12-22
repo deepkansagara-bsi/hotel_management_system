@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Minibar and laundry of the demo hotel. Also loaded into an existing database by hotel_agent_tools/round5_house_demo.py. -->
+<odoo noupdate="1">
+    <record id="product_room_water" model="product.product">
+        <field name="name">Mineral Water</field>
+        <field name="default_code">MB1</field>
+        <field name="type">service</field>
+        <field name="invoice_policy">order</field>
+        <field name="hotel_product_type">service</field>
+        <field name="hotel_room_sale">minibar</field>
+        <field name="list_price">1.5</field>
+        <field name="image_1920" type="base64" file="hotel_housekeeping/static/img/room/water.svg"/>
+    </record>
+    <record id="product_room_softdrink" model="product.product">
+        <field name="name">Soft Drink</field>
+        <field name="default_code">MB2</field>
+        <field name="type">service</field>
+        <field name="invoice_policy">order</field>
+        <field name="hotel_product_type">service</field>
+        <field name="hotel_room_sale">minibar</field>
+        <field name="list_price">2.5</field>
+        <field name="image_1920" type="base64" file="hotel_housekeeping/static/img/room/softdrink.svg"/>
+    </record>
+    <record id="product_room_beer" model="product.product">
+        <field name="name">Beer</field>
+        <field name="default_code">MB3</field>
+        <field name="type">service</field>
+        <field name="invoice_policy">order</field>
+        <field name="hotel_product_type">service</field>
+        <field name="hotel_room_sale">minibar</field>
+        <field name="list_price">5</field>
+        <field name="image_1920" type="base64" file="hotel_housekeeping/static/img/room/beer.svg"/>
+    </record>
+    <record id="product_room_cashews" model="product.product">
+        <field name="name">Cashews</field>
+        <field name="default_code">MB4</field>
+        <field name="type">service</field>
+        <field name="invoice_policy">order</field>
+        <field name="hotel_product_type">service</field>
+        <field name="hotel_room_sale">minibar</field>
+        <field name="list_price">4</field>
+        <field name="image_1920" type="base64" file="hotel_housekeeping/static/img/room/cashews.svg"/>
+    </record>
+    <record id="product_room_chocolate" model="product.product">
+        <field name="name">Chocolate</field>
+        <field name="default_code">MB5</field>
+        <field name="type">service</field>
+        <field name="invoice_policy">order</field>
+        <field name="hotel_product_type">service</field>
+        <field name="hotel_room_sale">minibar</field>
+        <field name="list_price">3</field>
+        <field name="image_1920" type="base64" file="hotel_housekeeping/static/img/room/chocolate.svg"/>
+    </record>
+    <record id="product_room_shirt" model="product.product">
+        <field name="name">Shirt, washed and pressed</field>
+        <field name="default_code">LD1</field>
+        <field name="type">service</field>
+        <field name="invoice_policy">order</field>
+        <field name="hotel_product_type">service</field>
+        <field name="hotel_room_sale">laundry</field>
+        <field name="list_price">4</field>
+        <field name="image_1920" type="base64" file="hotel_housekeeping/static/img/room/shirt.svg"/>
+    </record>
+    <record id="product_room_trousers" model="product.product">
+        <field name="name">Trousers, washed and pressed</field>
+        <field name="default_code">LD2</field>
+        <field name="type">service</field>
+        <field name="invoice_policy">order</field>
+        <field name="hotel_product_type">service</field>
+        <field name="hotel_room_sale">laundry</field>
+        <field name="list_price">4.5</field>
+        <field name="image_1920" type="base64" file="hotel_housekeeping/static/img/room/trousers.svg"/>
+    </record>
+    <record id="product_room_dress" model="product.product">
+        <field name="name">Dress, washed and pressed</field>
+        <field name="default_code">LD3</field>
+        <field name="type">service</field>
+        <field name="invoice_policy">order</field>
+        <field name="hotel_product_type">service</field>
+        <field name="hotel_room_sale">laundry</field>
+        <field name="list_price">7</field>
+        <field name="image_1920" type="base64" file="hotel_housekeeping/static/img/room/dress.svg"/>
+    </record>
+    <record id="product_room_ironing" model="product.product">
+        <field name="name">Ironing, per piece</field>
+        <field name="default_code">LD4</field>
+        <field name="type">service</field>
+        <field name="invoice_policy">order</field>
+        <field name="hotel_product_type">service</field>
+        <field name="hotel_room_sale">laundry</field>
+        <field name="list_price">2</field>
+        <field name="image_1920" type="base64" file="hotel_housekeeping/static/img/room/ironing.svg"/>
+    </record>
+</odoo>

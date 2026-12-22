@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="hotel_base.TeamRequests">
+        <section t-if="open.length" class="o_hrq_team" t-ref="root" aria-label="Guest requests">
+            <h2><i class="fa fa-bell-o"/><span>Guests are asking</span><small t-esc="open.length"/></h2>
+            <RequestCard t-foreach="open" t-as="request" t-key="request.id" request="request" now="data.now" step="requests.step" fresh="data.fresh.includes(request.id)"/>
+        </section>
+    </t>
+</templates>

@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Requests -->
+    <record id="hotel_request_view_list" model="ir.ui.view">
+        <field name="name">hotel.request.list</field>
+        <field name="model">hotel.request</field>
+        <field name="arch" type="xml">
+            <list default_order="create_date desc" decoration-danger="escalated and state in ('new', 'accepted')" decoration-muted="state == 'cancelled'">
+                <field name="escalated" column_invisible="1"/>
+                <field name="create_date" string="Asked" widget="datetime" options="{'show_seconds': False}"/>
+                <field name="room_id" decoration-bf="1"/>
+                <field name="type_id"/>
+                <field name="quantity" optional="show"/>
+                <field name="partner_id" string="Guest"/>
+                <field name="note" optional="show"/>
+                <field name="team" optional="show"/>
+                <field name="user_id" widget="many2one_avatar_user" optional="show"/>
+                <field name="wanted_at" options="{'show_seconds': False}" optional="show"/>
+                <field name="deadline" optional="hide"/>
+                <field name="minutes_to_take" string="Taken After (min)" digits="[6, 0]" avg="Average" optional="hide"/>
+                <field name="minutes_to_done" string="Done After (min)" digits="[6, 0]" avg="Average" optional="show"/>
+                <field name="source" optional="hide"/>
+                <field name="state" widget="badge" decoration-warning="state == 'new'" decoration-info="state == 'accepted'" decoration-success="state == 'done'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hotel_request_view_form" model="ir.ui.view">
+        <field name="name">hotel.request.form</field>
+        <field name="model">hotel.request</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_accept" type="object" string="I'll Do It" class="btn-primary" icon="fa-hand-o-up" invisible="state != 'new' or not id"/>
+                    <button name="action_done" type="object" string="Done" class="btn-primary" icon="fa-check" invisible="state != 'accepted'"/>
+                    <button name="action_done" type="object" string="Done" icon="fa-check" invisible="state != 'new' or not id"/>
+                    <button name="action_release" type="object" string="Give It Back" invisible="state != 'accepted'"/>
+                    <button name="action_reopen" type="object" string="Reopen" invisible="state != 'done' or folio_line_id"/>
+                    <button name="action_cancel" type="object" string="Cancel" invisible="state not in ('new', 'accepted') or not id"/>
+                    <field name="state" widget="statusbar" statusbar_visible="new,accepted,done"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <label for="type_id"/>
+                        <h1><field name="type_id" options="{'no_create': True, 'no_open': True}" readonly="id" placeholder="What does the guest need?"/></h1>
+                    </div>
+                    <group>
+                        <group string="Guest">
+                            <field name="booking_id" readonly="id" domain="[('state', 'in', ('confirmed', 'checked_in'))]" options="{'no_create': True}"/>
+                            <field name="partner_id"/>
+                            <field name="room_id" options="{'no_create': True}"/>
+                            <field name="quantity" readonly="state in ('done', 'cancelled')"/>
+                            <field name="note" readonly="id and source != 'desk'"/>
+                            <field name="reply" placeholder="The guest reads it on the phone at once"/>
+                        </group>
+                        <group string="Service">
+                            <field name="team"/>
+                            <field name="user_id" widget="many2one_avatar_user" readonly="1"/>
+                            <field name="wanted_at" readonly="state in ('done', 'cancelled')"/>
+                            <field name="deadline"/>
+                            <field name="accepted_on" invisible="not accepted_on"/>
+                            <field name="done_on" invisible="not done_on"/>
+                            <field name="price_unit" invisible="not price_unit"/>
+                            <field name="folio_line_id" invisible="not folio_line_id" groups="hotel_base.group_hotel_receptionist"/>
+                            <field name="source"/>
+                            <field name="currency_id" invisible="1"/>
+                        </group>
+                    </group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="hotel_request_view_search" model="ir.ui.view">
+        <field name="name">hotel.request.search</field>
+        <field name="model">hotel.request</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="room_id"/>
+                <field name="partner_id" string="Guest"/>
+                <field name="type_id"/>
+                <field name="note"/>
+                <field name="user_id"/>
+                <filter name="open" string="Open" domain="[('state', 'in', ('new', 'accepted'))]"/>
+                <filter name="done" string="Done" domain="[('state', '=', 'done')]"/>
+                <filter name="late" string="Was Late" domain="[('escalated', '=', True)]"/>
+                <separator/>
+                <filter name="mine" string="Mine" domain="[('user_id', '=', uid)]"/>
+                <separator/>
+                <filter name="front_desk" string="Front Desk" domain="[('team', '=', 'front_desk')]"/>
+                <filter name="housekeeping" string="Housekeeping" domain="[('team', '=', 'housekeeping')]"/>
+                <filter name="maintenance" string="Maintenance" domain="[('team', '=', 'maintenance')]"/>
+                <separator/>
+                <filter name="asked" string="Asked On" date="create_date"/>
+                <group>
+                    <filter name="group_type" string="Request" context="{'group_by': 'type_id'}"/>
+                    <filter name="group_team" string="Team" context="{'group_by': 'team'}"/>
+                    <filter name="group_user" string="Taken By" context="{'group_by': 'user_id'}"/>
+                    <filter name="group_room" string="Room" context="{'group_by': 'room_id'}"/>
+                    <filter name="group_day" string="Day" context="{'group_by': 'create_date:day'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="hotel_request_view_graph" model="ir.ui.view">
+        <field name="name">hotel.request.graph</field>
+        <field name="model">hotel.request</field>
+        <field name="arch" type="xml">
+            <graph type="bar" stacked="0">
+                <field name="type_id"/>
+                <field name="minutes_to_done" type="measure" string="Minutes Until Done"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="hotel_request_view_pivot" model="ir.ui.view">
+        <field name="name">hotel.request.pivot</field>
+        <field name="model">hotel.request</field>
+        <field name="arch" type="xml">
+            <pivot>
+                <field name="team" type="row"/>
+                <field name="type_id" type="row"/>
+                <field name="minutes_to_take" type="measure" string="Minutes Until Taken"/>
+                <field name="minutes_to_done" type="measure" string="Minutes Until Done"/>
+                <field name="in_time" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="action_hotel_request_board" model="ir.actions.client">
+        <field name="name">Guest Requests</field>
+        <field name="tag">hotel_request_board</field>
+        <field name="path">guest-requests</field>
+    </record>
+
+    <record id="action_hotel_request" model="ir.actions.act_window">
+        <field name="name">All Requests</field>
+        <field name="res_model">hotel.request</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No requests yet</p>
+            <p>Guests ask from the QR card in their room or their stay page. What they ask for by phone is added on the board.</p>
+        </field>
+    </record>
+
+    <record id="action_hotel_request_analysis" model="ir.actions.act_window">
+        <field name="name">Response Times</field>
+        <field name="res_model">hotel.request</field>
+        <field name="view_mode">graph,pivot,list,form</field>
+        <field name="domain">[('state', '=', 'done')]</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Nothing to compare yet</p>
+            <p>As soon as requests are done, this shows how long each kind took until someone was on the way and until it was done.</p>
+        </field>
+    </record>
+
+    <!-- Request types -->
+    <record id="hotel_request_type_view_list" model="ir.ui.view">
+        <field name="name">hotel.request.type.list</field>
+        <field name="model">hotel.request.type</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="sequence" widget="handle"/>
+                <field name="name" decoration-bf="1"/>
+                <field name="description"/>
+                <field name="team" widget="badge"/>
+                <field name="target_minutes"/>
+                <field name="ask_time"/>
+                <field name="ask_quantity"/>
+                <field name="ask_note"/>
+                <field name="product_id"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hotel_request_type_view_form" model="ir.ui.view">
+        <field name="name">hotel.request.type.form</field>
+        <field name="model">hotel.request.type</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <field name="active" invisible="1"/>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1><field name="name" placeholder="e.g. Extra pillows"/></h1>
+                        <field name="description" placeholder="One line the guest reads under the name"/>
+                    </div>
+                    <group>
+                        <group string="Who and How Fast">
+                            <field name="team" widget="selection_badge"/>
+                            <field name="target_minutes"/>
+                            <field name="rings"/>
+                            <field name="icon" placeholder="fa-bell-o"/>
+                            <field name="company_id" groups="base.group_multi_company" placeholder="All hotels"/>
+                        </group>
+                        <group string="What the Guest Chooses">
+                            <field name="ask_time"/>
+                            <field name="ask_quantity"/>
+                            <field name="ask_note"/>
+                            <field name="note_hint" placeholder="e.g. Where would you like to go?"/>
+                            <field name="product_id" placeholder="Free of charge" options="{'no_create': True}"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_hotel_request_type" model="ir.actions.act_window">
+        <field name="name">Request Types</field>
+        <field name="res_model">hotel.request.type</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'active_test': False}</field>
+    </record>
+
+    <menuitem id="menu_hotel_request_board" name="Request Board" parent="menu_hotel_guest_services" action="action_hotel_request_board"
+              groups="group_hotel_receptionist" sequence="10"/>
+    <menuitem id="menu_hotel_request" name="All Requests" parent="menu_hotel_guest_services" action="action_hotel_request"
+              groups="group_hotel_receptionist" sequence="20"/>
+    <menuitem id="menu_hotel_request_analysis" name="Request Response Times" parent="menu_hotel_reporting" action="action_hotel_request_analysis" sequence="45"/>
+    <menuitem id="menu_hotel_request_type" name="Request Types" parent="menu_hotel_config" action="action_hotel_request_type" sequence="45"/>
+</odoo>

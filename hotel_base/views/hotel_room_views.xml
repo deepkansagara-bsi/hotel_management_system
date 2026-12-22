@@ -133,6 +133,7 @@
                             </t>
                             <field t-else="" name="room_type_id" class="o_hms_muted text-truncate"/>
                         </div>
+                        <field t-if="record.guest_lantern?.raw_value" name="guest_lantern" widget="hotel_lantern" class="o_hms_key_lantern"/>
                     </t>
                 </templates>
             </kanban>
@@ -204,7 +205,9 @@
                                 <span invisible="occupancy_state != 'arriving'">Arriving today</span>
                                 <strong class="o_hms_hero_link"><field name="current_booking_id"/></strong>
                                 <div>Until <field name="guest_check_out"/></div>
+                                <field name="sky_strip" widget="hotel_sky_strip" invisible="not sky_strip"/>
                             </div>
+                            <field name="guest_lantern" widget="hotel_lantern" invisible="not guest_lantern"/>
                         </div>
                     </div>
                     <group>

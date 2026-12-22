@@ -1,11 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <!-- Online check-in (details and ID, then the signed registration card) and the review after the stay -->
+    <!-- One lamp per step: lit when done, glowing when it is the one in hand -->
     <template id="checkin_steps">
-        <ol class="hw-progress" aria-label="Online check-in steps">
-            <li t-attf-class="{{'is-done' if step > 1 else 'is-now'}}" t-att-aria-current="'step' if step == 1 else None"><a t-if="step == 2" t-attf-href="/my/bookings/{{booking.id}}/checkin?access_token={{token}}">1. Your details</a><t t-else="">1. Your details</t></li>
-            <li t-attf-class="{{'is-now' if step == 2 else ''}}" t-att-aria-current="'step' if step == 2 else None">2. Sign the registration card</li>
-            <li>3. Collect your key</li>
+        <t t-set="steps" t-value="[('Your details', '')] + [(person.name, '/traveller/%s' % number) for number, person in enumerate(travellers, 1)] + [('Sign', '/sign'), ('Your key', None)]"/>
+        <ol class="hw-lamps" aria-label="Online check-in steps">
+            <t t-foreach="steps" t-as="item">
+                <li t-attf-class="{{'is-done' if item_index &lt; step else 'is-now' if item_index == step else ''}}" t-att-aria-current="'step' if item_index == step else None">
+                    <span class="hw-lamps__lamp" aria-hidden="true"/>
+                    <a t-if="item_index &lt; step" t-attf-href="/my/bookings/{{booking.id}}/checkin{{item[1]}}?access_token={{token}}"><t t-out="item[0]"/><span class="visually-hidden">, done</span></a>
+                    <span t-else="" t-out="item[0]"/>
+                </li>
+            </t>
         </ol>
     </template>
 
@@ -15,6 +21,16 @@
             <div id="wrap" class="hw hw--book hw-has-bar">
                 <div class="hw-wrap">
                     <a class="hw-link hw-back mb-3" t-attf-href="/my/bookings/{{booking.id}}?access_token={{token}}">Booking <t t-out="booking.name"/></a>
+                    <t t-set="lit" t-value="min(1, (step + 1) / (len(travellers) + 3))"/>
+                    <header class="hw-arrival" t-attf-style="--lit: {{lit}}">
+                        <figure class="hw-arrival__lantern"><img t-att-src="lantern['url']" alt="" width="96" height="144"/><figcaption><t t-out="lantern['name']"/><span class="visually-hidden">, the lantern of your booking</span></figcaption></figure>
+                        <div class="hw-arrival__sky">
+                            <div class="hw-checkin-sky" t-att-data-story="story_json">
+                                <t t-set="first" t-value="story['days'][0]"/>
+                                <p class="hw-muted mb-0" t-if="first['sunset']">The sky of your arrival in <t t-out="story['place']"/>: sunrise <t t-out="first['sunrise']"/>, sunset <t t-out="first['sunset']"/>, <t t-out="first['moon_name'].lower()"/>.</p>
+                            </div>
+                        </div>
+                    </header>
                     <t t-call="hotel_website.checkin_steps"/>
                     <div class="hw-flow">
                         <t t-out="0"/>
@@ -31,10 +47,8 @@
     </template>
 
     <template id="checkin" name="Hotel: online check-in">
-        <t t-call="hotel_website.checkin_page" title="'Online check-in'" step="1">
-            <t t-set="home" t-value="booking.company_id.country_id"/>
-            <t t-set="abroad" t-value="form['nationality_id'] and form['nationality_id'] != str(home.id)"/>
-            <form t-if="open" class="hw-sheet hw-form hw-checkin" method="post" enctype="multipart/form-data" novalidate="novalidate" t-att-data-home="home.id">
+        <t t-call="hotel_website.checkin_page" title="'Online check-in'" step="0">
+            <form t-if="open" class="hw-sheet hw-form hw-checkin" method="post" enctype="multipart/form-data" novalidate="novalidate">
                 <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                 <h1 class="mb-2">Check in online</h1>
                 <p class="hw-lead mb-4">A few minutes now, and at the desk we only hand you your key.</p>
@@ -120,36 +134,21 @@
                     <t t-call="hotel_website.field_error" name.f="id_document"/>
                     <p class="hw-small hw-muted mt-1 mb-0" id="hint_id_document"><t t-if="on_file.get('hotel_id_document')">We have your ID on file; add a new one only if it changed. </t>The page with your photo, JPG, PNG or PDF up to 10 MB. Only the front desk can open it.</p>
                 </div>
-                <fieldset t-attf-class="hw-checkin__abroad {{'' if abroad else 'd-none'}}">
-                    <legend>Passport and visa</legend>
-                    <p class="hw-small hw-muted">For guests from outside <t t-out="home.name"/>, as the law of the country asks.</p>
-                    <div class="hw-field">
-                        <label for="c_passport">Passport number</label>
-                        <input id="c_passport" name="passport_number" autocomplete="off" t-att-value="form.get('passport_number')" t-attf-class="form-control {{errors.get('passport_number') and 'is-invalid'}}" aria-describedby="err_passport_number hint_hotel_passport_number"/>
-                        <t t-call="hotel_website.field_error" name.f="passport_number"/>
-                        <t t-call="hotel_website.on_file_hint" field.f="hotel_passport_number"/>
-                    </div>
-                    <div class="hw-two">
-                        <div class="hw-field">
-                            <label for="c_visa">Visa number <span class="hw-muted fw-normal">(if you need one)</span></label>
-                            <input id="c_visa" name="visa_number" autocomplete="off" t-att-value="form.get('visa_number')" class="form-control" aria-describedby="hint_hotel_visa_number"/>
-                            <t t-call="hotel_website.on_file_hint" field.f="hotel_visa_number"/>
-                        </div>
-                        <div class="hw-field">
-                            <label for="c_visa_expiry">Visa valid until</label>
-                            <input id="c_visa_expiry" type="date" name="visa_expiry" t-att-value="form.get('visa_expiry')" t-attf-class="form-control {{errors.get('visa_expiry') and 'is-invalid'}}" aria-describedby="err_visa_expiry hint_hotel_visa_expiry"/>
-                            <t t-call="hotel_website.field_error" name.f="visa_expiry"/>
-                            <t t-call="hotel_website.on_file_hint" field.f="hotel_visa_expiry"/>
-                        </div>
-                    </div>
-                </fieldset>
-
                 <t t-if="booking.adults > 1">
                     <h2>Who is staying with you</h2>
-                    <div class="hw-two">
-                        <div t-foreach="range(1, booking.adults)" t-as="index" class="hw-field">
+                    <p class="hw-small hw-muted" t-if="booking.company_id.country_id">For guests from outside <t t-out="booking.company_id.country_id.name"/> we ask for the passport on the next page, one person at a time.</p>
+                    <div t-foreach="range(1, booking.adults)" t-as="index" class="hw-two">
+                        <t t-set="other" t-value="form['guests'][index - 1]"/>
+                        <div class="hw-field">
                             <label t-attf-for="c_guest_{{index}}">Adult <t t-out="index + 1"/>, full name</label>
-                            <input t-attf-id="c_guest_{{index}}" t-attf-name="guest_{{index}}" autocomplete="off" required="required" t-att-value="form['guests'][index - 1] if index &lt;= len(form['guests']) else ''" t-attf-class="form-control {{errors.get('guests') and 'is-invalid'}}" aria-describedby="err_guests"/>
+                            <input t-attf-id="c_guest_{{index}}" t-attf-name="guest_{{index}}" autocomplete="off" required="required" t-att-value="other[0]" t-attf-class="form-control {{errors.get('guests') and not other[0] and 'is-invalid'}}" aria-describedby="err_guests"/>
+                        </div>
+                        <div class="hw-field">
+                            <label t-attf-for="c_nationality_{{index}}">Nationality</label>
+                            <select t-attf-id="c_nationality_{{index}}" t-attf-name="nationality_{{index}}" required="required" t-attf-class="form-select {{errors.get('guests') and not other[1] and 'is-invalid'}}" aria-describedby="err_guests">
+                                <option value="">Choose…</option>
+                                <option t-foreach="countries" t-as="country" t-att-value="country.id" t-att-selected="str(country.id) == other[1]" t-out="country.name"/>
+                            </select>
                         </div>
                     </div>
                     <t t-call="hotel_website.field_error" name.f="guests"/>
@@ -174,7 +173,7 @@
                 <div t-if="hotel_company.hotel_house_rules" class="hw-checkin__rules" t-out="hotel_company.hotel_house_rules"/>
                 <div class="hw-check"><input type="checkbox" id="c_rules" name="accept_rules" value="1" aria-describedby="err_accept_rules"/><label for="c_rules">The details above are correct<t t-if="hotel_company.hotel_house_rules"> and I accept the house rules</t>.</label></div>
                 <t t-call="hotel_website.field_error" name.f="accept_rules"/>
-                <div class="hw-actions"><button type="submit" class="btn btn-primary">Continue to sign</button></div>
+                <div class="hw-actions"><button type="submit" class="btn btn-primary">Continue</button></div>
             </form>
             <div t-else="" class="hw-sheet">
                 <h1 class="mb-3">Check in online</h1>
@@ -186,8 +185,64 @@
         </t>
     </template>
 
+    <template id="traveller_field">
+        <t t-set="name" t-value="item['name']"/>
+        <t t-set="typed" t-value="post.get(name) or ''"/>
+        <div t-attf-class="hw-field {{'hw-field--wide' if item['type'] == 'file' or name == 'home_address' else ''}} {{'hw-field--journey' if name in page['together'] else ''}} {{'hw-field--visa' if name.startswith('visa_') and name != 'visa_type' else ''}}">
+            <label t-attf-for="t_{{name}}"><t t-out="item['label']"/><span t-if="item['optional']" class="hw-muted fw-normal"> (if you have one)</span></label>
+            <select t-if="item['type'] == 'selection'" t-attf-id="t_{{name}}" t-att-name="name" t-attf-class="form-select {{errors.get(name) and 'is-invalid'}}" t-attf-aria-describedby="err_{{name}}">
+                <option value="">Choose…</option>
+                <option t-foreach="item['options']" t-as="choice" t-att-value="choice[0]" t-att-selected="choice[0] == typed" t-out="choice[1]"/>
+            </select>
+            <t t-elif="item['type'] == 'file'">
+                <label class="hw-scan" t-attf-for="t_{{name}}">
+                    <input t-attf-id="t_{{name}}" type="file" t-att-name="name" accept="image/*,application/pdf" t-attf-class="form-control {{errors.get(name) and 'is-invalid'}}" t-attf-aria-describedby="err_{{name}} hint_{{name}}"/>
+                    <img class="hw-scan__preview d-none" alt="The photo you chose"/>
+                </label>
+                <p class="hw-small hw-muted mt-1 mb-0" t-attf-id="hint_{{name}}">JPG, PNG or PDF up to 10 MB. Only the front desk can open it.</p>
+            </t>
+            <input t-else="" t-attf-id="t_{{name}}" t-att-type="'date' if item['type'] == 'date' else 'text'" t-att-name="name" t-att-value="typed" autocomplete="off" t-attf-class="form-control {{errors.get(name) and 'is-invalid'}}" t-attf-aria-describedby="err_{{name}}"/>
+            <t t-call="hotel_website.field_error" name.f="name"/>
+        </div>
+    </template>
+
+    <template id="checkin_traveller" name="Hotel: online check-in, one guest from abroad">
+        <t t-call="hotel_website.checkin_page" title="'Passport and visa'" step="page['number']">
+            <t t-set="person" t-value="page['record'].partner_id"/>
+            <t t-set="action">/my/bookings/<t t-out="booking.id"/>/checkin/traveller/<t t-out="page['number']"/>?access_token=<t t-out="token"/></t>
+            <form class="hw-sheet hw-form hw-checkin hw-traveller" method="post" enctype="multipart/form-data" novalidate="novalidate" t-att-action="action.strip()">
+                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                <p class="hw-traveller__who"><span class="hw-traveller__initial" aria-hidden="true" t-out="person.name[:1].upper()"/><span>Traveller <t t-out="page['number']"/> of <t t-out="page['total']"/></span></p>
+                <h1 class="mb-2" t-out="person.name"/>
+                <p class="hw-lead mb-4"><t t-if="page['register']">The law asks us to register guests from abroad. Give it once here, and your key is all that waits at the desk.</t><t t-else="">The passport of guests from abroad, so that your key is all that waits at the desk.</t></p>
+                <div t-if="errors" class="hw-note hw-note--bad" role="alert" tabindex="-1"><t t-call="hotel_website.icon" icon.f="info"/><p>Please check <t t-out="len(errors)"/> <t t-if="len(errors) == 1">field</t><t t-else="">fields</t> below.</p></div>
+                <t t-set="known" t-value="[item for part in page['parts'] for item in part[1] if item['known']]"/>
+                <t t-if="page['previous']">
+                    <div class="hw-check hw-traveller__together"><input type="checkbox" id="t_together" name="together" value="1" t-att-checked="not post or post.get('together')"/><label for="t_together">Travelling together: same address and journey as <strong t-out="page['previous'].partner_id.name"/>.</label></div>
+                </t>
+                <t t-foreach="page['parts']" t-as="part">
+                    <t t-set="asked" t-value="[item for item in part[1] if not item['known']]"/>
+                    <fieldset t-if="asked">
+                        <legend t-out="part[0]"/>
+                        <div class="hw-two"><t t-foreach="asked" t-as="item"><t t-call="hotel_website.traveller_field"/></t></div>
+                    </fieldset>
+                </t>
+                <div t-if="known" class="hw-note hw-note--ok"><t t-call="hotel_website.icon" icon.f="check"/><p>Already on file, and not shown here: <t t-out="', '.join(item['label'].lower() for item in known)"/>.</p></div>
+                <details t-if="known" class="hw-traveller__change" t-att-open="any(errors.get(item['name']) for item in known) or None">
+                    <summary>Something changed? Give it again</summary>
+                    <p class="hw-small hw-muted">Only what you fill in replaces what we have.</p>
+                    <div class="hw-two"><t t-foreach="known" t-as="item"><t t-call="hotel_website.traveller_field"/></t></div>
+                </details>
+                <div class="hw-actions">
+                    <button type="submit" class="btn btn-primary">Save and continue</button>
+                    <button type="submit" name="at_desk" value="1" class="hw-link">Give the rest at the desk</button>
+                </div>
+            </form>
+        </t>
+    </template>
+
     <template id="checkin_sign" name="Hotel: sign the registration card">
-        <t t-call="hotel_website.checkin_page" title="'Sign the registration card'" step="2">
+        <t t-call="hotel_website.checkin_page" title="'Sign the registration card'" step="len(travellers) + 1">
             <t t-set="guest" t-value="booking.partner_id"/>
             <t t-set="b" t-value="booking._hotel_tz()"/>
             <div class="hw-sheet hw-checkin">
@@ -204,7 +259,7 @@
                         <t t-if="on_file.get('hotel_visa_number')"><dt>Visa</dt><dd class="hw-num" t-out="on_file['hotel_visa_number']"/></t>
                         <dt>Stay</dt><dd><span t-field="b.check_in" t-options="{'widget': 'date', 'format': 'EEE d MMM y'}"/> to <span t-field="b.check_out" t-options="{'widget': 'date', 'format': 'EEE d MMM y'}"/></dd>
                         <dt>Guests</dt><dd><t t-out="booking.adults"/> adult<t t-if="booking.adults != 1">s</t><t t-if="booking.children">, <t t-out="booking.children"/> child<t t-if="booking.children != 1">ren</t></t></dd>
-                        <t t-if="booking.guest_names"><dt>With</dt><dd t-out="', '.join(booking.guest_names.splitlines())"/></t>
+                        <t t-if="booking.guest_ids"><dt>With</dt><dd t-out="', '.join(booking.guest_ids.mapped('name'))"/></t>
                         <t t-if="booking.arrival_time"><dt>Arrival</dt><dd t-out="booking.arrival_time"/></t>
                     </dl>
                     <t t-if="hotel_company.hotel_house_rules"><h2 class="h5 mt-4">House rules</h2><div class="hw-checkin__rules" t-out="hotel_company.hotel_house_rules"/></t>

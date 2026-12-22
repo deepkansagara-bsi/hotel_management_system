@@ -9,7 +9,8 @@ const formatters = registry.category("formatters");
 /**
  * List cell with a picture, the value in bold and a quiet second line, so one column says what three did:
  * <field name="partner_id" widget="hotel_identity" options="{'image': 'avatar_128', 'sub': ['name'], 'star': 'guest_is_vip'}"/>
- * `image_of` takes the picture from another relational field; a plain char field uses the record's own picture.
+ * `image_of` takes the picture from another relational field, or the lantern of a stay from `guest_lantern`; a plain char
+ * field uses the record's own picture.
  */
 export class IdentityField extends Component {
     static template = "hotel_base.IdentityField";
@@ -40,9 +41,13 @@ export class IdentityField extends Component {
         return this.props.sub.map((name) => this.text(name)).filter(Boolean).join(" · ");
     }
 
+    get isLantern() {
+        return this.props.record.fields[this.props.imageOf]?.type === "json";
+    }
+
     get url() {
         const { record, name, image, imageOf } = this.props;
-        return recordImage(record, imageOf || name, image);
+        return this.isLantern ? record.data[imageOf]?.url : recordImage(record, imageOf || name, image);
     }
 }
 
@@ -52,8 +57,8 @@ registry.category("fields").add("hotel_identity", {
     supportedTypes: ["many2one", "many2many", "char"],
     listViewWidth: [170, 340],
     relatedFields: [{ name: "display_name", type: "char" }],
-    // the second line and the star load their values although their own column is hidden
-    fieldDependencies: ({ options }) => [...(options.sub || []), options.star].filter(Boolean).map((name) => ({ name })),
+    // the picture, the second line and the star load their values although their own column is hidden
+    fieldDependencies: ({ options }) => [...(options.sub || []), options.star, options.image_of].filter(Boolean).map((name) => ({ name })),
     extractProps: ({ options, placeholder }) => ({
         image: options.image || "image_128",
         imageOf: options.image_of,

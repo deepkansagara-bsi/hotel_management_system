@@ -1,14 +1,13 @@
 import { Component } from "@odoo/owl";
-import { deserializeDateTime } from "@web/core/l10n/dates";
 import { useHotkey } from "@web/core/hotkeys/hotkey_hook";
 import { _t } from "@web/core/l10n/translation";
-import { formatMoney, formatStay, leavesToday, nightsOf } from "../frontdesk_utils";
-
-const { DateTime } = luxon;
+import { StaySky } from "../../widgets/sky";
+import { formatMoney, formatStay, leavesToday } from "../frontdesk_utils";
 
 /** What the desk needs to know about a room (or a booking still without one) and the next steps for it. */
 export class RoomPanel extends Component {
     static template = "hotel_base.RoomPanel";
+    static components = { StaySky };
     static props = {
         room: { optional: true },
         floorName: { type: String, optional: true },
@@ -41,14 +40,6 @@ export class RoomPanel extends Component {
 
     stay(booking) {
         return formatStay(booking);
-    }
-
-    /** Nights slept out of the nights booked, as separate marks on the stay bar. */
-    nights(booking) {
-        const today = DateTime.local().startOf("day");
-        const start = deserializeDateTime(booking.check_in).startOf("day");
-        const slept = booking.state === "checked_in" ? today.diff(start, "days").days : 0;
-        return Array.from({ length: Math.min(nightsOf(booking), 21) }, (_, index) => index < slept);
     }
 
     /** The line of the booking for this room: what a move or an extension applies to. */

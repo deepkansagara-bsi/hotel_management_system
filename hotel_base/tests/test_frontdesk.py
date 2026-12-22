@@ -278,6 +278,85 @@ class TestFrontdeskApi(FrontdeskCommon):
 
 
 @tagged('post_install', '-at_install')
+class TestLivingDesk(FrontdeskCommon):
+    """What waits, what happened, the command bar and the stay in the booking form."""
+
+    def _clerk(self, company=None):
+        company = company or self.company
+        return self.env['res.users'].create({
+            'name': 'Clerk', 'login': f'fd_clerk_{company.id}', 'tz': 'UTC', 'company_id': company.id,
+            'company_ids': [Command.set(company.ids)],
+            'group_ids': [Command.link(self.env.ref('hotel_base.group_hotel_receptionist').id)]})
+
+    def _desk(self, user):
+        return self.env['hotel.frontdesk'].with_user(user).with_company(user.company_id)
+
+    def test_attention_of_bookings(self):
+        late = self._book(self.r101, -3, 2, 'checked_in')
+        homeless = self._book(self.r102, 0, 1)
+        homeless.line_ids.room_id = False
+        dirty = self._book(self.r103, 0, 1)
+        self.r103.housekeeping_state = 'dirty'
+        self._book(self.r104, 5, 1)  # nothing to do for it yet
+        items = {item['booking_id']: item for item in self._desk(self._clerk())._attention()}
+        self.assertEqual(set(items), set((late | homeless | dirty).ids))
+        self.assertEqual(items[late.id]['action']['method'], 'action_check_out')
+        self.assertEqual(items[homeless.id]['action']['method'], 'action_auto_assign_rooms')
+        self.assertEqual(items[late.id]['due'], fields.Datetime.to_string(late.check_out))
+        self.assertEqual(items[late.id]['lantern']['name'], late.guest_lantern['name'])
+
+    def test_events_stay_in_their_company(self):
+        other = self.env['res.company'].create({'name': 'Hotel Next Door'})
+        booking = self._book(self.r101, 0, 1)
+        booking.with_user(self.user).action_check_in()
+        self.env.cr.precommit.run()  # the bus writes its messages at commit
+        event = self._desk(self._clerk())._events_today()[0]
+        self.assertEqual((event['kind'], event['booking_id'], event['quiet']), ('check_in', booking.id, True))
+        self.assertFalse([e for e in self._desk(self._clerk(other))._events_today() if e['company_id'] == self.company.id])
+
+    def test_find_stays(self):
+        stay = self._book(self.r101, -1, 3, 'checked_in')
+        self.guest.phone = '+91 98000 10100'
+        elsewhere = self._book(self.r102, 3, 1)  # same guest: the phone holds "101", the room is another one
+        desk = self._desk(self._clerk())
+
+        def found(text):
+            return [booking['id'] for booking in desk.find_stays(text)['bookings']]
+        self.assertEqual(found('101'), stay.ids, "a room number is that room only")
+        self.assertEqual(desk.find_stays('101')['rooms'][0]['id'], self.r101.id)
+        self.assertEqual(found('asha'), [stay.id, elsewhere.id], "in the house first")
+        self.assertEqual(found(elsewhere.name), elsewhere.ids)
+        self.assertEqual(found('  '), [])
+        self.assertFalse(found('nobody'))
+        waiter = self.env['res.users'].create({
+            'name': 'No Hotel', 'login': 'fd_nohotel', 'group_ids': [Command.set(self.env.ref('base.group_user').ids)]})
+        with self.assertRaises(AccessError):
+            self._desk(waiter).find_stays('asha')
+
+    def test_next_step(self):
+        booking = self._book(self.r101, 0, 2, 'draft').with_user(self.user)
+        self.assertIn('Confirm', booking.next_step)
+        booking.action_confirm()
+        self.assertIn('Everything is ready', booking.next_step)
+        self.r101.housekeeping_state = 'dirty'
+        booking.invalidate_recordset(['next_step'])
+        self.assertIn('not clean', booking.next_step)
+        self.guest.hotel_id_number = False
+        booking.invalidate_recordset(['next_step'])
+        self.assertIn('ID', booking.next_step)
+        self.guest.hotel_id_number = 'AV-1001'
+        booking.action_check_in()
+        booking.invalidate_recordset(['next_step'])
+        self.assertIn('Night 1 of 2', booking.next_step)
+
+    def test_lanterns_of_past_stays(self):
+        stays = self._book(self.r101, -5, 1, 'checked_in') | self._book(self.r102, 2, 1)
+        lanterns = self.guest.with_user(self.user).hotel_lanterns
+        self.assertEqual({lantern['id'] for lantern in lanterns}, set(stays.ids))
+        self.assertEqual([lantern['lit'] for lantern in lanterns if lantern['id'] == stays[1].id], [False])
+
+
+@tagged('post_install', '-at_install')
 class TestFrontdeskTour(HttpCase, FrontdeskCommon):
 
     @skipUnless(common.websocket, "The websocket-client package is needed to run tours")

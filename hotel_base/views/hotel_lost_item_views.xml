@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="hotel_lost_item_view_kanban" model="ir.ui.view">
+        <field name="name">hotel.lost.item.kanban</field>
+        <field name="model">hotel.lost.item</field>
+        <field name="arch" type="xml">
+            <kanban default_group_by="state" group_create="0" group_delete="0" records_draggable="0"
+                    on_create="quick_create" quick_create="0" sample="1">
+                <field name="state"/>
+                <templates>
+                    <t t-name="card" class="p-0 overflow-hidden">
+                        <field name="image_512" widget="image" class="m-0 text-center bg-200"
+                               options="{'size': [0, 140], 'img_class': 'w-100 object-fit-contain'}"
+                               invisible="not image_512"/>
+                        <div class="p-3">
+                            <field name="name" class="fw-bold fs-4 d-block"/>
+                            <div class="text-muted">
+                                <span t-if="record.room_id.raw_value">Room <field name="room_id"/> · </span>
+                                <field name="category"/>
+                            </div>
+                            <field name="partner_id" class="d-block"/>
+                            <div t-if="record.location.raw_value" class="mt-1">
+                                <i class="fa fa-archive me-1" title="Kept at"/><field name="location"/>
+                            </div>
+                            <field name="found_on" widget="remaining_days" class="d-block small" invisible="not found_on"/>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="hotel_lost_item_view_form" model="ir.ui.view">
+        <field name="name">hotel.lost.item.form</field>
+        <field name="model">hotel.lost.item</field>
+        <field name="arch" type="xml">
+            <form string="Lost and Found">
+                <header>
+                    <button name="action_tell_guest" type="object" string="Email the Guest" class="btn-primary"
+                            invisible="state != 'found' or not booking_id"/>
+                    <button name="action_returned" type="object" string="Returned" invisible="state not in ('found', 'told')"/>
+                    <button name="action_sent" type="object" string="Sent" invisible="state not in ('found', 'told')"/>
+                    <button name="action_disposed" type="object" string="Disposed" invisible="state not in ('found', 'told')"
+                            confirm="Mark this item as disposed?"/>
+                    <field name="state" widget="statusbar" statusbar_visible="found,told,returned"/>
+                </header>
+                <sheet>
+                    <field name="active" invisible="1"/>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <field name="image_1920" widget="image" class="oe_avatar" options="{'preview_image': 'image_256'}"/>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1><field name="name" placeholder="Black reading glasses"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="category"/>
+                            <field name="room_id" options="{'no_create': True}"/>
+                            <field name="location" placeholder="Desk drawer, safe, store room..."/>
+                            <field name="booking_id" options="{'no_create': True}"/>
+                            <field name="partner_id" invisible="not booking_id"/>
+                        </group>
+                        <group>
+                            <field name="found_by" invisible="state == 'reported'" options="{'no_create': True}"/>
+                            <field name="found_on" invisible="state == 'reported'"/>
+                            <field name="keep_until" invisible="not keep_until"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="guest_report" invisible="not guest_report"/>
+                        <field name="description" placeholder="Colour, brand, anything that tells it apart"/>
+                    </group>
+                    <div invisible="not suggestion_ids">
+                        <separator string="Possible Matches"/>
+                        <field name="suggestion_ids" readonly="1">
+                            <list create="0" delete="0">
+                                <field name="image_128" widget="image" options="{'size': [48, 48]}" string=""/>
+                                <field name="name"/>
+                                <field name="state" widget="badge"/>
+                                <field name="room_id"/>
+                                <field name="partner_id"/>
+                                <button name="action_hotel_match" type="object" string="This is it" class="btn-primary"
+                                        context="{'hotel_match_id': parent.id}"/>
+                            </list>
+                        </field>
+                    </div>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="hotel_lost_item_view_list" model="ir.ui.view">
+        <field name="name">hotel.lost.item.list</field>
+        <field name="model">hotel.lost.item</field>
+        <field name="arch" type="xml">
+            <list sample="1">
+                <field name="image_128" widget="image" options="{'size': [40, 40]}" string=""/>
+                <field name="name"/>
+                <field name="category" optional="show"/>
+                <field name="room_id"/>
+                <field name="partner_id"/>
+                <field name="location"/>
+                <field name="found_on"/>
+                <field name="keep_until" optional="show"/>
+                <field name="state" widget="badge" decoration-warning="state == 'reported'"
+                       decoration-info="state in ('found', 'told')" decoration-success="state in ('returned', 'sent')"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hotel_lost_item_view_search" model="ir.ui.view">
+        <field name="name">hotel.lost.item.search</field>
+        <field name="model">hotel.lost.item</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name" filter_domain="['|', '|', ('name', 'ilike', self), ('description', 'ilike', self), ('guest_report', 'ilike', self)]"/>
+                <field name="room_id"/>
+                <field name="partner_id"/>
+                <field name="booking_id"/>
+                <filter name="open" string="Still Open" domain="[('state', 'in', ('reported', 'found', 'told'))]"/>
+                <filter name="reported" string="Reported by Guests" domain="[('state', '=', 'reported')]"/>
+                <filter name="late" string="Past Keeping Time"
+                        domain="[('state', 'in', ('found', 'told')), ('keep_until', '&lt;=', context_today().strftime('%Y-%m-%d'))]"/>
+                <separator/>
+                <filter name="archived" string="Archived" domain="[('active', '=', False)]"/>
+                <group>
+                    <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
+                    <filter name="group_category" string="Category" context="{'group_by': 'category'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_hotel_lost_item" model="ir.actions.act_window">
+        <field name="name">Lost and Found</field>
+        <field name="res_model">hotel.lost.item</field>
+        <field name="view_mode">kanban,list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Nothing is lost</p>
+            <p>Items found by housekeeping and reports of guests appear here. Matches between the two are suggested.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_hotel_lost_item" name="Lost and Found" parent="menu_hotel_guest_services"
+              action="action_hotel_lost_item" sequence="20" groups="group_hotel_receptionist"/>
+</odoo>

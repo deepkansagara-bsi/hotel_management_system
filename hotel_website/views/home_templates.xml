@@ -3,6 +3,7 @@
     <template id="home" name="Hotel: home page">
         <t t-call="website.layout">
             <t t-set="additional_title">Rooms, restaurant and bar</t>
+            <t t-set="website_meta_description"><t t-out="hotel_company.name"/><t t-if="hotel_company.city">, <t t-out="hotel_company.city"/></t>. See which rooms are free, the real sunset on your dates and the price, and book online. Walk through the hotel in 3D first.</t>
             <t t-set="pageName" t-value="'hotel-home'"/>
             <div id="wrap" class="hw">
                 <!-- One screen until the visitor takes the tour (button or /#tour): then scrolling walks through the hotel, one stop per place and per room type (motion.js, lib/hotel3d/tour.js) -->
@@ -129,6 +130,14 @@
                     </div>
                 </section>
 
+                <section data-name="The sky on your dates">
+                    <t t-call="hotel_website.sky_scene" picture.f="hotel-terrace">
+                        <div class="hw-heaven__say" aria-live="polite"><t t-call="hotel_website.sky_words"/></div>
+                        <p>Choose other dates above and this sky changes with them. Drag along the ribbon to walk through the hours.</p>
+                        <div class="hw-actions"><a class="btn btn-primary hw-go" data-book="" t-att-href="stay.url('/book')">See the rooms for these dates</a></div>
+                    </t>
+                </section>
+
                 <section t-if="room_types" class="hw-section" data-name="Rooms">
                     <div class="hw-wrap">
                         <div class="row align-items-end mb-5 hw-rise">
@@ -143,37 +152,26 @@
                 <t t-call="hotel_website.picker"/>
                 <div class="oe_structure" id="oe_structure_hotel_home_1"/>
 
-                <section class="hw-day hw-section" data-name="An easy stay">
+                <section class="hw-pocket hw-section" data-name="Services for your stay">
+                    <t t-call="hotel_website.lantern_string"/>
                     <div class="hw-wrap">
-                        <h2 class="hw-rise">Less front desk, more sea</h2>
-                        <div class="hw-bento">
-                            <article class="hw-bento__photo hw-rise">
-                                <img t-att-src="website.hotel_picture('reception')" alt="" loading="lazy" width="1600" height="1067"/>
-                                <h3>Check in before you arrive</h3>
-                                <p>Add your ID and sign the registration card on your phone. At the desk you only pick up the key.</p>
-                                <a class="btn btn-primary hw-go" href="/my-booking">Open my booking</a>
-                            </article>
-                            <article class="hw-rise">
-                                <div class="hw-receipt" aria-hidden="true"><span>Room</span><span>Dinner</span><span>Bar</span><strong>One bill</strong></div>
-                                <h3>Pay once, when you leave</h3>
-                                <p>Dinner and drinks go on your room. Everything is on one bill at check-out.</p>
-                            </article>
-                            <article t-if="tiers" class="hw-bento__tiers hw-rise">
-                                <h3>Nights that count</h3>
-                                <p>Every stay brings you closer to the next level, with member rates and extras.</p>
-                                <ol>
-                                    <li t-foreach="tiers" t-as="tier"><strong t-out="tier.name"/><t t-if="tier.min_nights">from <t t-out="tier.min_nights"/> nights</t><t t-else="">from your first stay</t></li>
-                                </ol>
-                            </article>
-                            <article class="hw-bento__photo hw-rise">
-                                <img t-att-src="website.hotel_picture('restaurant-2')" alt="" loading="lazy" width="1600" height="1000"/>
-                                <h3>Order from the balcony</h3>
-                                <p>Scan the card in your room, choose from the restaurant or the bar, and stay where you are.</p>
-                                <a class="btn btn-primary hw-go" href="/restaurant-bar">See the restaurant</a>
-                            </article>
+                        <div class="hw-rise">
+                            <h2>Less front desk, more sea</h2>
+                            <p class="hw-lead">Your booking page looks after the whole stay. No app, nothing to install.</p>
+                            <ul class="hw-asks">
+                                <li><a href="/your-stay#check-in"><strong>Check in from the sofa</strong><span>ID and signature on your phone. At the desk you only pick up the key.</span></a></li>
+                                <li t-if="request_types"><a href="/your-stay#requests"><strong>Ask once, watch it come</strong><span>Towels, a taxi, a wake-up call: see who is on the way.</span></a></li>
+                                <li t-if="'change-dates' not in switched_off"><a href="/your-stay#change-dates"><strong>Change your dates</strong><span>The new price is there before you decide.</span></a></li>
+                                <li t-if="'check-out' not in switched_off"><a href="/your-stay#check-out"><strong>Leave without the queue</strong><span>One bill for everything. Pay it and check out from the beach.</span></a></li>
+                            </ul>
+                            <div class="hw-actions"><a class="btn btn-primary hw-go" href="/your-stay">See your lantern</a></div>
+                        </div>
+                        <div t-if="example" class="hw-rise">
+                            <t t-call="hotel_website.phone"><t t-if="request_types" t-call="hotel_website.scene_requests"/><t t-else="" t-call="hotel_website.scene_check_out"/></t>
                         </div>
                     </div>
                 </section>
+                <t t-call="hotel_website.tier_lights"/>
                 <t t-call="hotel_website.journey"/>
 
                 <t t-set="with_panorama" t-value="room_types.filtered('website_has_panorama')"/>
@@ -189,7 +187,7 @@
                         <div class="hw-frame hw-rise"><img class="hw-portrait" t-att-src="website.hotel_picture('day-use')" alt="Cane armchairs by an arched window, with palms and the sea outside" loading="lazy" width="1200" height="1500"/></div>
                         <div class="hw-rise">
                             <h2>A room for the afternoon</h2>
-                            <p class="hw-lead mb-4">Rest after an early flight or before a late one. Take a room for a few hours and arrive when it suits you.</p>
+                            <p class="hw-lead mb-4">Rest after an early flight or before a late one. Take a room for a few hours, arrive when it suits you and leave with the sun still up, or after it is down.</p>
                             <div class="hw-panel py-3"><t t-call="hotel_website.dayuse_table"/></div>
                             <p class="hw-small hw-muted mt-3">Price for the whole visit, before tax.</p>
                             <div class="hw-actions"><a class="btn btn-primary hw-go" href="/day-use">Book by the hour</a></div>
@@ -250,5 +248,10 @@
                 </div>
             </div>
         </section>
+    </template>
+
+    <!-- Lanterns on their cords, a little different in height and swing -->
+    <template id="lantern_string">
+        <div class="hw-string" aria-hidden="true"><img t-foreach="('0b5e7d21c94fa836', '7c1f0a93be5d2468', 'e2904cd57a1b6f38', '58d3b7f0162ec9a4', 'a47e19c3d05f82b6')" t-as="key" t-attf-src="/hotel/lantern/{{key}}.svg" alt="" loading="lazy" width="240" height="360"/></div>
     </template>
 </odoo>

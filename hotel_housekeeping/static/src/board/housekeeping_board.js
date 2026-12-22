@@ -1,6 +1,7 @@
 import { Component, onMounted, onWillStart, onWillUnmount, useState } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
+import { useHotelLive } from "@hotel_base/live/hotel_live";
 import { useSetupAction } from "@web/search/action_hook";
 import { Layout } from "@web/search/layout";
 import { standardActionServiceProps } from "@web/webclient/actions/action_service";
@@ -29,6 +30,7 @@ export class HousekeepingBoard extends Component {
         });
         useSetupAction({ getLocalState: () => ({ filters: this.state.filters }) });
         onWillStart(() => this.load());
+        useHotelLive(() => this.load());
         onMounted(() => (this.timer = setInterval(() => !document.hidden && this.load(), REFRESH_MS)));
         onWillUnmount(() => clearInterval(this.timer));
     }

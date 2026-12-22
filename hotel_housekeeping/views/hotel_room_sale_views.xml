@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="product_template_form_view_inherit_room_sale" model="ir.ui.view">
+        <field name="name">product.template.form.inherit.hotel.room.sale</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="hotel_base.product_template_form_view_inherit_hotel"/>
+        <field name="arch" type="xml">
+            <field name="hotel_charge_per" position="after">
+                <field name="hotel_room_sale" invisible="hotel_product_type != 'service'"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="action_hotel_room_sale_items" model="ir.actions.act_window">
+        <field name="name">Minibar and Laundry Items</field>
+        <field name="res_model">product.template</field>
+        <field name="view_mode">kanban,list,form</field>
+        <field name="domain">[('hotel_room_sale', '!=', False)]</field>
+        <field name="context">{'default_hotel_product_type': 'service', 'default_type': 'service', 'default_sale_ok': True, 'default_hotel_room_sale': 'minibar', 'default_invoice_policy': 'order'}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Add what housekeeping counts in a room</p>
+            <p>Drinks and snacks of the minibar, pieces for the laundry. Add a picture: it becomes the tile on the phone.</p>
+        </field>
+    </record>
+
+    <record id="hotel_room_sale_view_list" model="ir.ui.view">
+        <field name="name">hotel.room.sale.list</field>
+        <field name="model">hotel.room.sale</field>
+        <field name="arch" type="xml">
+            <list create="0" delete="0" edit="0" decoration-warning="state == 'missed'">
+                <header>
+                    <button name="action_collected" type="object" string="Collected"/>
+                    <button name="action_written_off" type="object" string="Write Off"/>
+                </header>
+                <field name="date"/>
+                <field name="room_id"/>
+                <field name="partner_id"/>
+                <field name="booking_id" optional="show"/>
+                <field name="product_id"/>
+                <field name="quantity" sum="Pieces"/>
+                <field name="amount" sum="Total"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="user_id" widget="many2one_avatar_user"/>
+                <field name="state" widget="badge" decoration-success="state in ('charged', 'collected')"
+                       decoration-warning="state == 'missed'"/>
+                <button name="action_collected" type="object" string="Collected" class="btn-link"
+                        invisible="state != 'missed'"/>
+                <button name="action_written_off" type="object" string="Write Off" class="btn-link"
+                        invisible="state != 'missed'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hotel_room_sale_view_form" model="ir.ui.view">
+        <field name="name">hotel.room.sale.form</field>
+        <field name="model">hotel.room.sale</field>
+        <field name="arch" type="xml">
+            <form create="0" delete="0" edit="0">
+                <header>
+                    <button name="action_collected" type="object" string="Collected from the Guest" class="btn-primary"
+                            invisible="state != 'missed'"/>
+                    <button name="action_written_off" type="object" string="Write Off" invisible="state != 'missed'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="charged"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="display_name"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="room_id"/>
+                            <field name="booking_id"/>
+                            <field name="partner_id"/>
+                            <field name="product_id"/>
+                            <field name="kind"/>
+                        </group>
+                        <group>
+                            <field name="quantity"/>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="amount"/>
+                            <field name="user_id"/>
+                            <field name="create_date" string="Added On"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="hotel_room_sale_view_pivot" model="ir.ui.view">
+        <field name="name">hotel.room.sale.pivot</field>
+        <field name="model">hotel.room.sale</field>
+        <field name="arch" type="xml">
+            <pivot string="Minibar and Laundry" sample="1">
+                <field name="product_id" type="row"/>
+                <field name="room_type_id" type="col"/>
+                <field name="quantity" type="measure"/>
+                <field name="amount" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="hotel_room_sale_view_graph" model="ir.ui.view">
+        <field name="name">hotel.room.sale.graph</field>
+        <field name="model">hotel.room.sale</field>
+        <field name="arch" type="xml">
+            <graph string="Minibar and Laundry" sample="1">
+                <field name="product_id"/>
+                <field name="room_type_id"/>
+                <field name="amount" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="hotel_room_sale_view_search" model="ir.ui.view">
+        <field name="name">hotel.room.sale.search</field>
+        <field name="model">hotel.room.sale</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="room_id"/>
+                <field name="partner_id"/>
+                <field name="product_id"/>
+                <filter name="missed" string="Not on a Bill" domain="[('state', '=', 'missed')]"/>
+                <separator/>
+                <filter name="minibar" string="Minibar" domain="[('kind', '=', 'minibar')]"/>
+                <filter name="laundry" string="Laundry" domain="[('kind', '=', 'laundry')]"/>
+                <separator/>
+                <filter name="date" date="date"/>
+                <group>
+                    <filter name="group_product" string="Product" context="{'group_by': 'product_id'}"/>
+                    <filter name="group_type" string="Room Type" context="{'group_by': 'room_type_id'}"/>
+                    <filter name="group_user" string="Added By" context="{'group_by': 'user_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_hotel_room_sale" model="ir.actions.act_window">
+        <field name="name">Minibar and Laundry</field>
+        <field name="res_model">hotel.room.sale</field>
+        <field name="view_mode">list,pivot,graph,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Nothing counted yet</p>
+            <p>Housekeeping counts minibar and laundry per room on their phone; it lands here and on the guest's bill.</p>
+        </field>
+    </record>
+
+    <record id="action_hotel_room_sale_analysis" model="ir.actions.act_window">
+        <field name="name">Minibar and Laundry Analysis</field>
+        <field name="res_model">hotel.room.sale</field>
+        <field name="view_mode">pivot,graph,list</field>
+    </record>
+
+    <menuitem id="menu_hotel_room_sale" name="Minibar and Laundry" parent="hotel_base.menu_hotel_guest_services"
+              action="action_hotel_room_sale" sequence="30" groups="hotel_base.group_hotel_receptionist"/>
+    <menuitem id="menu_hotel_room_sale_analysis" name="Minibar and Laundry" parent="hotel_base.menu_hotel_reporting"
+              action="action_hotel_room_sale_analysis" sequence="60"/>
+    <menuitem id="menu_hotel_room_sale_items" name="Minibar and Laundry Items" parent="hotel_base.menu_hotel_config"
+              action="action_hotel_room_sale_items" sequence="55"/>
+</odoo>

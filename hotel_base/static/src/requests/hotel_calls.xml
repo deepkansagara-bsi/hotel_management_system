@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="hotel_base.HotelCalls">
+        <aside t-if="state.ringing.length" class="o_hrq_calls" role="alertdialog" aria-label="Wake-up calls">
+            <article t-foreach="state.ringing" t-as="call" t-key="call.id">
+                <img t-att-src="call.lantern.url" alt=""/>
+                <div>
+                    <p><t t-esc="call.name"/> · <t t-esc="call.when"/></p>
+                    <h2>Call room <t t-esc="call.room"/></h2>
+                    <p><t t-esc="call.guest"/><t t-if="call.note"> · <t t-esc="call.note"/></t></p>
+                </div>
+                <footer>
+                    <button class="o_hrq_awake" t-on-click="() => this.step(call, 'action_done')"><i class="fa fa-check"/>The guest is awake</button>
+                    <button t-on-click="() => this.step(call, 'action_snooze')">No answer, again in 5 min</button>
+                </footer>
+            </article>
+            <button class="o_hrq_mute" t-on-click="() => this.state.muted = !this.state.muted">
+                <i class="fa" t-att-class="state.muted ? 'fa-bell-slash-o' : 'fa-bell'"/><t t-if="state.muted">Sound off on this screen</t><t t-else="">Sound off</t>
+            </button>
+        </aside>
+    </t>
+</templates>

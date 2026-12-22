@@ -1,4 +1,7 @@
-from odoo import fields, models
+from datetime import timedelta
+
+from odoo import api, fields, models
+from odoo.tools import format_date
 
 # Weekday numbers (Monday = 0) of the nights treated as weekend, per company setting.
 WEEKEND_NIGHTS = {'fri_sat': (4, 5), 'sat_sun': (5, 6), 'fri_sun': (4, 5, 6)}
@@ -14,6 +17,16 @@ class ProductTemplate(models.Model):
         ('night', 'Per Night'), ('guest_night', 'Per Guest per Night'), ('once', 'Once'),
     ], string="Charged", default='once')
     hotel_website_addon = fields.Boolean(string="Website Add-on")
+    hotel_moment = fields.Selection([
+        ('arrival', 'On Arrival'), ('morning', 'In the Morning'), ('evening', 'In the Evening'), ('departure', 'On Departure'),
+    ], string="Moment of the Stay", compute='_compute_hotel_moment', store=True, readonly=False,
+        help="Where guests see this service on the sky of their stay.")
+    hotel_icon = fields.Char(string="Icon", default='fa-gift', help="Font Awesome class, e.g. fa-car.")
+
+    @api.depends('hotel_charge_per')
+    def _compute_hotel_moment(self):
+        for product in self:
+            product.hotel_moment = {'guest_night': 'morning', 'night': 'evening'}.get(product.hotel_charge_per, 'arrival')
 
 
 class ProductProduct(models.Model):
@@ -23,6 +36,26 @@ class ProductProduct(models.Model):
         """Quantity of this service for a stay, following its 'Charged' rule."""
         nights = max(nights, 1)
         return {'night': nights, 'guest_night': nights * max(guests, 1)}.get(self.hotel_charge_per, 1.0)
+
+    def _hotel_moments(self, start, end, detail=''):
+        """Moments of a stay from ``start`` to ``end`` (naive UTC) this service is pinned to on the sky ribbon: every
+        morning, or once with the word that it is for every night. Times are the hotel's (timezone of the context)."""
+        self.ensure_one()
+        _, Line = self.env._, self.env['hotel.booking.line']
+        first, last = Line._hotel_local_date(start), Line._hotel_local_date(end)
+        moment = {'key': f'service-{self.id}', 'icon': self.hotel_icon or 'fa-gift', 'label': self.name, 'detail': detail}
+
+        def when(day, text):
+            return f"{format_date(self.env, day, date_format='EEE d MMM')}, {text}"
+        if self.hotel_moment == 'morning' and last > first:
+            days = [first + timedelta(days=offset) for offset in range(1, (last - first).days + 1)]
+            days = days if self.hotel_charge_per != 'once' else days[:1]
+            return [{**moment, 'at': min(Line._hotel_datetime(day, 8), end), 'when': when(day, _("morning"))} for day in days]
+        if self.hotel_moment == 'evening' and last > first:
+            text = _("evening") if self.hotel_charge_per == 'once' else _("and every night")
+            return [{**moment, 'at': Line._hotel_datetime(first, 20), 'when': when(first, text)}]
+        leaving = self.hotel_moment == 'departure'
+        return [{**moment, 'at': end if leaving else start, 'when': when(last if leaving else first, _("departure") if leaving else _("arrival"))}]
 
     def _hotel_taxed(self, price, quantity=1.0, partner=None, fiscal_position=None):
         """Total of ``quantity`` at ``price`` including the taxes the folio charges ``partner`` (or those of

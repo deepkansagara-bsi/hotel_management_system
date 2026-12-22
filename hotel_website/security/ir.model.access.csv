@@ -4,3 +4,5 @@ access_hotel_room_type_portal,hotel.room.type portal,hotel_base.model_hotel_room
 access_hotel_amenity_public,hotel.amenity public,hotel_base.model_hotel_amenity,base.group_public,1,0,0,0
 access_hotel_amenity_portal,hotel.amenity portal,hotel_base.model_hotel_amenity,base.group_portal,1,0,0,0
 access_hotel_booking_portal,hotel.booking portal,hotel_base.model_hotel_booking,base.group_portal,1,0,0,0
+access_hotel_waitlist_user,hotel.waitlist user,model_hotel_waitlist,hotel_base.group_hotel_receptionist,1,1,1,0
+access_hotel_waitlist_manager,hotel.waitlist manager,model_hotel_waitlist,hotel_base.group_hotel_manager,1,1,1,1

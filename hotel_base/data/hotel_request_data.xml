@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- What guests can ask for. The hotel changes the list under Configuration, Request Types. -->
+    <record id="request_type_towels" model="hotel.request.type">
+        <field name="name">Fresh towels</field>
+        <field name="description">Bath and hand towels</field>
+        <field name="icon">fa-bath</field>
+        <field name="sequence">10</field>
+        <field name="team">housekeeping</field>
+        <field name="target_minutes">15</field>
+        <field name="ask_quantity" eval="True"/>
+    </record>
+    <record id="request_type_water" model="hotel.request.type">
+        <field name="name">Drinking water</field>
+        <field name="description">Fresh bottles for your room</field>
+        <field name="icon">fa-tint</field>
+        <field name="sequence">20</field>
+        <field name="team">housekeeping</field>
+        <field name="target_minutes">10</field>
+        <field name="ask_quantity" eval="True"/>
+    </record>
+    <record id="request_type_pillows" model="hotel.request.type">
+        <field name="name">Extra pillows</field>
+        <field name="description">Or a blanket, just tell us</field>
+        <field name="icon">fa-bed</field>
+        <field name="sequence">30</field>
+        <field name="team">housekeeping</field>
+        <field name="target_minutes">15</field>
+        <field name="ask_quantity" eval="True"/>
+        <field name="note_hint">Soft or firm? A blanket too?</field>
+    </record>
+    <record id="request_type_clean" model="hotel.request.type">
+        <field name="name">Clean my room now</field>
+        <field name="description">While you are out</field>
+        <field name="icon">fa-magic</field>
+        <field name="sequence">40</field>
+        <field name="team">housekeeping</field>
+        <field name="target_minutes">45</field>
+    </record>
+    <record id="request_type_wakeup" model="hotel.request.type">
+        <field name="name">Wake-up call</field>
+        <field name="description">A real person calls your room</field>
+        <field name="icon">fa-bell-o</field>
+        <field name="sequence">50</field>
+        <field name="team">front_desk</field>
+        <field name="target_minutes">5</field>
+        <field name="ask_time" eval="True"/>
+        <field name="rings" eval="True"/>
+    </record>
+    <record id="request_type_taxi" model="hotel.request.type">
+        <field name="name">Taxi</field>
+        <field name="description">Waiting at the entrance</field>
+        <field name="icon">fa-taxi</field>
+        <field name="sequence">60</field>
+        <field name="team">front_desk</field>
+        <field name="target_minutes">30</field>
+        <field name="ask_time" eval="True"/>
+        <field name="ask_note" eval="True"/>
+        <field name="note_hint">Where would you like to go?</field>
+    </record>
+    <record id="request_type_luggage" model="hotel.request.type">
+        <field name="name">Help with luggage</field>
+        <field name="description">We carry it for you</field>
+        <field name="icon">fa-suitcase</field>
+        <field name="sequence">70</field>
+        <field name="team">front_desk</field>
+        <field name="target_minutes">10</field>
+    </record>
+    <record id="request_type_iron" model="hotel.request.type">
+        <field name="name">Iron and board</field>
+        <field name="description">Brought to your room</field>
+        <field name="icon">fa-plug</field>
+        <field name="sequence">80</field>
+        <field name="team">housekeeping</field>
+        <field name="target_minutes">15</field>
+    </record>
+    <record id="request_type_toiletries" model="hotel.request.type">
+        <field name="name">Something for the bath</field>
+        <field name="description">Soap, shampoo, toothbrush, razor</field>
+        <field name="icon">fa-shower</field>
+        <field name="sequence">90</field>
+        <field name="team">housekeeping</field>
+        <field name="target_minutes">15</field>
+        <field name="ask_note" eval="True"/>
+        <field name="note_hint">What may we bring you?</field>
+    </record>
+    <record id="request_type_broken" model="hotel.request.type">
+        <field name="name">Something is broken</field>
+        <field name="description">We come and repair it</field>
+        <field name="icon">fa-wrench</field>
+        <field name="sequence">100</field>
+        <field name="team">maintenance</field>
+        <field name="target_minutes">30</field>
+        <field name="ask_note" eval="True"/>
+        <field name="note_hint">What is not working?</field>
+    </record>
+    <record id="request_type_late_checkout" model="hotel.request.type">
+        <field name="name">May I leave later?</field>
+        <field name="description">Ask for a late check-out</field>
+        <field name="icon">fa-moon-o</field>
+        <field name="sequence">110</field>
+        <field name="team">front_desk</field>
+        <field name="target_minutes">30</field>
+        <field name="ask_note" eval="True"/>
+        <field name="note_hint">Until what time would you like to stay?</field>
+    </record>
+    <record id="request_type_other" model="hotel.request.type">
+        <field name="name">Something else</field>
+        <field name="description">Just write it to us</field>
+        <field name="icon">fa-pencil</field>
+        <field name="sequence">120</field>
+        <field name="team">front_desk</field>
+        <field name="target_minutes">20</field>
+        <field name="ask_note" eval="True"/>
+        <field name="note_hint">How can we help?</field>
+    </record>
+
+    <record id="ir_cron_hotel_request_overdue" model="ir.cron">
+        <field name="name">Hotel: Late Guest Requests</field>
+        <field name="model_id" ref="model_hotel_request"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_overdue()</field>
+        <field name="user_id" ref="base.user_root"/>
+        <field name="interval_number">1</field>
+        <field name="interval_type">minutes</field>
+    </record>
+</odoo>

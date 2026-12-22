@@ -14,6 +14,7 @@ import { useSetupAction } from "@web/search/action_hook";
 import { Layout } from "@web/search/layout";
 import { standardActionServiceProps } from "@web/webclient/actions/action_service";
 import { HOUSEKEEPING_STATES } from "../../shell/room_states";
+import { useHotelLive } from "@hotel_base/live/hotel_live";
 import { hourValues, openRecord, usePolling } from "../frontdesk_utils";
 import { BookingCard } from "./booking_card";
 
@@ -93,7 +94,9 @@ export class TapeChart extends Component {
         useExternalListener(window, "pointermove", this.onPointerMove);
         useExternalListener(window, "pointerup", this.onPointerUp);
         onWillStart(() => this.load());
-        usePolling(() => !this.interaction && this.load(true), 60000);
+        const refresh = () => !this.interaction && this.load(true);
+        usePolling(refresh, 60000);
+        useHotelLive(refresh);
     }
 
     // ------------------------------------------------------------------

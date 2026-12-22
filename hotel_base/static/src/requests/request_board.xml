@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="hotel_base.RequestBoard">
+        <div class="o_action o_hrq" t-ref="root">
+            <header class="o_hrq_top">
+                <div>
+                    <h1>Guest requests</h1>
+                    <p><span t-foreach="summary" t-as="part" t-key="part_index" t-esc="part"/></p>
+                </div>
+                <div class="o_hms_pills" role="group" aria-label="Team">
+                    <button t-foreach="teams" t-as="team" t-key="team.key" t-att-aria-pressed="team.key === view.team ? 'true' : 'false'" t-on-click="() => this.view.team = team.key">
+                        <t t-esc="team.label"/><b t-if="waiting(team.key)" t-esc="waiting(team.key)"/>
+                    </button>
+                </div>
+                <div class="o_hrq_tools">
+                    <button class="o_hrq_icon" t-att-aria-pressed="view.chime ? 'true' : 'false'" t-att-title="view.chime ? 'Sound is on (M)' : 'Sound is off (M)'"
+                            aria-label="Sound for new requests" t-on-click="toggleChime"><i class="fa" t-att-class="view.chime ? 'fa-bell' : 'fa-bell-slash-o'"/></button>
+                    <button class="btn btn-primary" t-on-click="addRequest"><i class="fa fa-plus"/>New request</button>
+                </div>
+            </header>
+
+            <section t-if="data.story" class="o_hrq_ahead" aria-label="Planned for the next 24 hours"><div t-ref="sky"/></section>
+
+            <nav class="o_hms_pills o_hrq_tabs" aria-label="Columns">
+                <button t-foreach="columns" t-as="column" t-key="column.key" t-att-aria-pressed="column.key === view.column ? 'true' : 'false'" t-on-click="() => this.view.column = column.key">
+                    <t t-esc="column.title"/><b t-esc="column.requests.length"/>
+                </button>
+            </nav>
+
+            <main class="o_hrq_columns">
+                <section t-foreach="columns" t-as="column" t-key="column.key" t-attf-class="o_hrq_column o_hrq_{{ column.key }} {{ column.key === view.column ? 'is-shown' : '' }}">
+                    <h2><t t-esc="column.title"/><b t-esc="column.requests.length"/></h2>
+                    <t t-if="column.key !== 'done'">
+                        <RequestCard t-foreach="column.requests" t-as="request" t-key="request.id" request="request" now="data.now" step="requests.step" desk="true"
+                                     fresh="data.fresh.includes(request.id)"/>
+                    </t>
+                    <ul t-elif="column.requests.length" class="o_hrq_rows">
+                        <li t-foreach="column.requests" t-as="request" t-key="request.id" t-att-data-id="request.id">
+                            <button t-on-click="() => this.openRequest(request)">
+                                <b t-esc="request.room"/>
+                                <span><t t-esc="request.name"/><small><t t-esc="request.user"/> · <t t-esc="doneTime(request)"/>, after <t t-esc="doneMinutes(request)"/> min</small></span>
+                                <em t-if="request.charged" t-esc="request.price"/>
+                                <i class="fa fa-check" t-att-class="{ 'is-late': request.late }" t-att-title="request.late ? 'Was late' : 'In time'"/>
+                            </button>
+                        </li>
+                    </ul>
+                    <p t-if="!column.requests.length" class="o_hrq_empty"><i class="fa" t-att-class="{ new: 'fa-moon-o', accepted: 'fa-leaf', done: 'fa-check' }[column.key]"/><t t-esc="column.empty"/></p>
+
+                    <t t-if="column.key === 'new' and planned.length">
+                        <h2 class="o_hrq_later">Planned<b t-esc="planned.length"/></h2>
+                        <ul class="o_hrq_rows">
+                            <li t-foreach="planned" t-as="request" t-key="request.id" t-att-data-id="request.id">
+                                <button t-on-click="() => this.openRequest(request)">
+                                    <b t-esc="request.room"/>
+                                    <span><t t-esc="request.name"/><small><t t-esc="request.guest"/><t t-if="request.note"> · <t t-esc="request.note"/></t></small></span>
+                                    <time t-esc="request.when"/>
+                                </button>
+                            </li>
+                        </ul>
+                    </t>
+                </section>
+            </main>
+            <footer class="o_hrq_keys" aria-hidden="true">
+                <span><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> move</span><span><kbd>Enter</kbd> next step</span><span><kbd>N</kbd> new</span><span><kbd>1</kbd>–<kbd>4</kbd> team</span><span><kbd>M</kbd> sound</span>
+            </footer>
+        </div>
+    </t>
+</templates>

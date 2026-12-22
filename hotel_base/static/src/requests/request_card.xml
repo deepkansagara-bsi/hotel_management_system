@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="hotel_base.RequestCard">
+        <t t-set="request" t-value="props.request"/>
+        <article class="o_hrq_card" tabindex="0" t-att-data-id="request.id" t-att-class="{ 'is-late': ring.late, 'is-fresh': props.fresh, 'is-taken': request.state === 'accepted' }"
+                 t-attf-style="--share: {{ ring.share }}; --tone: {{ tone }}" t-att-aria-label="'Room ' + request.room + ', ' + request.name">
+            <div class="o_hrq_ring" t-att-title="ring.late ? 'Late' : 'Minutes left'">
+                <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="28"/><circle cx="32" cy="32" r="28" pathLength="100"/></svg>
+                <strong><t t-if="ring.late">+</t><t t-esc="Math.min(Math.abs(ring.minutes), 99)"/></strong>
+                <small>min</small>
+            </div>
+            <div class="o_hrq_what">
+                <h3><b t-esc="request.room"/><span><i class="fa" t-att-class="request.icon"/><t t-esc="request.name"/></span></h3>
+                <p>
+                    <t t-esc="request.guest"/><i t-if="request.vip" class="fa fa-star o_hms_star ms-1" title="VIP"/>
+                    <span t-if="request.when" class="o_hrq_when"><i class="fa fa-clock-o"/><t t-esc="request.when"/></span>
+                </p>
+            </div>
+            <img class="o_hrq_lantern" t-att-src="request.lantern.url" t-att-title="request.lantern.name" t-att-alt="request.lantern.name"/>
+            <blockquote t-if="request.note" t-esc="request.note"/>
+            <p t-if="request.reply and !state.answering" class="o_hrq_reply"><i class="fa fa-reply"/><t t-esc="request.reply"/></p>
+            <form t-if="state.answering" class="o_hrq_answer" t-on-submit.prevent="answer">
+                <input class="form-control" t-ref="answer" t-model="state.answer" maxlength="300" placeholder="The guest reads it at once" aria-label="Answer to the guest"
+                       t-on-keydown="(ev) => ev.key === 'Escape' and (this.state.answering = false)"/>
+                <button class="btn btn-primary" aria-label="Send the answer"><i class="fa fa-paper-plane"/></button>
+            </form>
+            <footer>
+                <span t-if="request.user" class="o_hrq_who"><img t-attf-src="/web/image/res.users/{{ request.user_id }}/avatar_128" alt=""/><t t-esc="isMine ? 'You' : request.user"/></span>
+                <button t-if="request.state === 'new'" class="o_hrq_step" t-att-disabled="state.busy" t-on-click="() => this.step('action_accept')">I'll do it</button>
+                <button class="o_hrq_step" t-att-class="{ 'o_hrq_done': request.state === 'accepted' }" t-att-disabled="state.busy" t-on-click="() => this.step('action_done')">
+                    <i class="fa fa-check"/>Done<t t-if="request.price"> · <t t-esc="request.price"/> on the bill</t>
+                </button>
+                <t t-if="props.desk">
+                    <button class="o_hrq_icon" title="Answer the guest" aria-label="Answer the guest" t-on-click="startAnswer"><i class="fa fa-comment-o"/></button>
+                    <Dropdown>
+                        <button class="o_hrq_icon" title="More" aria-label="More"><i class="fa fa-ellipsis-v"/></button>
+                        <t t-set-slot="content">
+                            <DropdownItem onSelected="() => this.open('hotel.request', request.id)">Open the request</DropdownItem>
+                            <DropdownItem onSelected="() => this.open('hotel.booking', request.booking_id)">Open the stay</DropdownItem>
+                            <DropdownItem t-if="request.state === 'accepted'" onSelected="() => this.step('action_release')">Give it back to the team</DropdownItem>
+                            <DropdownItem onSelected="() => this.step('action_cancel')">Cancel the request</DropdownItem>
+                        </t>
+                    </Dropdown>
+                </t>
+                <button t-elif="request.state === 'accepted'" class="o_hrq_icon" title="Give it back to the team" aria-label="Give it back to the team"
+                        t-on-click="() => this.step('action_release')"><i class="fa fa-undo"/></button>
+            </footer>
+        </article>
+    </t>
+</templates>

@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Register of foreign guests (Form C): what is waiting, most urgent first; each record typed into the portal by hand -->
+    <record id="hotel_foreign_guest_view_list" model="ir.ui.view">
+        <field name="name">hotel.foreign.guest.list</field>
+        <field name="model">hotel.foreign.guest</field>
+        <field name="arch" type="xml">
+            <list string="Foreign Guests" create="0" default_order="due" expand="1"
+                  decoration-danger="urgency == '1_overdue'" decoration-warning="urgency == '2_soon'" decoration-muted="urgency == '4_done'">
+                <header>
+                    <button name="action_print_register" type="object" string="Print" icon="fa-print" display="always"/>
+                    <button name="action_export_csv" type="object" string="CSV" icon="fa-download" display="always"/>
+                </header>
+                <field name="partner_id" string="Guest" widget="res_partner_many2one" width="190px"/>
+                <field name="nationality_id"/>
+                <field name="room_names"/>
+                <field name="booking_id" optional="hide"/>
+                <field name="arrived_on" optional="show"/>
+                <field name="departure" optional="hide"/>
+                <field name="due" widget="remaining_days" invisible="state == 'submitted'"/>
+                <field name="missing" optional="show" width="260px"/>
+                <field name="submitted_ref" optional="show"/>
+                <field name="submitted_on" optional="hide"/>
+                <field name="urgency" column_invisible="True"/>
+                <field name="state" widget="badge" decoration-danger="state == 'incomplete'"
+                       decoration-info="state == 'ready'" decoration-success="state == 'submitted'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hotel_foreign_guest_view_form" model="ir.ui.view">
+        <field name="name">hotel.foreign.guest.form</field>
+        <field name="model">hotel.foreign.guest</field>
+        <field name="arch" type="xml">
+            <form string="Foreign Guest" create="0">
+                <header>
+                    <button name="action_submit" type="object" string="Typed into the Portal" class="btn-primary" icon="fa-check"
+                            invisible="state != 'ready'"/>
+                    <button name="%(action_report_hotel_form_c)d" type="action" string="Print" icon="fa-print"/>
+                    <button name="action_reopen" type="object" string="Reopen" invisible="state != 'submitted'"
+                            confirm="Mark this record as not submitted again?"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <label for="partner_id"/>
+                        <h1><field name="partner_id" options="{'no_create': True}"/></h1>
+                    </div>
+                    <div class="alert alert-warning" role="alert" invisible="not missing">
+                        <i class="fa fa-pencil me-1" title="Missing"/><strong>Still missing:</strong>
+                        <field name="missing" class="d-inline ms-1"/>
+                    </div>
+                    <div class="alert alert-danger" role="alert" invisible="urgency != '1_overdue'">
+                        <i class="fa fa-clock-o me-1" title="Overdue"/>The time to register this guest has passed. Submit it now.
+                    </div>
+                    <group>
+                        <group>
+                            <field name="booking_id"/>
+                            <field name="room_names"/>
+                            <field name="arrived_on"/>
+                            <field name="departure"/>
+                        </group>
+                        <group>
+                            <field name="due" invisible="state == 'submitted'"/>
+                            <field name="submitted_ref" readonly="state == 'submitted'" placeholder="From the portal, after typing it in"
+                                   invisible="state == 'incomplete'"/>
+                            <field name="submitted_on" invisible="not submitted_on"/>
+                            <field name="submitted_by" invisible="not submitted_on" widget="many2one_avatar_user"/>
+                            <field name="urgency" invisible="1"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Details" name="details">
+                            <group>
+                                <group string="Guest">
+                                    <field name="nationality_id" options="{'no_create': True}" readonly="state == 'submitted'"/>
+                                    <field name="sex" readonly="state == 'submitted'"/>
+                                    <field name="birthdate" readonly="state == 'submitted'"/>
+                                    <field name="home_address" readonly="state == 'submitted'"/>
+                                    <field name="local_contact" readonly="state == 'submitted'"/>
+                                </group>
+                                <group string="Passport">
+                                    <field name="passport_number" readonly="state == 'submitted'"/>
+                                    <field name="passport_place" readonly="state == 'submitted'"/>
+                                    <field name="passport_issued" readonly="state == 'submitted'"/>
+                                    <field name="passport_expiry" readonly="state == 'submitted'"/>
+                                    <field name="id_document" readonly="state == 'submitted'"/>
+                                </group>
+                                <group string="Visa">
+                                    <field name="visa_type" readonly="state == 'submitted'"/>
+                                    <field name="visa_number" invisible="visa_type == 'free'" readonly="state == 'submitted'"/>
+                                    <field name="visa_place" invisible="visa_type == 'free'" readonly="state == 'submitted'"/>
+                                    <field name="visa_issued" invisible="visa_type == 'free'" readonly="state == 'submitted'"/>
+                                    <field name="visa_expiry" invisible="visa_type == 'free'" readonly="state == 'submitted'"/>
+                                </group>
+                                <group string="Journey">
+                                    <field name="arrived_from" readonly="state == 'submitted'" placeholder="Dubai, United Arab Emirates"/>
+                                    <field name="arrival_date" readonly="state == 'submitted'"/>
+                                    <field name="purpose" readonly="state == 'submitted'"/>
+                                    <field name="next_destination" readonly="state == 'submitted'"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Copy for the Portal" name="sheet">
+                            <field name="sheet" widget="hotel_copy_sheet" nolabel="1" readonly="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="hotel_foreign_guest_view_search" model="ir.ui.view">
+        <field name="name">hotel.foreign.guest.search</field>
+        <field name="model">hotel.foreign.guest</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="partner_id"/>
+                <field name="booking_id"/>
+                <field name="nationality_id"/>
+                <filter name="waiting" string="To Submit" domain="[('state', '!=', 'submitted')]"/>
+                <filter name="overdue" string="Overdue" domain="[('urgency', '=', '1_overdue')]"/>
+                <filter name="submitted" string="Submitted" domain="[('state', '=', 'submitted')]"/>
+                <separator/>
+                <filter name="arrived" string="Arrival Date" date="arrived_on"/>
+                <group>
+                    <filter name="by_urgency" string="Urgency" context="{'group_by': 'urgency'}"/>
+                    <filter name="by_state" string="Status" context="{'group_by': 'state'}"/>
+                    <filter name="by_nationality" string="Nationality" context="{'group_by': 'nationality_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_hotel_foreign_guest" model="ir.actions.act_window">
+        <field name="name">Foreign Guests</field>
+        <field name="res_model">hotel.foreign.guest</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('arrived_on', '!=', False)]</field>
+        <field name="context">{'search_default_by_urgency': 1, 'expand': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No foreign guests to register</p>
+            <p>At check-in, every guest whose nationality is not the hotel's country appears here, with the time left to register them.
+                The settings are in Configuration, Hotel Settings, Foreign Guests.</p>
+        </field>
+    </record>
+
+    <record id="action_hotel_foreign_guest_open" model="ir.actions.server">
+        <field name="name">Foreign Guest Register</field>
+        <field name="model_id" ref="model_hotel_foreign_guest"/>
+        <field name="state">code</field>
+        <field name="group_ids" eval="[Command.link(ref('group_hotel_receptionist'))]"/>
+        <field name="code">action = model.action_open()</field>
+    </record>
+
+    <menuitem id="menu_hotel_foreign_guest" name="Foreign Guest Register" action="action_hotel_foreign_guest_open"
+              parent="menu_hotel_guest_services" sequence="40" groups="group_hotel_receptionist"/>
+</odoo>

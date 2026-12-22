@@ -22,7 +22,8 @@ export class HotelSky extends Interaction {
         const root = document.documentElement;
         const sky = root.dataset.sky === "day" ? "night" : "day";
         cookie.set("hotel_sky", sky);
-        const pictures = [...document.querySelectorAll(`img[src*="${PICTURES}"], source[srcset*="${PICTURES}"], [style*="${PICTURES}"]`)].map(
+        // (a scene that shows both skies turns by itself, see pages.js)
+        const pictures = [...document.querySelectorAll(`img[src*="${PICTURES}"]:not(.hw-heaven img), source[srcset*="${PICTURES}"], [style*="${PICTURES}"]`)].map(
             (el) => [el, ["src", "srcset", "style"].find((name) => el.getAttribute(name)?.includes(PICTURES))]
         );
         // Pictures on screen are fetched first, but a slow line does not hold up the switch

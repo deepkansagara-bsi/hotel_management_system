@@ -1,8 +1,11 @@
+import re
+from datetime import timedelta
 from pathlib import Path
 
 from odoo import http
+from odoo.addons.hotel_base.tools import lantern, sky
 from odoo.http import request
-from odoo.tools import file_path
+from odoo.tools import file_path, format_date
 
 from .stay import DAYUSE_STARTS, Stay
 
@@ -10,7 +13,7 @@ from .stay import DAYUSE_STARTS, Stay
 def scenes_url():
     """Folder of the 3D scenes. The address changes with the files: browsers keep static files for a week, and would mix
     an old scene with a new page."""
-    files = Path(file_path('hotel_website/static/lib')).rglob('*.*')
+    files = [*Path(file_path('hotel_website/static/lib')).rglob('*.*'), Path(file_path('hotel_base/static/src/stay/sky_ribbon.js'))]
     return f'/hotel_website/3d/{max(int(file.stat().st_mtime) for file in files)}/hotel3d/'
 
 
@@ -27,6 +30,26 @@ def hotel_values(**values):
         'dayuse_starts': DAYUSE_STARTS,
         'dayuse_hours': sorted({int(hours) for hours in slabs.mapped('hotel_duration_hours')}),
         **values,
+    }
+
+
+def sky_values(stay, moments=None):
+    """The real sky over a stay that is not booked yet, for hotel_website.sky_scene and .sky_words. ``evening``: the first
+    day of the stay whose sunset the guest is there for, ``dawn``: the morning after it."""
+    _ = stay.env._
+    is_night = stay.kind == 'night'
+    if moments is None:
+        moments = [
+            {'at': stay.check_in, 'key': 'arrival', 'icon': 'fa-key', 'label': _("Check-in") if is_night else _("Your room is ready"), 'detail': ''},
+            {'at': stay.check_out, 'key': 'departure', 'icon': 'fa-sign-out', 'label': _("Check-out") if is_night else _("Your room until"), 'detail': ''}]
+    story = sky.story(stay.env, stay.env.company, stay.check_in, stay.check_out, moments)
+    evenings = [index for index, day in enumerate(story['days'])
+                if day['sunset'] and story['start'] < f"{day['date']}T{day['sunset']}" < story['end']]
+    first = evenings[0] if evenings else 0
+    return {
+        'story': story, 'is_night': is_night, 'sees_sunset': bool(evenings), 'evening': story['days'][first],
+        'dawn': story['days'][first + 1] if len(story['days']) > first + 1 else None,
+        'evening_label': stay._date(stay.arrival + timedelta(days=first)), 'is_today': stay.arrival + timedelta(days=first) == stay.today,
     }
 
 
@@ -64,8 +87,66 @@ class HotelWebsite(http.Controller):
         room_types = self._room_types()
         values = hotel_values(room_types=room_types, room_count=sum(room_types.mapped('room_count')))
         values['dayuse_rows'] = self._dayuse_table(room_types, values['stay'])
-        values['tiers'] = request.env['hotel.loyalty.tier'].sudo()._hotel_ranked()[::-1]
+        values.update(self._services(room_types), sky=sky_values(values['stay']))
         return request.render('hotel_website.home', values)
+
+    def _services(self, room_types):
+        """What the scenes of the guest services are made of: real rooms, prices and requests around an example guest."""
+        company, products = request.env.company, request.env['product.product'].sudo()
+        here = [('company_id', 'in', (False, company.id))]
+        switches = {'change-dates': ('hotel_online_dates',), 'check-out': ('hotel_online_checkout',),
+                    'offers': ('hotel_offer_upgrade', 'hotel_offer_early', 'hotel_offer_late', 'hotel_offer_addons')}
+        return {
+            'example': room_types._website_example_stay(),
+            # services the hotel switched off are not shown
+            'switched_off': {key for key, names in switches.items() if not any(
+                company[name] if name in company._fields else True for name in names)},
+            'request_types': request.env['hotel.request.type'].sudo().search(here, limit=6),
+            # one thing from the minibar and one from the laundry (hotel_housekeeping)
+            'room_sales': products.union(*(products.search([*here, ('hotel_room_sale', '=', kind)], limit=1) for kind in ('minibar', 'laundry')))
+            if 'hotel_room_sale' in products._fields else products,
+            'tiers': request.env['hotel.loyalty.tier'].sudo()._hotel_ranked()[::-1],
+        }
+
+    @http.route('/hotel/sky', type='jsonrpc', auth='public', website=True, readonly=True)
+    def sky(self, params):
+        """The sky for the dates in the search bar: the ribbon's story and the words beside it."""
+        stay = Stay(request.env, params)
+        if stay.error:
+            return {}
+        values = sky_values(stay)
+        return {'story': values['story'], 'words': request.env['ir.qweb']._render('hotel_website.sky_words', {'sky': values, 'stay': stay})}
+
+    @http.route('/your-stay', type='http', auth='public', website=True, sitemap=True)
+    def your_stay(self, **kwargs):
+        """The guest services as one example stay: two nights from tomorrow, under their real sky."""
+        room_types = self._room_types()
+        services = self._services(room_types)
+        stay = Stay(request.env, {})
+        _ = request.env._
+
+        def at(day, hour):
+            return stay.env['hotel.booking.line']._hotel_datetime(stay.arrival + timedelta(days=day), hour)
+        story = sky.story(stay.env, stay.env.company, at(-1, 8), at(3, 1), [
+            {'at': at(day, hour), 'key': key, 'icon': icon, 'label': label, 'detail': ''} for key, day, hour, icon, label in (
+                ('waiting-list', -1, 10, 'fa-bell-o', _("Waiting list")),
+                ('change-dates', -1, 15, 'fa-calendar', _("Change your dates")),
+                ('offers', -1, 20, 'fa-gift', _("Offers for your stay")),
+                ('check-in', 0, 9, 'fa-id-card-o', _("Check in online")),
+                ('requests', 0, 21, 'fa-hand-o-up', _("Ask for anything")),
+                ('one-bill', 1, 19, 'fa-list-ul', _("One bill")),
+                ('check-out', 2, 9, 'fa-sign-out', _("Check out")),
+                ('lost-and-found', 2, 14, 'fa-search', _("Lost and found")),
+                ('lantern', 2, 21, 'fa-lightbulb-o', _("Your lantern")),
+            ) if key not in services['switched_off'] and (key != 'requests' or services['request_types'])])
+        return request.render('hotel_website.your_stay', hotel_values(
+            stay=stay, room_types=room_types, story=story, moments={moment['key']: moment for moment in story['moments']},
+            nights=[format_date(stay.env, stay.arrival + timedelta(days=day), date_format='EEE d MMM') for day in range(6)], **services))
+
+    @http.route('/your-stay/lantern', type='jsonrpc', auth='public', website=True, readonly=True)
+    def lantern_name(self, key):
+        """Name of the lantern of a key the visitor's browser made; what was typed never comes here."""
+        return lantern.name(key) if re.fullmatch(r'[0-9a-f]{16}', str(key)) else ''
 
     @http.route('/choose-room', type='http', auth='public', website=True, sitemap=True)
     def choose_room(self, **kwargs):
@@ -80,7 +161,7 @@ class HotelWebsite(http.Controller):
         stay = Stay(request.env, request.params)
         room_type = room_type.sudo()
         return request.render('hotel_website.room', hotel_values(
-            stay=stay, room_type=room_type, main_object=room_type, offer=stay.offers(room_type)[0],
+            stay=stay, room_type=room_type, main_object=room_type, sky=sky_values(stay), offer=stay.offers(room_type)[0],
             dayuse_rows=self._dayuse_table(room_type, stay), others=self._room_types() - room_type,
             searched=bool(request.params.get('check_in') or request.params.get('date'))))
 
@@ -88,11 +169,13 @@ class HotelWebsite(http.Controller):
     def day_use(self, **kwargs):
         stay = Stay(request.env, {'kind': 'day_use', **request.params})
         return request.render('hotel_website.day_use', hotel_values(
-            stay=stay, dayuse_rows=self._dayuse_table(self._room_types(), stay)))
+            stay=stay, dayuse_rows=self._dayuse_table(self._room_types(), stay), sky=sky_values(stay)))
 
     @http.route('/restaurant-bar', type='http', auth='public', website=True, sitemap=True)
     def restaurant_bar(self, **kwargs):
-        return request.render('hotel_website.restaurant_bar', hotel_values())
+        today = Stay(request.env, {}).today.isoformat()
+        tonight = Stay(request.env, {'kind': 'day_use', 'date': today, 'start': 16, 'hours': 8})
+        return request.render('hotel_website.restaurant_bar', hotel_values(sky=sky_values(tonight, moments=())))
 
     @http.route('/contact', type='http', auth='public', website=True, sitemap=True)
     def contact(self, **kwargs):

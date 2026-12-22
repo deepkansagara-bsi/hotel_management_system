@@ -85,4 +85,24 @@
         <field name="model_id" ref="model_hotel_channel_log"/>
         <field name="domain_force">[('company_id', 'in', company_ids)]</field>
     </record>
+    <record id="hotel_request_type_company_rule" model="ir.rule">
+        <field name="name">Guest request type: multi-company</field>
+        <field name="model_id" ref="model_hotel_request_type"/>
+        <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="hotel_foreign_guest_company_rule" model="ir.rule">
+        <field name="name">Foreign guest registration: multi-company</field>
+        <field name="model_id" ref="model_hotel_foreign_guest"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="hotel_request_company_rule" model="ir.rule">
+        <field name="name">Guest request: multi-company</field>
+        <field name="model_id" ref="model_hotel_request"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="hotel_lost_item_company_rule" model="ir.rule">
+        <field name="name">Lost and found: multi-company</field>
+        <field name="model_id" ref="model_hotel_lost_item"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
 </odoo>

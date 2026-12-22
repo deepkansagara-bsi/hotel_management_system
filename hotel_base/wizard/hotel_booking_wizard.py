@@ -137,10 +137,7 @@ class HotelAddServiceWizard(models.TransientModel):
     @api.depends('product_id')
     def _compute_price_unit(self):
         for wizard in self:
-            pricelist = wizard.booking_id.folio_id.pricelist_id
-            product = wizard.product_id
-            wizard.price_unit = (
-                pricelist._get_product_price(product, 1.0) if pricelist and product else product.lst_price)
+            wizard.price_unit = wizard.booking_id._hotel_service_price(wizard.product_id)
 
     def action_add(self):
         self.booking_id._hotel_add_service(self.product_id, self.quantity, self.price_unit, self.service_date)

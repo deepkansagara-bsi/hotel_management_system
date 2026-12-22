@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="hotel_base.StayCommand">
+        <div class="o_hms_command">
+            <span class="o_hms_command_mark"><img t-if="props.lantern" t-att-src="props.lantern.url" alt=""/><i class="fa" t-att-class="props.icon"/></span>
+            <span><b t-esc="props.label"/><small t-esc="props.detail"/></span>
+        </div>
+    </t>
+</templates>

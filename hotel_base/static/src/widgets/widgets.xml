@@ -6,7 +6,7 @@
 
     <t t-name="hotel_base.IdentityField">
         <div class="o_hms_identity" t-att-class="{ o_empty: !title }">
-            <span class="o_hms_identity_image">
+            <span class="o_hms_identity_image" t-att-class="{ o_lantern: isLantern }">
                 <img t-if="url" t-att-src="url" alt="" loading="lazy"/>
                 <i t-else="" class="fa fa-bed"/>
             </span>
@@ -20,35 +20,64 @@
         </div>
     </t>
 
-    <t t-name="hotel_base.StayLights">
-        <t t-set="current" t-value="stay"/>
-        <div class="o_hms_stay" t-att-class="{ o_hms_stay_empty: !current }">
-            <t t-if="current">
-                <div class="o_hms_stay_end">
-                    <small>Arrival</small>
-                    <strong t-esc="current.check_in.toFormat('ccc d LLL')"/>
-                    <span t-esc="current.check_in.toLocaleString({ hour: 'numeric', minute: '2-digit' })"/>
-                </div>
-                <div class="o_hms_stay_middle">
-                    <div class="o_hms_stay_length">
-                        <t t-if="current.tonight">Night <t t-esc="current.tonight"/> of <t t-esc="current.nights"/></t>
-                        <t t-elif="current.nights === 1">1 night</t>
-                        <t t-elif="current.nights"><t t-esc="current.nights"/> nights</t>
-                        <t t-else="">Day use, <t t-esc="current.hours"/> hours</t>
-                    </div>
-                    <div t-foreach="current.nights ? rows : []" t-as="row" t-key="row.key" class="o_hms_lights">
-                        <span t-if="row.label" class="o_hms_lights_label text-truncate" t-att-title="row.label" t-esc="row.label"/>
-                        <i t-foreach="row.nights" t-as="night" t-key="night_index" t-attf-class="o_hms_light o_{{ night.light }}"
-                           t-att-title="night.title"/>
-                    </div>
-                </div>
-                <div class="o_hms_stay_end">
-                    <small>Departure</small>
-                    <strong t-esc="current.check_out.toFormat('ccc d LLL')"/>
-                    <span t-esc="current.check_out.toLocaleString({ hour: 'numeric', minute: '2-digit' })"/>
-                </div>
+    <t t-name="hotel_base.SkyRibbon"><div t-ref="root"/></t>
+
+    <t t-name="hotel_base.SkyRibbonField">
+        <SkyRibbon t-if="props.record.data[props.name]" story="props.record.data[props.name]" height="props.height"/>
+        <p t-else="" class="o_hms_no_sky"><i class="fa fa-moon-o"/>Add a room to see the sky of this stay</p>
+    </t>
+
+    <t t-name="hotel_base.StaySky">
+        <div class="o_hms_staysky">
+            <t t-if="state.stay">
+                <img t-if="state.stay.guest_lantern" t-att-src="state.stay.guest_lantern.url" t-att-alt="state.stay.guest_lantern.name" t-att-title="state.stay.guest_lantern.name"/>
+                <SkyRibbon t-if="state.stay.sky_story" story="state.stay.sky_story" compact="true" height="58"/>
             </t>
-            <t t-else=""><i class="fa fa-moon-o me-2"/>Add a room to see the nights of this stay</t>
         </div>
+    </t>
+
+    <t t-name="hotel_base.SkyStripField">
+        <t t-set="current" t-value="strip"/>
+        <div t-if="current" class="o_hms_strip" t-att-title="current.title">
+            <b><t t-if="current.nights" t-esc="current.nights"/><i t-else="" class="fa fa-sun-o"/></b>
+            <span role="img" t-att-aria-label="current.title" t-att-style="current.style">
+                <i t-foreach="current.moons" t-as="moon" t-key="moon_index" t-attf-style="--at: {{moon}}%"/>
+                <em t-if="current.now" t-attf-style="--at: {{current.now}}%"/>
+            </span>
+        </div>
+    </t>
+
+    <t t-name="hotel_base.LanternField">
+        <figure t-if="lantern" class="o_hms_lantern" t-att-class="{ o_lit: lantern.lit }" t-att-title="lantern.name">
+            <img t-att-src="lantern.url" t-att-alt="lantern.name"/>
+        </figure>
+    </t>
+
+    <t t-name="hotel_base.LanternString">
+        <div class="o_hms_string">
+            <svg viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0Q50 2 100 0"/></svg>
+            <button t-foreach="hung" t-as="lantern" t-key="lantern.id" type="button" t-att-style="lantern.style" t-att-class="{ o_lit: lantern.lit }"
+                    t-att-aria-label="lantern.title + ', ' + lantern.text" data-tooltip-template="hotel_base.LanternTooltip"
+                    t-att-data-tooltip-info="lantern.tip" data-tooltip-delay="120"
+                    t-on-click="() => props.onPick(lantern)">
+                <img t-att-src="lantern.url" alt=""/><img t-att-src="lantern.url" alt=""/>
+            </button>
+        </div>
+    </t>
+
+    <t t-name="hotel_base.LanternTooltip">
+        <div class="o_hms_tip"><b t-esc="title"/><div t-esc="text"/></div>
+    </t>
+
+    <t t-name="hotel_base.LanternStringField">
+        <LanternString t-if="props.record.data[props.name].length" lanterns="props.record.data[props.name]" gap="0.12" onPick.bind="open"/>
+    </t>
+
+    <t t-name="hotel_base.GuestServicesField">
+        <button t-foreach="props.record.data[props.name]" t-as="service" t-key="service.model" type="button" t-on-click="() => this.open(service)"
+                class="oe_stat_button btn btn-outline-secondary flex-grow-1 flex-lg-grow-0">
+            <i class="o_button_icon fa fa-fw" t-att-class="service.icon"/>
+            <div class="o_stat_info"><span class="o_stat_value" t-esc="service.count"/><span class="o_stat_text" t-esc="service.label"/></div>
+        </button>
     </t>
 </templates>

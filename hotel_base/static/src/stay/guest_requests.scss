@@ -1,0 +1,291 @@
+// Guest requests (guest_requests.js). On the website the colours follow its day and night sky (--hw-*); elsewhere it is night.
+.o_hgr {
+    --hgr-ink: var(--hw-ink, #f7f1fb);
+    --hgr-muted: var(--hw-muted, #c6bfe0);
+    --hgr-line: var(--hw-line, rgba(220, 205, 255, .17));
+    --hgr-tint: var(--hw-tint, rgba(255, 255, 255, .08));
+    --hgr-paper: var(--hw-paper, #191c58);
+    --hgr-card: var(--hw-raised, linear-gradient(165deg, rgba(46, 42, 120, .96), rgba(22, 22, 74, .97)));
+    --hgr-accent: var(--hw-accent, #ffc27a);
+    --hgr-pick: var(--hw-pick, #ffc27a);
+    --hgr-on-pick: var(--hw-on-pick, #1a1038);
+    --hgr-error: var(--hw-error, #ffb3ae);
+    --hgr-ok: var(--hw-ok, #9fe3bd);
+    --hgr-sun: linear-gradient(100deg, #ffd07a, #ff9e7a 55%, #f2819d);
+    --hgr-ease: cubic-bezier(.22, .8, .2, 1);
+    color: var(--hgr-ink);
+
+    h2, h3 { margin: 0; color: inherit; font-family: 'Space Grotesk', sans-serif; font-weight: 600; letter-spacing: -.02em; }
+    h2 { font-size: 1.35rem; }
+    p { margin: 0; &:empty { display: none; } }
+    :where(ul, ol) { margin: 0; padding: 0; list-style: none; }
+    button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+    [hidden] { display: none !important; }
+    :focus-visible { outline: 3px solid var(--hgr-accent); outline-offset: 3px; }
+}
+.o_hgr_live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); &:empty { display: block !important; } }
+.o_hgr_note { padding: .9rem 1.1rem; border-radius: 14px; background: var(--hgr-tint); box-shadow: inset 0 0 0 1px var(--hgr-line); }
+
+// What can be asked for: tiles of glass, each with its light
+.o_hgr_tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+    gap: .75rem;
+    margin-top: .9rem;
+    li { display: grid; }
+}
+.o_hgr_tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .15rem;
+    min-height: 8.5rem;
+    padding: .9rem;
+    border: 0;
+    border-radius: 18px;
+    text-align: start;
+    background: var(--hgr-card);
+    box-shadow: inset 0 0 0 1px var(--hgr-line), 0 16px 34px -24px rgba(3, 4, 30, .8);
+    transition: transform .3s var(--hgr-ease);
+
+    i {
+        display: grid;
+        place-items: center;
+        width: 2.75rem;
+        height: 2.75rem;
+        margin-bottom: auto;
+        border-radius: 50%;
+        color: #3a1d3a;
+        font-size: 1.15rem;
+        background: radial-gradient(circle at 50% 35%, #fff3c9, #ffc27a 58%, #f0906c);
+        box-shadow: 0 0 22px -4px rgba(255, 184, 110, .75);
+    }
+    strong { margin-top: .6rem; font: 600 1.02rem/1.2 'Space Grotesk', sans-serif; }
+    small { color: var(--hgr-muted); font-size: .84rem; line-height: 1.3; }
+    &:active { transform: scale(.96); }
+    @media (hover: hover) { &:hover { transform: translateY(-3px); } }
+}
+.o_hgr_price {
+    position: absolute;
+    inset: .9rem .9rem auto auto;
+    padding: .15rem .6rem;
+    border-radius: 999px;
+    color: var(--hgr-on-pick);
+    background: var(--hgr-pick);
+    font-size: .82rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+// Following it
+.o_hgr_follow { margin-bottom: 1.75rem; }
+.o_hgr_list { display: grid; gap: .75rem; margin-top: .9rem; }
+.o_hgr_request {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: .35rem .9rem;
+    padding: 1rem;
+    border-radius: 18px;
+    background: var(--hgr-card);
+    box-shadow: inset 0 0 0 1px var(--hgr-line), 0 18px 40px -26px rgba(3, 4, 30, .9);
+
+    h3 { font-size: 1.08rem; line-height: 1.25; }
+    &.is-new { animation: o_hgr_arrive .6s var(--hgr-ease); }
+    &.is-changed .o_hgr_ring::after { animation: o_hgr_glow 1.6s var(--hgr-ease); }
+    &[data-state=done] .o_hgr_ring { --hgr-ring: var(--hgr-ok); i { color: var(--hgr-ok); } }
+    &[data-state=cancelled] { opacity: .7; .o_hgr_steps { display: none; } }
+}
+.o_hgr_ring {
+    --hgr-ring: var(--hgr-accent);
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 3.75rem;
+    height: 3.75rem;
+    svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+    circle { fill: none; stroke: var(--hgr-line); stroke-width: 4; }
+    circle + circle { stroke: var(--hgr-ring); stroke-linecap: round; stroke-dasharray: calc(var(--share, 0) * 100) 100; }
+    i { color: var(--hgr-accent); font-size: 1.2rem; }
+    &::after { content: ""; position: absolute; inset: -.4rem; border-radius: 50%; background: radial-gradient(circle, transparent 45%, var(--hgr-ring) 58%, transparent 72%); opacity: 0; }
+}
+.o_hgr_body { min-width: 0; }
+.o_hgr_status { color: var(--hgr-muted); font-size: .92rem; line-height: 1.35; }
+.o_hgr_said { margin-top: .2rem !important; color: var(--hgr-muted); font-size: .88rem; overflow-wrap: anywhere; &::before { content: "\201C"; } &::after { content: "\201D"; } }
+.o_hgr_reply {
+    margin-top: .5rem !important;
+    padding: .55rem .8rem;
+    border-radius: 4px 14px 14px;
+    background: var(--hgr-tint);
+    box-shadow: inset 0 0 0 1px var(--hgr-accent);
+    overflow-wrap: anywhere;
+}
+.o_hgr_left { align-self: start; color: var(--hgr-accent); font: 600 .95rem 'Space Grotesk', sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.o_hgr_steps {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: .35rem;
+    margin-top: .4rem;
+    li {
+        position: relative;
+        padding-top: .6rem;
+        color: var(--hgr-muted);
+        font-size: .8rem;
+        &::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px; border-radius: 4px; background: var(--hgr-line); }
+        &.is-done::before, &.is-now::before { background: var(--hgr-sun); }
+        &.is-done, &.is-now { color: var(--hgr-ink); }
+        &.is-now::before { animation: o_hgr_breathe 1.8s ease-in-out infinite alternate; }
+    }
+}
+.o_hgr_cancel {
+    grid-column: 1 / -1;
+    justify-self: start;
+    min-height: 44px;
+    margin: 0 0 -.5rem -.25rem;
+    padding: 0 .25rem;
+    border: 0;
+    color: var(--hgr-muted) !important;
+    background: none;
+    font-size: .9rem !important;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    &[data-sure] { color: var(--hgr-error) !important; font-weight: 600 !important; }
+}
+
+// The sheet that comes up from the edge of the phone
+.o_hgr_sheet {
+    width: 100%;
+    max-width: 32rem;
+    max-height: 94dvh;
+    margin: auto auto 0;
+    padding: 0;
+    overflow: hidden auto;
+    border: 0;
+    border-radius: 26px 26px 0 0;
+    color: var(--hgr-ink);
+    background: var(--hgr-paper);
+    box-shadow: 0 -30px 80px -20px rgba(3, 4, 30, .9), inset 0 1px 0 rgba(255, 255, 255, .12);
+    @media (min-width: 700px) { margin: auto; border-radius: 26px; }
+    &[open] { animation: o_hgr_rise .4s var(--hgr-ease); }
+    &::backdrop { background: rgba(8, 10, 40, .6); backdrop-filter: blur(3px); }
+    form { display: grid; gap: 1rem; padding: 1.25rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom)); }
+    header {
+        display: flex;
+        align-items: center;
+        gap: .9rem;
+        i { display: grid; place-items: center; flex: none; width: 3rem; height: 3rem; border-radius: 50%; color: #3a1d3a; font-size: 1.25rem; background: radial-gradient(circle at 50% 35%, #fff3c9, #ffc27a 58%, #f0906c); }
+        div { flex: 1; }
+        h2 { margin: 0; font-size: 1.45rem; }
+        p { color: var(--hgr-muted); }
+    }
+}
+.o_hgr_close { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; font-size: 1.5rem !important; line-height: 1 !important; background: var(--hgr-tint); }
+.o_hgr_sky {
+    position: relative;
+    height: 11rem;
+    margin: -1.25rem -1.25rem 0;
+    overflow: hidden;
+    &::after { content: ""; position: absolute; inset: auto 0 0; height: 1.6rem; background: linear-gradient(rgba(10, 42, 107, .55), rgba(10, 30, 90, .8)); } // the bay
+}
+.o_hgr_stars {
+    position: absolute;
+    inset: 0 0 1.6rem;
+    background-image: radial-gradient(1.2px 1.2px at 12% 30%, #fff, transparent), radial-gradient(1.5px 1.5px at 28% 62%, #fff, transparent), radial-gradient(1px 1px at 41% 18%, #fff, transparent), radial-gradient(1.4px 1.4px at 57% 44%, #fff, transparent), radial-gradient(1px 1px at 69% 22%, #fff, transparent), radial-gradient(1.6px 1.6px at 83% 55%, #fff, transparent), radial-gradient(1px 1px at 93% 15%, #fff, transparent);
+}
+.o_hgr_orb {
+    position: absolute;
+    inset: .5rem auto auto 0;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #fffbe6 25%, #ffd98a 60%);
+    box-shadow: 0 0 34px 8px rgba(255, 205, 130, .75);
+    &.is-moon { background: radial-gradient(circle at 38% 38%, #fffdf0, #e9e2c4); box-shadow: 0 0 26px 2px rgba(253, 246, 220, .5); }
+}
+.o_hgr_time {
+    position: absolute;
+    left: 50%;
+    bottom: .75rem;
+    z-index: 1;
+    display: grid;
+    justify-items: center;
+    margin: 0;
+    padding: .35rem 1.2rem .3rem;
+    border-radius: 18px;
+    transform: translateX(-50%);
+    color: #fff;
+    background: rgba(14, 16, 60, .78);
+    &:focus-within { outline: 3px solid var(--hgr-accent); }
+}
+.o_hgr_day { font-size: .85rem; font-weight: 600; }
+.o_hgr_digits { font: 600 2.7rem/1.1 'Space Grotesk', sans-serif; font-variant-numeric: tabular-nums; }
+.o_hgr_clock { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; } // the phone's own time wheel opens over the digits
+.o_hgr_when { display: grid; gap: .75rem; }
+.o_hgr_hours {
+    appearance: none;
+    width: 100%;
+    height: 44px;
+    margin: 0;
+    background: none;
+    cursor: grab;
+    &::-webkit-slider-runnable-track { height: 14px; border-radius: 14px; background: var(--track); box-shadow: 0 0 0 1px var(--hgr-line); }
+    &::-moz-range-track { height: 14px; border-radius: 14px; background: var(--track); box-shadow: 0 0 0 1px var(--hgr-line); }
+    @mixin thumb { width: 34px; height: 34px; border: 3px solid #fff; border-radius: 50%; background: #ffb86e; box-shadow: 0 4px 14px rgba(10, 12, 50, .5); }
+    &::-webkit-slider-thumb { appearance: none; margin-top: -10px; @include thumb; }
+    &::-moz-range-thumb { box-sizing: border-box; @include thumb; }
+}
+.o_hgr_chips {
+    display: flex;
+    gap: .5rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-inline: -1.25rem;
+    padding: 4px 1.25rem;
+    &:empty { display: none; }
+    button { flex: none; min-height: 44px; padding: 0 1rem; border: 0; border-radius: 999px; background: var(--hgr-tint); box-shadow: inset 0 0 0 1px var(--hgr-line); font-weight: 600; font-variant-numeric: tabular-nums; }
+    [aria-pressed=true] { color: var(--hgr-on-pick); background: var(--hgr-pick); }
+}
+.o_hgr_qty {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    span { flex: 1; font-weight: 600; }
+    output { min-width: 2.5rem; text-align: center; font: 600 1.9rem 'Space Grotesk', sans-serif; font-variant-numeric: tabular-nums; }
+    button { width: 52px; height: 52px; border: 0; border-radius: 50%; background: var(--hgr-tint); box-shadow: inset 0 0 0 1px var(--hgr-line); font-size: 1.5rem; line-height: 1; &:disabled { opacity: .4; } }
+}
+.o_hgr_words {
+    display: grid;
+    gap: .4rem;
+    margin: 0;
+    font-weight: 600;
+    font-size: .95rem;
+    textarea { width: 100%; padding: .7rem .9rem; resize: none; border: 0; border-radius: 12px; color: inherit; font: 400 1rem/1.4 Inter, system-ui, sans-serif; background: var(--hw-field, rgba(255, 255, 255, .07)); box-shadow: inset 0 0 0 1px var(--hw-edge, rgba(220, 205, 255, .42)); }
+}
+.o_hgr_error { color: var(--hgr-error); font-weight: 600; }
+.o_hgr_send {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .6rem;
+    min-height: 58px;
+    border: 0;
+    border-radius: 999px;
+    color: #1a1038 !important;
+    background: var(--hgr-sun);
+    font: 600 1.12rem 'Space Grotesk', sans-serif !important;
+    box-shadow: 0 14px 34px -12px rgba(242, 129, 120, .85), inset 0 1px 0 rgba(255, 255, 255, .55);
+    transition: transform .3s var(--hgr-ease), opacity .3s;
+    &:active { transform: scale(.98); }
+    &:disabled { opacity: .7; cursor: progress; }
+}
+.o_hgr_fine { text-align: center; color: var(--hgr-muted); font-size: .88rem; }
+
+@keyframes o_hgr_arrive { from { transform: translateY(24px) scale(.94); opacity: 0; } }
+@keyframes o_hgr_rise { from { transform: translateY(100%); } }
+@keyframes o_hgr_glow { 30% { opacity: .9; } to { transform: scale(1.5); opacity: 0; } }
+@keyframes o_hgr_breathe { from { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .o_hgr *, .o_hgr *::after, .o_hgr *::before, .o_hgr_sheet { animation: none !important; transition: none !important; } }

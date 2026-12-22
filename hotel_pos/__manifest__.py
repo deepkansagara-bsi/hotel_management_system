@@ -2,7 +2,7 @@
     'name': 'Hotel POS',
     'version': '19.0.1.0.0',
     'category': 'Services/Hotel',
-    'summary': 'Charge restaurant, bar and room-service orders to a guest room; room service by QR code',
+    'summary': 'Charge restaurant, bar and room-service orders to a guest room; requests and room service by QR code',
     'author': 'Botspot Infoware Pvt. Ltd.',
     'license': 'LGPL-3',
     'depends': ['hotel_base', 'pos_restaurant', 'pos_self_order'],
@@ -28,9 +28,12 @@
         'point_of_sale.customer_display_assets': [
             'hotel_pos/static/src/customer_display/*',
         ],
-        # Phone menu opened from a room's QR card (standalone page, no web client).
+        # The room's page opened from its QR card (standalone page, no web client).
         'hotel_pos.assets_room_service': [
+            'web/static/src/module_loader.js',
+            'web/static/src/libs/fontawesome/css/font-awesome.css',
             'hotel_base/static/src/scss/hotel_tokens.scss',
+            'hotel_base/static/src/stay/*',
             'hotel_pos/static/src/room_service/*',
         ],
         'web.assets_tests': [

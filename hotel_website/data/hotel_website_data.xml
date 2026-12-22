@@ -16,6 +16,15 @@
         <field name="active" eval="False"/>
     </record>
 
+    <!-- The rest of the menu comes from the post_init_hook -->
+    <record id="menu_your_stay" model="website.menu">
+        <field name="name">Your Stay</field>
+        <field name="url">/your-stay</field>
+        <field name="sequence">13</field>
+        <field name="parent_id" search="[('parent_id', '=', False), ('website_id', '!=', False)]"/>
+        <field name="website_id" search="[]"/>
+    </record>
+
     <!-- Guests can create their own account from the sign-in page (on install only: a hotel may switch it back) -->
     <function model="website" name="write" eval="[[ref('website.default_website')], {'auth_signup_uninvited': 'b2c'}]"/>
 

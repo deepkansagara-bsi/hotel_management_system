@@ -23,7 +23,6 @@
             <section t-foreach="props.bookings" t-as="booking" t-key="booking.id" class="o_hms_panel_stay">
                 <p t-if="!booking_first" class="o_hms_next">Next guest today</p>
                 <div class="o_hms_guest">
-                    <span class="o_hms_avatar" aria-hidden="true" t-esc="booking.guest[0]"/>
                     <div>
                         <b><t t-esc="booking.guest"/><i t-if="booking.vip" class="fa fa-star" title="VIP"/><span t-if="booking.tier" class="o_hms_tier_chip"><i class="fa fa-diamond"/><t t-esc="booking.tier"/></span></b>
                         <span><t t-esc="booking.name"/> · <t t-esc="booking.source"/></span>
@@ -32,8 +31,8 @@
                 </div>
                 <div class="o_hms_stay_dates">
                     <span t-esc="stay(booking)"/><span t-esc="guests(booking)"/>
-                    <i class="o_hms_nights" aria-hidden="true"><i t-foreach="nights(booking)" t-as="slept" t-key="slept_index" t-att-class="{ o_hms_slept: slept }"/></i>
                 </div>
+                <StaySky bookingId="booking.id"/>
                 <p t-if="otherRooms(booking).length" class="o_hms_note"><i class="fa fa-bed"/>Also in room <t t-esc="otherRooms(booking).join(', ')"/></p>
                 <p t-if="booking.requests" class="o_hms_note"><i class="fa fa-comment-o"/><t t-esc="booking.requests"/></p>
                 <p t-if="booking.benefits" class="o_hms_note o_hms_benefit"><i class="fa fa-gift"/><t t-esc="booking.benefits"/></p>
@@ -69,6 +68,7 @@
                         <button class="btn btn-secondary" t-on-click="() => desk.changeStay(line(booking))"><i class="fa fa-calendar"/>Change dates</button>
                         <button class="btn btn-secondary" t-on-click="() => desk.moveRoom(line(booking))"><i class="fa fa-exchange"/>Change room</button>
                         <button class="btn btn-secondary" t-on-click="() => desk.addService(booking)"><i class="fa fa-cutlery"/>Add service</button>
+                        <button class="btn btn-secondary" t-on-click="() => desk.request(booking)"><i class="fa fa-bell-o"/>New request</button>
                         <button class="btn btn-secondary" t-on-click="() => desk.openBooking(booking)"><i class="fa fa-file-text-o"/>Open booking</button>
                     </div>
                 </t>

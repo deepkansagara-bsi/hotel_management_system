@@ -153,6 +153,13 @@
     .o_hms_key {
         grid-area: key;
     }
+    .o_hk_lantern {
+        display: block;
+        width: 28px;
+        height: 42px;
+        margin: 6px auto 0;
+        filter: drop-shadow(0 0 6px rgba(255, 194, 122, .8));
+    }
     .o_hk_tile_main {
         grid-area: main;
         padding: 12px 14px 6px;

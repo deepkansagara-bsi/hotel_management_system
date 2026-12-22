@@ -168,6 +168,8 @@
                 <field name="hotel_product_type"/>
                 <field name="hotel_charge_per" invisible="not hotel_product_type"/>
                 <field name="hotel_website_addon" invisible="hotel_product_type != 'service'"/>
+                <field name="hotel_moment" invisible="not hotel_website_addon"/>
+                <field name="hotel_icon" invisible="not hotel_website_addon" placeholder="fa-car"/>
             </field>
         </field>
     </record>

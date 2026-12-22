@@ -1,6 +1,7 @@
 import { Component } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { formatMoney, formatStay } from "../frontdesk_utils";
+import { LanternString } from "../../widgets/lantern";
 
 const ICONS = {
     vacant: "", arriving: "fa-sign-in", occupied: "fa-user", departing: "fa-sign-out", out_of_order: "fa-wrench",
@@ -11,9 +12,10 @@ const ICONS = {
 const WINDOWS = { vacant: 3, arriving: 4, out_of_order: 5 };
 const MAX_ROOMS_PER_ROW = 24;
 
-/** The hotel floor by floor: every room is a window, lit when somebody is in. */
+/** The hotel floor by floor: every room is a window, lit when somebody is in. It answers the moment something happens. */
 export class HotelBuilding extends Component {
     static template = "hotel_base.HotelBuilding";
+    static components = { LanternString };
     static props = {
         house: Object,
         floors: Array,
@@ -24,6 +26,10 @@ export class HotelBuilding extends Component {
         legend: { optional: true }, // legend key the windows are filtered on
         highlight: { optional: true }, // Set of room ids; the other windows are dimmed
         selectedId: { optional: true },
+        signals: Object, // room id -> {icon, tone, key}: what just happened there
+        waiting: Object, // room id -> what waits for the staff there
+        lanterns: Array, // of today's arrivals, over the entrance
+        onLantern: Function,
         onLens: Function,
         onLegend: Function,
         onSelect: Function,
@@ -119,7 +125,7 @@ export class HotelBuilding extends Component {
             })),
             stays: room.stays.map((id) => ({ guest: bookings[id].guest, vip: bookings[id].vip, stay: formatStay(bookings[id]) })),
             due: due > 0 && _t("%s to pay", formatMoney(due, house.currency_id)),
-            facts: room.facts,
+            facts: [...(this.props.waiting[room.id] ? [{ icon: this.props.waiting[room.id].icon, text: this.props.waiting[room.id].title }] : []), ...room.facts],
         };
         return { ...summary, json: JSON.stringify(summary) }; // the tooltip service takes text
     }

@@ -36,6 +36,7 @@
     gap: 16px;
 
     > .o_hms_nightly { grid-column: 1 / -1; }
+    > .o_hms_side { display: grid; gap: 16px; }
     .o_hms_card_title {
         display: block;
         padding: 18px 20px 8px;
@@ -200,14 +201,17 @@
 }
 .o_hms_row_room b { font-family: var(--hms-font-head); font-size: 1.15rem; font-weight: 600; }
 .o_hms_row_guest {
+    position: relative;
     min-width: 0;
-    padding: 0;
+    min-height: 42px;
+    padding: 0 0 0 40px;
     border: 0;
     color: inherit;
     background: none;
     text-align: start;
     b { font-weight: 600; .fa { margin-left: 6px; color: #b7791f; } }
     .o_hms_chip { margin-top: 4px; }
+    img { position: absolute; top: 0; left: 0; width: 28px; }
 }
 .o_hms_row_due {
     text-align: end;

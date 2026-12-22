@@ -8,10 +8,8 @@
 
     <t t-name="hotel_base.HotelHero">
         <header class="o_hms_top">
-            <div>
-                <p class="o_hms_eyebrow"><t t-esc="greeting"/><span t-esc="today"/></p>
-                <h1 t-esc="props.house.hotel"/>
-            </div>
+            <p class="o_hms_eyebrow"><t t-esc="greeting"/><span t-esc="today"/><span t-if="props.handover" class="o_hms_handover" t-esc="props.handover"/></p>
+            <h1 t-esc="props.house.hotel"/>
             <nav t-if="views.length" class="o_hms_pills" aria-label="Dashboards">
                 <button t-foreach="views" t-as="view" t-key="view.key" t-att-aria-current="view.key === props.view ? 'page' : false"
                         t-on-click="() => this.open(view)"><i class="fa" t-att-class="view.icon"/><t t-esc="view.label"/></button>
@@ -24,7 +22,7 @@
             <aside class="o_hms_aside">
                 <section class="o_hms_tonight">
                     <header>
-                        <h2>Tonight</h2>
+                        <h2>Tonight<small><svg viewBox="-6 -6 12 12" aria-hidden="true"><circle r="5"/><path t-att-d="moon"/></svg><t t-if="props.house.sky.sunset">Sunset <t t-esc="props.house.sky.sunset"/> · </t><t t-esc="props.house.sky.moon_name"/></small></h2>
                         <button class="o_hms_refresh" title="Refresh now" t-on-click="() => props.onRefresh()"><i class="fa fa-refresh"/><t t-esc="props.updatedAt"/></button>
                     </header>
                     <div class="o_hms_ring" t-attf-style="--part: {{props.house.occupancy}}%">
@@ -34,7 +32,7 @@
                         <b><t t-esc="props.house.sold"/> of <t t-esc="props.house.available"/></b>rooms sold
                         <t t-call="hotel_base.Trend"><t t-set="trend" t-value="occupancyTrend"/></t>
                     </div>
-                    <dl>
+                    <dl t-if="facts.length">
                         <div t-foreach="facts" t-as="fact" t-key="fact_index">
                             <dt t-esc="fact.label"/>
                             <dd><t t-esc="fact.value"/><t t-call="hotel_base.Trend"><t t-set="trend" t-value="fact.trend"/></t></dd>

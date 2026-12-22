@@ -9,6 +9,7 @@
                 </div>
                 <span class="o_hms_chip" t-esc="props.stateLabel"/>
             </header>
+            <StaySky bookingId="props.bar.booking_id"/>
             <dl>
                 <dt>Booking</dt><dd t-esc="props.bar.booking"/>
                 <dt>Room</dt><dd><t t-if="props.bar.room"><t t-esc="props.bar.room"/> · </t><t t-esc="props.bar.room_type"/></dd>

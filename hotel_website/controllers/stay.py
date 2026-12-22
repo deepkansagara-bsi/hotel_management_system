@@ -4,10 +4,10 @@ from datetime import date, datetime, timedelta
 from urllib.parse import urlencode
 
 from odoo import Command, fields
-from odoo.addons.hotel_website.models.hotel_booking import HOLD_MINUTES
+from odoo.addons.hotel_base.tools import sky
+from odoo.addons.hotel_website.models.hotel_booking import ADDONS, HOLD_MINUTES, MAX_NIGHTS, arrival_moment
 from odoo.tools import format_amount, format_date
 
-MAX_NIGHTS = 30
 MAX_DAYS_AHEAD = 540
 DAYUSE_STARTS = range(6, 23)
 EXTRA_BEDS_MAX = 2
@@ -28,9 +28,10 @@ def _day(value):
 
 
 class Stay:
-    """``error`` is the message to show when the request cannot be searched."""
+    """``error`` is the message to show when the request cannot be searched. ``own_hold``: the unpaid booking of a guest who
+    comes back to change something; its rooms count as free, because the next attempt replaces it."""
 
-    def __init__(self, env, params):
+    def __init__(self, env, params, own_hold=None):
         env = env(su=True)
         self.env = env = env(context={**env.context, 'tz': env.company.partner_id.tz or env.user.tz or 'UTC'})
         self.today = fields.Date.context_today(env['hotel.booking'])
@@ -39,6 +40,7 @@ class Stay:
         self.children = _int(params.get('children'), 0, 0, 12)
         self.code = (params.get('code') or '').strip()[:40]
         self.error = None
+        self.own_lines = own_hold.line_ids.ids if own_hold else []
         # A signed-in guest sees their loyalty tier and the member rate it unlocks.
         self.member = env['res.partner'] if env.user._is_public() else env.user.partner_id
         self.tier = self.member.hotel_tier_id
@@ -112,6 +114,14 @@ class Stay:
             return text
         return re.sub(r'(?<=\d)\D0{%d}(?!\d)' % currency.decimal_places, '', text)
 
+    def story(self, moments=()):
+        """The real sky of the stay for the ribbon, with check-in, check-out and ``moments`` pinned on it. Dates that cannot be
+        searched show the sky of tomorrow."""
+        stay, _ = Stay(self.env, {}) if self.error else self, self.env._
+        ends = [{'at': stay.check_in, 'key': 'arrival', 'icon': 'fa-key', 'label': _("Check-in"), 'detail': ''},
+                *moments, {'at': stay.check_out, 'key': 'departure', 'icon': 'fa-sign-out', 'label': _("Check-out"), 'detail': ''}]
+        return sky.story(self.env, self.env.company, stay.check_in, stay.check_out, ends)
+
     # -- offers ---------------------------------------------------------
     def dayuse_product(self, room_type):
         slabs, _extra = room_type._hotel_dayuse_slabs()
@@ -152,10 +162,12 @@ class Stay:
             'refundable': refundable, 'terms': terms, 'member': rate == self.member_rate,
         }
 
-    def offers(self, room_types=None):
-        """Every room type with whether it fits, how many rooms are free, the stay rule it breaks and its price per rate."""
+    def offers(self, room_types=None, partner=None):
+        """Every room type with whether it fits, how many rooms are free, the stay rule it breaks and its price per rate,
+        before tax and with the taxes the folio will charge ``partner``."""
+        partner = partner or self.env['res.partner']
         room_types = room_types.with_env(self.env) if room_types else self.env['hotel.room.type'].search([])
-        free = room_types._get_availability(self.check_in, self.check_out) if not self.error else {}
+        free = room_types._get_availability(self.check_in, self.check_out, self.own_lines) if not self.error else {}
         rates, result = self.rates(), []
         Rule = self.env['hotel.stay.rule']
         for room_type in room_types:
@@ -163,8 +175,10 @@ class Stay:
             sellable = self.kind == 'night' or bool(product)
             prices = []
             for rate in rates if sellable and not self.error else ():
-                total = room_type._hotel_quote(self.check_in, self.check_out, rate, self.kind, product)['total']
-                prices.append({**self.rate_info(rate), 'total': total, 'per_night': total / (self.nights or 1)})
+                total = room_type._hotel_quote(self.check_in, self.check_out, rate, self.kind, product, self.own_lines)['total']
+                nights = self.nights or 1
+                prices.append({**self.rate_info(rate), 'total': total, 'per_night': total / nights,
+                               'taxed': (product or room_type.product_id)._hotel_taxed(total / nights, nights, partner)})
             result.append({
                 'room_type': room_type, 'sellable': sellable, 'fits': room_type._website_fits(self.adults, self.children),
                 'free': max(free.get(room_type.id, 0), 0), 'rates': prices,
@@ -213,8 +227,7 @@ class Selection:
             and not (stay.kind == 'night' and env['hotel.stay.rule']._hotel_errors(self.room_type, stay.arrival, stay.departure)))
         self.unit, self.taken = self._pick(params.get('unit'))
         self.included = self.rate.hotel_included_product_ids if stay.kind == 'night' else env['product.product']
-        self.addons = env['product.product'].search([
-            ('hotel_website_addon', '=', True), ('hotel_product_type', '=', 'service'), ('sale_ok', '=', True)])
+        self.addons = env['product.product'].search(ADDONS)
         if stay.kind == 'day_use':
             self.addons = self.addons.filtered(lambda product: product.hotel_charge_per == 'once')
         self.chosen = {
@@ -228,7 +241,7 @@ class Selection:
         room = Room.browse(_int(value, 0, 0, 10**9)).exists()
         if not (self.valid and room.active and room.room_type_id == self.room_type and room.company_id == self.stay.env.company):
             return Room, ''
-        free = Room._get_available_rooms(self.room_type, self.stay.check_in, self.stay.check_out)
+        free = Room._get_available_rooms(self.room_type, self.stay.check_in, self.stay.check_out, self.stay.own_lines)
         if room in free:
             return room, ''
         return free.sorted(lambda other: (other.floor_id != room.floor_id, other.sequence, other.name))[:1], room.name
@@ -249,7 +262,7 @@ class Selection:
         return self.stay.url(path, **{**self.params, **extra})
 
     def available(self):
-        free = self.room_type._get_availability(self.stay.check_in, self.stay.check_out)
+        free = self.room_type._get_availability(self.stay.check_in, self.stay.check_out, self.stay.own_lines)
         return free[self.room_type.id] > 0
 
     def addon_info(self, product):
@@ -267,11 +280,18 @@ class Selection:
         return {'product': product, 'price': price, 'units': units, 'unit_label': unit_label, 'detail': detail,
                 'included': product in self.included, 'qty': self.chosen.get(product, 0), 'max': self.max_qty(product)}
 
+    def moments(self, arrival_time=''):
+        """What is chosen so far, each at its moment of the stay (see Stay.story)."""
+        stay = self.stay
+        services = self.included | self.addons.filtered(self.chosen.get)
+        return [moment for product in services for moment in product._hotel_moments(stay.check_in, stay.check_out)] \
+            + arrival_moment(stay.env, stay.check_in, arrival_time)
+
     def quote(self, partner=None):
         """Lines and totals of the stay; taxes are those the folio will charge ``partner``."""
         stay, env = self.stay, self.stay.env
         partner = partner or env['res.partner']
-        quote = self.room_type._hotel_quote(stay.check_in, stay.check_out, self.rate, stay.kind, self.dayuse_product)
+        quote = self.room_type._hotel_quote(stay.check_in, stay.check_out, self.rate, stay.kind, self.dayuse_product, stay.own_lines)
         room_product = self.dayuse_product or self.room_type.product_id
         quantity = stay.nights or 1
         lines = [{'label': self.room_type.name, 'detail': stay.length_label, 'amount': quote['total']}]

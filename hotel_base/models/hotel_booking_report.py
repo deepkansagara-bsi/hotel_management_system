@@ -29,6 +29,8 @@ class HotelBookingReport(models.Model):
     room_nights = fields.Integer(readonly=True)
     guests = fields.Integer(string="Guest Nights", readonly=True)
     revenue = fields.Monetary(string="Room Revenue", readonly=True)
+    upsell = fields.Monetary(
+        string="Extra Sales", readonly=True, help="Better rooms, hours and extras guests added after booking, per night.")
 
     @property
     def _table_query(self):
@@ -43,7 +45,8 @@ class HotelBookingReport(models.Model):
                    booking.company_id, company.currency_id,
                    CASE WHEN line.stay_type = 'night' THEN 1 ELSE 0 END AS room_nights,
                    line.adults + line.children AS guests,
-                   COALESCE(line.price_total, 0) / GREATEST(line.nights, 1) AS revenue
+                   COALESCE(line.price_total, 0) / GREATEST(line.nights, 1) AS revenue,
+                   COALESCE(booking.hotel_upsell_amount, 0) / COUNT(*) OVER (PARTITION BY booking.id) AS upsell
               FROM hotel_booking_line line
               JOIN hotel_booking booking ON booking.id = line.booking_id
               JOIN res_company company ON company.id = booking.company_id

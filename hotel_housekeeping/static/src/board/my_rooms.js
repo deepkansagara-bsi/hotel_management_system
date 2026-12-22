@@ -4,13 +4,16 @@ import { useService } from "@web/core/utils/hooks";
 import { ConnectionLostError } from "@web/core/network/rpc";
 import { deserializeDateTime } from "@web/core/l10n/dates";
 import { _t } from "@web/core/l10n/translation";
+import { TeamRequests } from "@hotel_base/requests/team_requests";
 import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
+import { useHotelLive } from "@hotel_base/live/hotel_live";
+import { FoundSheet, ROOM_SALE_KINDS, RoomSaleSheet, shrinkPhoto } from "./room_sheets";
 
 const TASK_MODEL = "hotel.housekeeping.task";
 const CHECKLIST_MODEL = "hotel.housekeeping.checklist.item";
 const REFRESH_MS = 60000;
 const RETRY_MS = 8000;
-const PHOTO_SIDE = 1600;
+const UNDO_MS = 20000;
 const GROUPS = {
     arriving: { title: _t("Arriving today"), hint: _t("Ready before the guests come"), icon: "fa-suitcase" },
     leaving: { title: _t("Departures"), hint: _t("Guest has left or leaves today"), icon: "fa-sign-out" },
@@ -21,42 +24,36 @@ const ISSUE_PRESETS = [
     _t("Not working"), _t("Leak or damp"), _t("Broken or damaged"), _t("Stain or smell"), _t("Missing item"),
 ];
 
-/** Shrink a phone photo so that it uploads quickly, also on a weak connection. */
-async function shrinkPhoto(file) {
-    const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, PHOTO_SIDE / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const url = canvas.toDataURL("image/jpeg", 0.8);
-    return { name: file.name.replace(/\.\w+$/, "") + ".jpg", datas: url.split(",")[1], url };
-}
-
 /**
  * "My rooms today": the housekeeper's home screen, made for a phone. Every change is applied on the screen at once and
  * sent through a queue that waits and retries while the connection is down, so nothing is lost in a dead corridor.
  */
 export class MyRooms extends Component {
     static template = "hotel_housekeeping.MyRooms";
+    static components = { FoundSheet, RoomSaleSheet, TeamRequests };
     static props = ["*"];
 
     setup() {
         this.orm = useService("orm");
         this.dialog = useService("dialog");
         this.groups = GROUPS;
+        this.saleKinds = Object.entries(ROOM_SALE_KINDS).map(([key, kind]) => ({ key, ...kind }));
         this.presets = ISSUE_PRESETS;
         this.queue = [];
         this.state = useState({
-            data: { name: "", open: [], finished: [], inspect: [], is_supervisor: false, today: "" },
+            data: { name: "", open: [], finished: [], inspect: [], is_supervisor: false, today: "", catalog: {}, currency_id: 0 },
             tab: "mine",
             expanded: {},
             pending: 0,
             offline: false,
             error: "",
             issue: null,
+            sale: null, // { card, kind }
+            found: null, // { card }, card false for a find outside the rooms
+            receipt: null, // what was just sent, with Undo
         });
         onWillStart(() => this.load());
+        useHotelLive((event) => event.kind === "housekeeping" && this.load());
         onMounted(() => {
             this.timer = setInterval(() => !document.hidden && this.load(), REFRESH_MS);
             this.onOnline = () => this.flush();
@@ -67,6 +64,7 @@ export class MyRooms extends Component {
         onWillUnmount(() => {
             clearInterval(this.timer);
             clearTimeout(this.retry);
+            clearTimeout(this.receiptTimer);
             window.removeEventListener("online", this.onOnline);
             window.removeEventListener("beforeunload", this.onLeave);
         });
@@ -231,6 +229,37 @@ export class MyRooms extends Component {
     toggleDnd(card) {
         card.dnd = !card.dnd;
         this.send(_t("Do not disturb in room %s", card.room), TASK_MODEL, "action_toggle_dnd", [[card.id]]);
+    }
+
+    // ------------------------------------------------------------------
+    // Minibar, laundry and finds
+    // ------------------------------------------------------------------
+    sendSale(items, total) {
+        const { card, kind } = this.state.sale;
+        const token = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+        this.state.sale = null;
+        const label = _t("%(kind)s of room %(room)s", { kind: ROOM_SALE_KINDS[kind].title, room: card.room });
+        this.send(label, TASK_MODEL, "action_room_sale", [[card.id], items, token]);
+        this.showReceipt({ text: _t("%(label)s added: %(total)s", { label, total }), card, token });
+    }
+
+    undoSale() {
+        const { card, token } = this.state.receipt;
+        this.state.receipt = null;
+        this.send(_t("Undo in room %s", card.room), TASK_MODEL, "action_room_sale_undo", [[card.id], token]);
+    }
+
+    saveFind(values) {
+        const { card } = this.state.found;
+        this.state.found = null;
+        this.send(_t("Found item"), TASK_MODEL, "action_found_item", [values, card ? card.id : false]);
+        this.showReceipt({ text: _t("Saved to lost and found. The front desk is told.") });
+    }
+
+    showReceipt(receipt) {
+        clearTimeout(this.receiptTimer);
+        this.state.receipt = receipt;
+        this.receiptTimer = setTimeout(() => (this.state.receipt = null), UNDO_MS);
     }
 
     // ------------------------------------------------------------------

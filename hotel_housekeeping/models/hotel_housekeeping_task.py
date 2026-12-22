@@ -6,6 +6,8 @@ from odoo import Command, api, fields, models
 from odoo.exceptions import AccessError, UserError
 from odoo.tools import html2plaintext, plaintext2html
 
+from .hotel_room_sale import MAX_QUANTITY, ROOM_SALES
+
 TASK_TYPES = [
     ('checkout', 'Checkout Clean'), ('stayover', 'Stay-over'),
     ('deep', 'Deep Clean'), ('inspection', 'Inspection'),
@@ -81,6 +83,11 @@ class HotelHousekeepingTask(models.Model):
             tasks = self if room_state == 'inspected' else self.filtered(lambda t: t.task_type != 'inspection')
             # Housekeepers may not edit rooms; their task drives the room status.
             tasks.room_id.sudo().housekeeping_state = room_state
+        if vals.get('state') == 'done':
+            for task in self.filtered(lambda t: t.task_type != 'inspection'):
+                self.env['hotel.frontdesk']._hotel_live(
+                    'housekeeping', self.env._("Room %s is clean", task.room_id.name), self.env.user.name,
+                    record=task, room=task.room_id, tone='success')
         return res
 
     def _raise_arrival_priority(self):
@@ -160,6 +167,86 @@ class HotelHousekeepingTask(models.Model):
         line.do_not_disturb = not line.do_not_disturb
         return line.do_not_disturb
 
+    # ------------------------------------------------------------------
+    # Phone screen: minibar, laundry and finds in the room
+    # ------------------------------------------------------------------
+    def _hotel_stay(self):
+        """The stay that what is used or found in the room of this task belongs to (superuser record)."""
+        return self.env['hotel.booking.line']._hotel_room_stay(
+            self.room_id, self.task_type == 'checkout' and self.create_date)
+
+    def action_room_sale(self, items, token):
+        """``items``: [[product id, quantity]] counted in the room of this task, onto the bill of its guest."""
+        self.ensure_one()
+        self.check_access('write')
+        Sale = self.env['hotel.room.sale']
+        token = str(token)[:40]
+        if Sale.sudo().search_count([('token', '=', token), ('user_id', '=', self.env.uid)], limit=1):
+            return
+        quantities = {}
+        for product_id, quantity in items:
+            product = self.env['product.product'].search([
+                ('id', '=', int(product_id)), ('hotel_room_sale', '!=', False),
+                ('company_id', 'in', (self.company_id.id, False))])
+            if not product or not 0 < int(quantity) <= MAX_QUANTITY:
+                raise UserError(self.env._("That cannot be counted in a room."))
+            quantities[product] = int(quantity)
+        stay = self._hotel_stay()
+        lately = fields.Datetime.now() - timedelta(days=2)
+        if not quantities or not stay or (stay.state == 'checked_out' and stay.check_out < lately):
+            raise UserError(self.env._(
+                "No guest is staying in room %s, or left it lately. Tell the front desk.", self.room_id.name))
+        Sale._hotel_sell(stay, self.room_id, quantities, token)
+
+    def action_room_sale_undo(self, token):
+        self.ensure_one()
+        self.check_access('write')
+        self.env['hotel.room.sale']._hotel_undo(str(token)[:40])
+
+    @api.model
+    def action_found_item(self, values, task_id=False):
+        """"Found something": ``values`` = {name, category, location, room, photo (base64)}; the room of ``task_id``, or
+        the room number typed for a find elsewhere."""
+        if not self.env.user.has_group('hotel_housekeeping.group_hotel_housekeeper'):
+            raise AccessError(self.env._("Only hotel staff record finds."))
+        task = self.browse(task_id or [])
+        task.check_access('read')
+        place = (values.get('room') or '').strip()
+        room = task.room_id or self.env['hotel.room'].search([('name', '=ilike', place)], limit=1)
+        Item = self.env['hotel.lost.item']
+        category = values.get('category') if values.get('category') in dict(Item._fields['category'].selection) else 'other'
+        item = Item.sudo().create({
+            'name': (values.get('name') or '').strip()[:80] or self.env._("Found item"),
+            'category': category,
+            'description': False if room or not place else self.env._("Found at: %s", place[:80]),
+            'location': (values.get('location') or '').strip()[:80],
+            'image_1920': values.get('photo') or False,
+            'room_id': room.id,
+            'booking_id': task._hotel_stay().booking_id.id if task else False,
+            'company_id': (room.company_id or self.env.company).id,
+        })
+        self.env['hotel.frontdesk']._hotel_live(
+            'lost', self.env._("Found: %s", item.name),
+            " · ".join(filter(None, (room.name and self.env._("Room %s", room.name), item.partner_id.name))),
+            record=item, room=room, booking=item.booking_id)
+        return item.id
+
+    @api.model
+    def _hotel_room_sale_catalog(self, positions):
+        """The things a housekeeper counts in a room, by kind, with the price on the guest's bill: taxes depend on the
+        guest, so one price per fiscal position of the guests in these rooms (0: none, or the guest has left)."""
+        company = self.env.company
+        catalog = {kind: [] for kind, _label in ROOM_SALES}
+        for product in self.env['product.product'].search(
+                [('hotel_room_sale', '!=', False), ('company_id', 'in', (company.id, False))], order='default_code, id'):
+            catalog[product.hotel_room_sale].append({
+                'id': product.id, 'name': product.name,
+                'prices': {position.id or 0: product.sudo()._hotel_taxed(product.lst_price, fiscal_position=position or None)
+                           for position in [self.env['account.fiscal.position'], *positions]},
+                'image': f'/web/image/product.product/{product.id}/image_256' if product.image_128 else False,
+            })
+        return catalog
+
     @api.model
     def _cron_daily_tasks(self):
         """Stay-over cleaning for occupied rooms, and arrival-day priority for open tasks."""
@@ -198,6 +285,9 @@ class HotelHousekeepingTask(models.Model):
             'name': user.name,
             'is_supervisor': is_supervisor,
             'today': fields.Date.to_string(today),
+            'catalog': self._hotel_room_sale_catalog(self.env['account.fiscal.position'].sudo().browse(
+                {card['tax_key'] for card in cards.values() if card['tax_key']})),
+            'currency_id': self.env.company.currency_id.id,
             'open': [cards[task.id] for task in open_tasks],
             'finished': [cards[task.id] for task in finished],
             'inspect': [cards[task.id] for task in to_inspect],
@@ -212,6 +302,7 @@ class HotelHousekeepingTask(models.Model):
             ('check_in', '>=', Line._hotel_datetime(today, 0)),
             ('check_in', '<', Line._hotel_datetime(today + timedelta(days=1), 0)),
         ])
+        sales = self.env['hotel.room.sale'].sudo().search([('room_id', 'in', tasks.room_id.ids), ('date', '=', today)])
         cards = {}
         for task in tasks:
             room_stays = stays.filtered(lambda s: s.room_id == task.room_id)
@@ -245,6 +336,9 @@ class HotelHousekeepingTask(models.Model):
                 'issue_count': task.room_id.maintenance_request_count,
                 'user_name': task.user_id.name,
                 'minutes': round(task.duration * 60),
+                'lantern': (current or arriving).booking_id._hotel_lantern()['url'] if current or arriving else False,
+                'tax_key': current.booking_id.folio_id.fiscal_position_id.id or 0,
+                'counted': sales.filtered(lambda s: s.room_id == task.room_id)._hotel_summary(),
                 'checklist': [{'id': i.id, 'name': i.name, 'done': i.is_done} for i in task.checklist_ids],
             }
         return cards
@@ -259,6 +353,12 @@ class HotelHousekeepingTask(models.Model):
         for task in tasks:
             current.setdefault(task.room_id.id, task)
         arriving = rooms._get_arriving_today()
+        day_start = self.env['hotel.booking.line']._hotel_datetime(fields.Date.context_today(self), 0)
+        lanterns = {}
+        for stay in self.env['hotel.booking.line'].sudo().search([
+                ('room_id', 'in', rooms.ids), '|', ('state', '=', 'checked_in'), '&', ('state', '=', 'confirmed'),
+                ('check_in', '>=', day_start), ('check_in', '<', day_start + timedelta(days=1))], order='state desc'):
+            lanterns[stay.room_id.id] = stay.booking_id._hotel_lantern()['url']  # the guest in house comes last and wins
         occupancy = dict(rooms._fields['occupancy_state']._description_selection(self.env))
         types = dict(self._fields['task_type']._description_selection(self.env))
         is_supervisor = self.env.user.has_group('hotel_base.group_hotel_receptionist')
@@ -279,6 +379,7 @@ class HotelHousekeepingTask(models.Model):
                 'occupancy_label': occupancy[room.occupancy_state],
                 'arrival_today': room in arriving,
                 'issue_count': room.maintenance_request_count,
+                'lantern': lanterns.get(room.id, False),
                 'task': task and {
                     'id': task.id,
                     'type': types[task.task_type],

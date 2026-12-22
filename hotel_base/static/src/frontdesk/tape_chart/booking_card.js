@@ -1,9 +1,11 @@
 import { Component } from "@odoo/owl";
 import { formatCurrency } from "@web/core/currency";
+import { StaySky } from "../../widgets/sky";
 
 /** Hover card of a tape-chart bar. */
 export class BookingCard extends Component {
     static template = "hotel_base.TapeChartBookingCard";
+    static components = { StaySky };
     static props = {
         bar: Object,
         stateLabel: String,
