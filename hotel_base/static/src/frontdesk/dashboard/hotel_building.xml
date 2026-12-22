@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="hotel_base.RoomTooltip">
+        <div class="o_hms_tip">
+            <b><t t-esc="name"/></b> <span class="o_hms_tip_type" t-esc="type"/>
+            <div class="o_hms_tip_states">
+                <span t-foreach="states" t-as="state" t-key="state_index" class="o_hms_plate" t-att-class="'o_hms_tone_' + state.tone">
+                    <i t-if="state.icon" class="fa" t-att-class="state.icon"/><t t-esc="state.label"/>
+                </span>
+            </div>
+            <div t-foreach="stays" t-as="stay" t-key="stay_index" class="o_hms_tip_stay">
+                <i t-if="stay.vip" class="fa fa-star"/><b t-esc="stay.guest"/><div t-esc="stay.stay"/>
+            </div>
+            <div t-if="due" class="o_hms_tip_due" t-esc="due"/>
+            <div t-foreach="facts" t-as="fact" t-key="fact_index"><i class="fa fa-fw" t-att-class="fact.icon"/> <t t-esc="fact.text"/></div>
+        </div>
+    </t>
+
+    <t t-name="hotel_base.HotelSpaces">
+        <div class="o_hms_arcade">
+            <t t-foreach="spaces" t-as="space" t-key="space.name">
+                <t t-tag="space.url ? 'button' : 'div'" class="o_hms_space" t-on-click="() => space.url and props.onOpenSpace(space)">
+                    <b t-esc="space.name"/><small t-if="space.detail" t-esc="space.detail"/>
+                </t>
+            </t>
+        </div>
+    </t>
+
+    <t t-name="hotel_base.HotelBuilding">
+        <section class="o_hms_estate" t-att-class="{ o_hms_wide: columns > 11 }" aria-label="Rooms floor by floor">
+            <div t-if="storeys.length" class="o_hms_lens">
+                <div class="o_hms_pills" role="group" aria-label="What the windows show">
+                    <button t-foreach="lenses" t-as="lens" t-key="lens.key" t-att-aria-pressed="lens.key === props.lens ? 'true' : 'false'"
+                            t-on-click="() => props.onLens(lens.key)" t-esc="lens.label"/>
+                </div>
+                <div class="o_hms_keys">
+                    <button t-foreach="legendItems" t-as="item" t-key="item.key" t-attf-class="o_hms_tone_{{item.tone}}"
+                            t-att-aria-pressed="item.key === props.legend ? 'true' : 'false'" t-on-click="() => props.onLegend(item)">
+                        <i class="o_hms_lens_key"><i t-if="item.icon" class="fa" t-att-class="item.icon"/></i><t t-esc="item.label"/>
+                    </button>
+                </div>
+            </div>
+            <div class="o_hms_building" t-att-style="style" t-on-keydown="onKeydown">
+                <i class="o_hms_palms"/><i class="o_hms_palms o_hms_palms_right"/>
+                <i class="o_hms_gable"/>
+                <div class="o_hms_roof"><span t-esc="props.house.hotel"/></div>
+                <div t-foreach="storeys" t-as="floor" t-key="floor.id" class="o_hms_storey" t-att-title="floor.name">
+                    <span class="o_hms_quoin" t-esc="shortName(floor)"/>
+                    <div class="o_hms_windows" role="group" t-att-aria-label="floor.name">
+                        <t t-foreach="floor.rooms" t-as="room" t-key="room.id">
+                            <t t-set="plate" t-value="plateOf(room)"/>
+                            <t t-set="info" t-value="summary(room)"/>
+                            <button class="o_hms_window" t-attf-class="o_hms_tone_{{plate.tone}}" t-attf-style="--k: {{picture(room)}}"
+                                    t-att-class="{ o_hms_dimmed: props.highlight and !props.highlight.has(room.id), o_hms_tinted: props.lens !== 'occupancy' }"
+                                    t-att-tabindex="room.id === (props.selectedId or storeys[0].rooms[0].id) ? 0 : -1"
+                                    t-att-aria-pressed="room.id === props.selectedId ? 'true' : 'false'" t-att-aria-label="description(info)" t-att-data-room="room.name"
+                                    data-tooltip-template="hotel_base.RoomTooltip" data-tooltip-delay="120" t-att-data-tooltip-info="info.json"
+                                    t-on-click="() => props.onSelect(room.id)">
+                                <span class="o_hms_plate"><i t-if="plate.icon" class="fa" t-att-class="plate.icon"/><t t-esc="room.name"/><small t-if="plate.code" t-esc="plate.code"/></span>
+                            </button>
+                        </t>
+                    </div>
+                    <span class="o_hms_quoin"/>
+                </div>
+                <div t-if="!storeys.length" class="o_hms_scaffold">
+                    <p><b>The rooms are not set up yet</b>Add floors, room types and rooms, and the hotel appears here.</p>
+                    <t t-slot="empty"/>
+                </div>
+                <div class="o_hms_ground" t-att-title="ground.name">
+                    <t t-call="hotel_base.HotelSpaces"><t t-set="spaces" t-value="ground.left"/></t>
+                    <i class="o_hms_door"/>
+                    <t t-call="hotel_base.HotelSpaces"><t t-set="spaces" t-value="ground.right"/></t>
+                </div>
+                <div class="o_hms_reflection" aria-hidden="true"/>
+            </div>
+        </section>
+    </t>
+</templates>

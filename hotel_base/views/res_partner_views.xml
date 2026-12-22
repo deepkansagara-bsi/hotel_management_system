@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_partner_form_inherit_hotel" model="ir.ui.view">
+        <field name="name">res.partner.form.inherit.hotel</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <div name="button_box" position="inside">
+                <button name="action_view_hotel_bookings" type="object" class="oe_stat_button" icon="fa-bed"
+                        groups="hotel_base.group_hotel_receptionist" invisible="is_company">
+                    <field name="hotel_stay_count" widget="statinfo" string="Bookings"/>
+                </button>
+            </div>
+            <widget name="web_ribbon" position="after">
+                <widget name="web_ribbon" title="Blacklisted" bg_color="text-bg-danger"
+                        groups="hotel_base.group_hotel_receptionist" invisible="not active or not hotel_is_blacklisted"/>
+                <widget name="web_ribbon" title="VIP" bg_color="text-bg-warning"
+                        groups="hotel_base.group_hotel_receptionist" invisible="not active or hotel_is_blacklisted or not hotel_is_vip"/>
+            </widget>
+            <page name="internal_notes" position="before">
+                <page name="hotel_guest" string="Hotel Guest" invisible="is_company"
+                      groups="hotel_base.group_hotel_receptionist">
+                    <div class="alert alert-danger" role="alert" invisible="not hotel_is_blacklisted">
+                        <i class="fa fa-ban me-1"/> Blacklisted: <field name="hotel_blacklist_reason" class="oe_inline"
+                                                                     placeholder="Reason..."/>
+                    </div>
+                    <div class="o_hms_loyalty" name="hotel_loyalty">
+                        <div class="o_hms_loyalty_tier">
+                            <span class="o_hms_loyalty_label">Loyalty tier</span>
+                            <field name="hotel_tier_id" readonly="1" options="{'no_open': True}" nolabel="1"/>
+                        </div>
+                        <dl class="o_hms_loyalty_figures">
+                            <div><dt>Nights</dt><dd><field name="hotel_nights"/></dd></div>
+                            <div><dt>Stays</dt><dd><field name="hotel_stays"/></dd></div>
+                            <div><dt>Spent</dt><dd><field name="hotel_spend" widget="monetary"/></dd></div>
+                        </dl>
+                        <p class="o_hms_loyalty_benefits" invisible="not hotel_tier_benefits">
+                            <i class="fa fa-gift me-2" title="Benefits"/><field name="hotel_tier_benefits" nolabel="1"/>
+                        </p>
+                    </div>
+                    <group>
+                        <group string="Identity">
+                            <field name="hotel_id_type"/>
+                            <field name="hotel_id_number" invisible="not hotel_id_type"/>
+                            <field name="hotel_id_document" invisible="not hotel_id_type"/>
+                            <field name="hotel_nationality_id" options="{'no_create': True}"/>
+                            <field name="hotel_birthdate"/>
+                        </group>
+                        <group string="Travel Documents">
+                            <field name="hotel_passport_number"/>
+                            <field name="hotel_visa_number"/>
+                            <field name="hotel_visa_expiry" invisible="not hotel_visa_number"/>
+                        </group>
+                        <group string="Status">
+                            <field name="hotel_is_vip" widget="boolean_toggle"/>
+                            <field name="hotel_is_blacklisted" widget="boolean_toggle"/>
+                        </group>
+                    </group>
+                    <label for="hotel_preferences"/>
+                    <field name="hotel_preferences" placeholder="e.g. High floor, feather-free pillows, late breakfast..."/>
+                </page>
+            </page>
+        </field>
+    </record>
+
+    <record id="view_res_partner_filter_inherit_hotel" model="ir.ui.view">
+        <field name="name">res.partner.search.inherit.hotel</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_res_partner_filter"/>
+        <field name="arch" type="xml">
+            <field name="email" position="after">
+                <field name="hotel_id_number" string="ID / Passport"
+                       filter_domain="['|', ('hotel_id_number', 'ilike', self), ('hotel_passport_number', 'ilike', self)]"/>
+                <field name="hotel_tier_id"/>
+            </field>
+            <filter name="type_company" position="after">
+                <separator/>
+                <filter name="hotel_vip" string="VIP Guests" domain="[('hotel_is_vip', '=', True)]"/>
+                <filter name="hotel_blacklisted" string="Blacklisted" domain="[('hotel_is_blacklisted', '=', True)]"/>
+            </filter>
+        </field>
+    </record>
+
+    <record id="hotel_guest_view_list" model="ir.ui.view">
+        <field name="name">res.partner.hotel.guest.list</field>
+        <field name="model">res.partner</field>
+        <field name="priority">100</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="hotel_is_blacklisted" column_invisible="1"/>
+                <field name="phone" column_invisible="1"/>
+                <field name="hotel_is_vip" column_invisible="1"/>
+                <field name="name" string="Guest" widget="hotel_identity" decoration-danger="hotel_is_blacklisted"
+                       options="{'image': 'avatar_128', 'sub': ['phone'], 'star': 'hotel_is_vip'}"/>
+                <field name="email"/>
+                <field name="hotel_nationality_id"/>
+                <field name="hotel_id_type" optional="show"/>
+                <field name="hotel_id_number" optional="show"/>
+                <field name="hotel_preferences" optional="hide"/>
+                <field name="hotel_blacklist_reason" optional="hide"/>
+                <field name="hotel_tier_id" widget="badge"/>
+                <field name="hotel_nights" string="Nights"/>
+                <field name="hotel_stays" optional="show"/>
+                <field name="hotel_spend" optional="hide" sum="Total"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hotel_guest_view_kanban" model="ir.ui.view">
+        <field name="name">res.partner.hotel.guest.kanban</field>
+        <field name="model">res.partner</field>
+        <field name="priority">100</field>
+        <field name="arch" type="xml">
+            <kanban sample="1">
+                <field name="hotel_is_vip"/>
+                <field name="hotel_is_blacklisted"/>
+                <field name="hotel_nationality_id"/>
+                <templates>
+                    <t t-name="card" class="p-0">
+                        <div class="o_hms_kcard">
+                            <field name="name" widget="hotel_identity" options="{'image': 'avatar_128', 'sub': ['hotel_nationality_id'], 'star': 'hotel_is_vip'}"/>
+                            <span t-if="record.hotel_is_blacklisted.raw_value" class="text-danger small">
+                                <i class="fa fa-ban me-1"/>Blacklisted <field name="hotel_blacklist_reason"/>
+                            </span>
+                            <span t-if="record.phone.raw_value"><i class="fa fa-phone o_hms_muted me-2" title="Phone"/><field name="phone"/></span>
+                            <span t-if="record.email.raw_value" class="text-truncate"><i class="fa fa-envelope-o o_hms_muted me-2" title="Email"/><field name="email"/></span>
+                            <span t-if="record.hotel_preferences.raw_value" class="o_hms_muted text-truncate"><i class="fa fa-heart-o me-2" title="Preferences"/><field name="hotel_preferences"/></span>
+                        </div>
+                        <footer>
+                            <field name="hotel_tier_id" widget="badge"/>
+                            <span class="o_hms_muted"><i class="fa fa-moon-o me-1" title="Nights stayed"/><field name="hotel_nights"/> nights</span>
+                            <field name="activity_ids" widget="kanban_activity" class="ms-auto"/>
+                        </footer>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <!-- The contact form with the hotel profile first -->
+    <record id="hotel_guest_view_form" model="ir.ui.view">
+        <field name="name">res.partner.hotel.guest.form</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="mode">primary</field>
+        <field name="priority">100</field>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook/page[1]" position="before">
+                <page name="hotel_guest" position="move"/>
+            </xpath>
+            <xpath expr="//notebook/page[@autofocus]" position="attributes">
+                <attribute name="autofocus"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="action_hotel_guest" model="ir.actions.act_window">
+        <field name="name">Guests</field>
+        <field name="res_model">res.partner</field>
+        <field name="view_mode">list,kanban,form</field>
+        <field name="context">{'search_default_type_person': 1, 'default_is_company': False}</field>
+        <field name="view_ids" eval="[Command.clear(),
+            Command.create({'view_mode': 'list', 'view_id': ref('hotel_guest_view_list')}),
+            Command.create({'view_mode': 'kanban', 'view_id': ref('hotel_guest_view_kanban')}),
+            Command.create({'view_mode': 'form', 'view_id': ref('hotel_guest_view_form')})]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Add your first guest</p>
+            <p>Keep ID, nationality, passport and visa details, VIP status and preferences in one profile.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_hotel_guests" name="Guests" parent="menu_hotel_root" action="action_hotel_guest" sequence="40"
+              groups="group_hotel_receptionist"/>
+</odoo>

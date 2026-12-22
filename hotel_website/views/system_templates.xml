@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Sign-in, sign-up and password pages: the hotel beside the form. Each page sets its own words and picture. -->
+    <template id="login_layout" inherit_id="website.login_layout" name="Hotel: sign-in pages">
+        <xpath expr="//div[hasclass('oe_website_login_container')]" position="replace">
+            <t t-set="hw_overlay" t-value="True"/>
+            <div id="wrap" class="hw hw-auth">
+                <div class="hw-auth__scene">
+                    <img t-att-src="website.hotel_picture(hw_auth_picture or 'hotel-door')" alt="" fetchpriority="high"/>
+                    <p class="hw-auth__place"><span t-out="res_company.name"/><small t-if="res_company.city" t-out="res_company.city"/></p>
+                </div>
+                <div class="hw-auth__side">
+                    <div class="hw-auth__card">
+                        <h1><t t-if="hw_auth_title" t-out="hw_auth_title"/><t t-else="">Welcome back</t></h1>
+                        <p class="hw-auth__lead"><t t-if="hw_auth_text" t-out="hw_auth_text"/><t t-else="">Sign in to see your bookings, bills and details.</t></p>
+                        <div class="oe_website_login_container" t-out="0"/>
+                    </div>
+                </div>
+            </div>
+        </xpath>
+    </template>
+    <template id="signup" inherit_id="auth_signup.signup" name="Hotel: sign-up words">
+        <xpath expr="//t[@t-call='web.login_layout']" position="inside">
+            <t t-set="hw_auth_title">Create your account</t>
+            <t t-set="hw_auth_text">Keep every booking, bill and receipt in one place, and book faster next time.</t>
+            <t t-set="hw_auth_picture" t-value="'reception'"/>
+        </xpath>
+    </template>
+    <template id="reset_password" inherit_id="auth_signup.reset_password" name="Hotel: password words">
+        <xpath expr="//t[@t-call='web.login_layout']" position="inside">
+            <t t-if="token and not invalid_token" t-set="hw_auth_title">Choose a new password</t>
+            <t t-else="" t-set="hw_auth_title">Reset your password</t>
+            <t t-set="hw_auth_text">We will email you a link to choose a new one.</t>
+            <t t-set="hw_auth_picture" t-value="'lobby'"/>
+        </xpath>
+        <!-- The same answer whether or not an account exists for the login -->
+        <xpath expr="//p[hasclass('alert-success')]/t[@t-esc='message']" position="replace">
+            <t t-if="not token">If an account exists for this login, we have emailed it instructions to choose a new password.</t>
+            <t t-else="" t-esc="message"/>
+        </xpath>
+    </template>
+
+    <!-- Payment status (while a payment is processed) -->
+    <template id="payment_status" inherit_id="payment.payment_status" name="Hotel: payment status">
+        <xpath expr="//div[hasclass('wrap')]" position="attributes">
+            <attribute name="id">wrap</attribute>
+            <attribute name="class">wrap hw hw--book</attribute>
+        </xpath>
+        <xpath expr="//div[hasclass('wrap')]" position="before">
+            <t t-set="hw_overlay" t-value="True"/>
+        </xpath>
+        <xpath expr="//div[hasclass('wrap')]/div[hasclass('container')]" position="attributes">
+            <attribute name="class">hw-wrap--narrow</attribute>
+        </xpath>
+        <xpath expr="//div[hasclass('justify-content-center')]" position="replace">
+            <header class="hw-page-head"><h1>Your payment</h1></header>
+            <div class="hw-sheet hw-paystate">
+                <div t-if="payment_not_found">
+                    <h2 class="h3">Your payment is on its way</h2>
+                    <p>You will receive an email confirming it within a few minutes. If it does not come, please contact us.</p>
+                </div>
+                <div t-else="" name="o_payment_status">
+                    <t t-call="payment.state_header"><t t-set="is_processing" t-value="True"/></t>
+                    <dl class="hw-dl">
+                        <dt>Amount</dt><dd class="hw-num"><span t-out="tx.amount" t-options="{'widget': 'monetary', 'display_currency': tx.currency_id}"/></dd>
+                        <dt>Reference</dt><dd class="hw-num" t-out="tx.reference"/>
+                    </dl>
+                </div>
+            </div>
+        </xpath>
+    </template>
+
+    <!-- Error pages -->
+    <template id="page_404" inherit_id="http_routing.404" name="Hotel: page not found">
+        <xpath expr="//div[@id='wrap']" position="before">
+            <t t-set="hw_overlay" t-value="True"/>
+        </xpath>
+        <xpath expr="//div[@id='wrap']" position="attributes">
+            <attribute name="class">hw hw-lost</attribute>
+        </xpath>
+        <xpath expr="//section[hasclass('s_text_image')]" position="replace">
+            <section class="hw-lost__body">
+                <img t-att-src="website.hotel_picture('hotel-dusk')" alt="" class="hw-lost__picture"/>
+                <div class="hw-wrap">
+                    <p class="hw-lost__code" aria-hidden="true">404</p>
+                    <h1>We can't find this page</h1>
+                    <p class="hw-lead">The link may be old, or the page has moved. Everything else is where you left it.</p>
+                    <div class="hw-actions">
+                        <a href="/" class="btn btn-primary hw-go">Back to the hotel</a>
+                        <a href="/rooms" class="hw-link">See the rooms</a>
+                        <a href="/my-booking" class="hw-link">Find my booking</a>
+                    </div>
+                </div>
+            </section>
+        </xpath>
+    </template>
+    <template id="page_403" inherit_id="http_routing.403" name="Hotel: page not allowed">
+        <xpath expr="//div[@id='wrap']" position="attributes">
+            <attribute name="class">hw hw-error</attribute>
+        </xpath>
+        <xpath expr="//h1" position="replace"><h1>This page is private</h1></xpath>
+        <xpath expr="//h1/following-sibling::p" position="replace">
+            <p class="hw-lead">Sign in with the account that can see it, or go back to the hotel.</p>
+            <div class="hw-actions"><a href="/" class="btn btn-primary">Back to the hotel</a><a t-if="request.env.user._is_public()" href="/web/login" class="hw-link">Sign in</a></div>
+        </xpath>
+    </template>
+    <!-- No variables, no assets: the database may be down while this renders -->
+    <template id="page_500" inherit_id="http_routing.500" name="Hotel: server error">
+        <xpath expr="//style" position="replace">
+            <style>
+                html { font-size: 16px; }
+                body { margin: 0; min-height: 100vh; color: #f7f1fb; font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+                    background: radial-gradient(60rem 40rem at 100% 0, rgba(150, 62, 130, .45), transparent 70%), radial-gradient(50rem 40rem at 0 100%, rgba(74, 71, 180, .5), transparent 70%), #0e1440; }
+                header .navbar { background: none !important; padding: 1.5rem 0; }
+                header .nav-link { color: #ffc27a !important; font-weight: 600; }
+                #error_message { padding: 12vh 0 2rem; }
+                #error_message h2 { font-size: clamp(2rem, 5vw, 3.6rem); font-weight: 600; letter-spacing: -.02em; }
+                #error_message h2 span { display: block; margin-top: 1rem; font-size: 1.1rem; font-weight: 400; letter-spacing: 0; color: #c6bfe0; }
+                #error_message p { font-size: 1.15rem; color: #c6bfe0; max-width: 36rem; }
+                .card { color: #16123a; border-radius: 1rem; }
+                a { color: #ffc27a; }
+            </style>
+        </xpath>
+        <xpath expr="//div[@id='error_message']/h2" position="replace">
+            <h2 class="container mt32">Something went wrong on our side<span>Error <t t-esc="status_code"/>: <t t-esc="status_message"/></span></h2>
+            <p class="container">Please try again in a moment. If it keeps happening, call or email the hotel.</p>
+        </xpath>
+    </template>
+
+    <!-- "Thank you" after the contact form: the hotel's own details instead of Odoo's sample address -->
+    <template id="contactus_thanks" inherit_id="website.contactus_thanks_ir_ui_view" name="Hotel: message sent">
+        <xpath expr="//div[@id='wrap']" position="before">
+            <t t-set="hw_overlay" t-value="True"/>
+        </xpath>
+        <xpath expr="//div[@id='wrap']" position="attributes">
+            <attribute name="class">hw hw--book</attribute>
+        </xpath>
+        <xpath expr="//section" position="replace">
+            <div class="hw-wrap--narrow">
+                <div class="hw-sheet hw-done">
+                    <span class="hw-done__mark"><t t-call="hotel_website.icon" icon.f="check"/></span>
+                    <h1>Thank you, your message is with us</h1>
+                    <p class="hw-lead">The front desk will answer by email as soon as it can.</p>
+                    <dl class="hw-dl">
+                        <t t-if="res_company.phone"><dt>Phone</dt><dd><a t-attf-href="tel:{{res_company.phone}}" t-out="res_company.phone"/></dd></t>
+                        <t t-if="res_company.email"><dt>Email</dt><dd><a t-attf-href="mailto:{{res_company.email}}" t-out="res_company.email"/></dd></t>
+                        <dt>Address</dt><dd t-out="', '.join(filter(None, [res_company.street, res_company.city, res_company.country_id.name]))"/>
+                    </dl>
+                    <div class="hw-actions"><a href="/" class="btn btn-primary hw-go">Back to the hotel</a><a href="/my-booking" class="hw-link">Find my booking</a></div>
+                </div>
+            </div>
+        </xpath>
+    </template>
+</odoo>

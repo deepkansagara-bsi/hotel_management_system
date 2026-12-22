@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="hotel_base.RateCalendar">
+        <div class="o_action o_hms_rates">
+            <Layout display="{ controlPanel: {} }">
+                <t t-set="data" t-value="state.data"/>
+                <div class="o_hms_rc">
+                    <header class="o_hms_rc_band">
+                        <div class="o_hms_rc_intro">
+                            <p class="o_hms_eyebrow">Rates that follow demand</p>
+                            <h1 t-esc="title"/>
+                            <p class="o_hms_rc_lead">Price of a one-night stay arriving that night, before taxes, with the rate plan's demand steps. Select nights to set a minimum stay or close them to arrival or departure.</p>
+                        </div>
+                        <div class="o_hms_rc_controls">
+                            <label class="o_hms_rc_plan">
+                                <span>Rate plan</span>
+                                <select class="o_input" t-on-change="setPricelist">
+                                    <option t-foreach="data.pricelists" t-as="plan" t-key="plan.id" t-att-value="plan.id"
+                                            t-att-selected="plan.id === state.pricelistId" t-esc="plan.name"/>
+                                </select>
+                            </label>
+                            <div class="o_hms_rc_nav" role="group" aria-label="Dates">
+                                <button class="o_hms_rc_btn" title="Earlier" aria-label="Earlier" t-on-click="() => this.shift(-1)"><i class="oi oi-chevron-left"/></button>
+                                <button class="o_hms_rc_btn" t-on-click="() => this.shift(0)">Today</button>
+                                <button class="o_hms_rc_btn" title="Later" aria-label="Later" t-on-click="() => this.shift(1)"><i class="oi oi-chevron-right"/></button>
+                                <div class="o_hms_rc_date"><DateTimeInput value="state.start" type="'date'" onChange.bind="setStart"/></div>
+                            </div>
+                            <div class="o_hms_rc_nav" role="group" aria-label="Nights shown">
+                                <button t-foreach="ranges" t-as="range" t-key="range" class="o_hms_rc_btn"
+                                        t-att-aria-pressed="state.days === range ? 'true' : 'false'" t-on-click="() => this.setRange(range)">
+                                    <t t-esc="range"/> nights
+                                </button>
+                            </div>
+                        </div>
+                        <div class="o_hms_rc_steps">
+                            <span class="o_hms_rc_steps_label"><i class="fa fa-line-chart"/>Demand steps</span>
+                            <span t-foreach="data.steps" t-as="step" t-key="step.id" class="o_hms_rc_step" t-att-class="'o_hms_rc_step_' + step.kind" t-esc="step.name"/>
+                            <span t-if="!data.steps.length" class="o_hms_rc_step o_hms_rc_step_none">None: the price follows the season and the weekday only</span>
+                            <button t-if="data.can_edit and state.pricelistId" class="o_hms_rc_link" t-on-click="openRatePlan">Edit the rate plan<i class="oi oi-arrow-right"/></button>
+                        </div>
+                    </header>
+
+                    <div class="o_hms_rc_body" t-att-class="{ o_hms_rc_editing: selection }">
+                        <div class="o_hms_rc_scroll" role="grid" aria-label="Rate calendar" aria-multiselectable="true"
+                             t-attf-style="--rc-days: {{ data.dates.length }}">
+                            <div class="o_hms_rc_row o_hms_rc_head" role="row">
+                                <div class="o_hms_rc_type" role="columnheader">
+                                    <span>Room type</span>
+                                    <small>Hotel booked</small>
+                                </div>
+                                <div t-foreach="days" t-as="day" t-key="day.date" role="columnheader" class="o_hms_rc_day"
+                                     t-att-class="{ o_hms_rc_weekend: day.weekend, o_hms_rc_today: day.today }">
+                                    <span t-esc="day.weekday"/>
+                                    <strong t-esc="day.number"/>
+                                    <small t-esc="day.month"/>
+                                    <i class="o_hms_rc_house" t-att-title="day.house + '% of the hotel booked'"><t t-esc="day.house"/>%</i>
+                                </div>
+                            </div>
+                            <div t-foreach="data.rows" t-as="row" t-key="row.id" class="o_hms_rc_row" role="row">
+                                <div class="o_hms_rc_type" role="rowheader">
+                                    <span t-esc="row.name"/>
+                                    <small><t t-esc="row.rooms"/> rooms</small>
+                                </div>
+                                <button t-foreach="row.cells" t-as="cell" t-key="cell.date" type="button" role="gridcell"
+                                        class="o_hms_rc_cell" t-att-class="{
+                                            o_hms_rc_weekend: days[cell_index].weekend, o_hms_rc_today: days[cell_index].today,
+                                            o_hms_rc_selected: isSelected(row_index, cell_index), o_hms_rc_locked: !data.can_edit,
+                                        }"
+                                        t-att-aria-selected="isSelected(row_index, cell_index) ? 'true' : 'false'"
+                                        t-att-aria-label="cellLabel(row, cell)"
+                                        t-on-pointerdown="(ev) => this.onPointerDown(ev, row_index, cell_index)"
+                                        t-on-pointerenter="() => this.onPointerEnter(row_index, cell_index)"
+                                        t-on-keydown="(ev) => this.onKeydown(ev, row_index, cell_index)">
+                                    <strong class="o_hms_rc_price" t-esc="money(cell.price)"/>
+                                    <span t-if="change(cell)" class="o_hms_rc_change" t-att-class="{ o_down: cell.price &lt; cell.base }" t-esc="change(cell)"/>
+                                    <span class="o_hms_rc_rules">
+                                        <b t-if="cell.min_stay > 1" class="o_hms_rc_rule" title="Minimum stay for arrivals"><t t-esc="cell.min_stay"/>+ nights</b>
+                                        <b t-if="cell.closed_arrival" class="o_hms_rc_rule o_hms_rc_closed" title="Closed to arrival"><i class="fa fa-sign-in"/>No arrival</b>
+                                        <b t-if="cell.closed_departure" class="o_hms_rc_rule o_hms_rc_closed" title="Closed to departure"><i class="fa fa-sign-out"/>No departure</b>
+                                    </span>
+                                    <span class="o_hms_rc_occ" t-attf-class="o_hms_rc_{{ level(cell) }}"><i t-attf-style="width: {{ cell.occupancy }}%"/><small><t t-esc="cell.occupancy"/>%</small></span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <aside t-if="selection" class="o_hms_rc_editor" aria-label="Stay rules for the selection">
+                            <t t-set="label" t-value="selectionLabel"/>
+                            <p class="o_hms_eyebrow">Stay rules</p>
+                            <h2 t-esc="label.dates"/>
+                            <p class="o_hms_rc_for"><t t-esc="label.types"/> · <t t-esc="label.nights"/> night(s) selected</p>
+                            <div class="o_hms_rc_field">
+                                <span>Minimum stay for arrivals</span>
+                                <div class="o_hms_stepper">
+                                    <button class="btn btn-light" aria-label="Fewer nights" t-att-disabled="state.editor.minStay &lt;= 1" t-on-click="() => this.stepMinStay(-1)">−</button>
+                                    <span><t t-esc="state.editor.minStay"/> <t t-if="state.editor.minStay === 1">night (no rule)</t><t t-else="">nights</t></span>
+                                    <button class="btn btn-light" aria-label="More nights" t-on-click="() => this.stepMinStay(1)">+</button>
+                                </div>
+                            </div>
+                            <label class="o_hms_rc_toggle">
+                                <input type="checkbox" t-model="state.editor.closedArrival"/>
+                                <span><b>Closed to arrival</b><small>No stay may start on these nights.</small></span>
+                            </label>
+                            <label class="o_hms_rc_toggle">
+                                <input type="checkbox" t-model="state.editor.closedDeparture"/>
+                                <span><b>Closed to departure</b><small>No stay may end on these days.</small></span>
+                            </label>
+                            <p class="o_hms_rc_hint">The website, the walk-in screen and booking confirmation refuse stays that break these rules. A manager can override them on a booking.</p>
+                            <div class="o_hms_rc_actions">
+                                <button class="o_hms_rc_apply" t-att-disabled="state.saving" t-on-click="() => this.apply()"><i class="fa fa-check"/>Save rules</button>
+                                <button class="o_hms_rc_btn" t-att-disabled="state.saving" t-on-click="() => this.apply(true)">Clear rules</button>
+                                <button class="o_hms_rc_link" t-on-click="clearSelection">Cancel</button>
+                            </div>
+                        </aside>
+                    </div>
+
+                    <footer class="o_hms_rc_legend" aria-label="Legend">
+                        <span><i class="o_hms_rc_swatch o_hms_rc_low"/>Under 60% booked</span>
+                        <span><i class="o_hms_rc_swatch o_hms_rc_mid"/>60 to 84%</span>
+                        <span><i class="o_hms_rc_swatch o_hms_rc_high"/>85% and more</span>
+                        <span><b class="o_hms_rc_rule">3+ nights</b>Minimum stay</span>
+                        <span><b class="o_hms_rc_rule o_hms_rc_closed"><i class="fa fa-sign-in"/>No arrival</b>Closed to arrival or departure</span>
+                        <span t-if="data.can_edit"><i class="fa fa-hand-pointer-o"/>Drag or shift-click to select several nights and room types</span>
+                    </footer>
+                </div>
+            </Layout>
+        </div>
+    </t>
+</templates>

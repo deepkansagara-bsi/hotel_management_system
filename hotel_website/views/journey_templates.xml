@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Home page: a guest's whole stay. Twelve pictures with text. Closed it is one picture and a button;
+         opened, static/src/js/journey.js tells the stay in live 3D as the visitor scrolls.
+         Room, floor, price and tax come from the hotel's own records, the guest is an example. ``room_types``, ``stay`` -->
+    <template id="journey">
+        <t t-set="kinds" t-value="room_types.filtered('room_ids').sorted('list_price')"/>
+        <!-- The film is set in a room with one large bed: the best of those that is not a suite -->
+        <t t-set="kind" t-value="(kinds.filtered(lambda kind: kind.bed_type != 'twin' and kind.size_sqm &lt; 45) or kinds)[-1:]"/>
+        <t t-set="floors" t-value="room_types.room_ids.floor_id.sorted(lambda floor: (floor.sequence, floor.id))"/>
+        <t t-set="room" t-value="kind.room_ids.sorted(lambda r: (r.floor_id.sequence, r.name))[-1:]"/>
+        <section t-if="room" class="hw-section hw-journey" data-name="Your stay, start to finish" t-att-data-scenes="scenes"
+                 t-att-data-sign="website.name" t-att-data-place="hotel_company.partner_id.city" t-att-data-room="room.name"
+                 t-att-data-rooms="','.join((room.floor_id.room_ids - room)[:4].mapped('name'))"
+                 t-att-data-floor="floors.ids.index(room.floor_id.id) + 1 if room.floor_id in floors else 1" t-att-data-floors="len(floors) or 1"
+                 t-att-data-bed="kind.bed_type" t-att-data-size="kind.size_sqm">
+            <t t-set="nights" t-value="2"/>
+            <t t-set="company" t-value="kind.company_id"/>
+            <t t-set="has_pos" t-value="'pos_charge_amount' in env['hotel.booking']._fields"/>
+            <t t-set="has_tasks" t-value="'hotel.housekeeping.task' in env"/>
+            <t t-set="stay_bill" t-value="kind.product_id.taxes_id.compute_all(kind.list_price, company.currency_id, nights)"/>
+            <t t-set="dinner_bill" t-value="company.account_sale_tax_id.compute_all(max(round(kind.list_price * 0.15), 1), company.currency_id)"/>
+            <t t-set="breakfast_bill" t-value="company.account_sale_tax_id.compute_all(max(round(kind.list_price * 0.08), 1), company.currency_id)"/>
+            <t t-set="bills" t-value="(stay_bill, dinner_bill, breakfast_bill)"/>
+            <t t-set="tax" t-value="sum(bill['total_included'] - bill['total_excluded'] for bill in bills)"/>
+            <t t-set="total" t-value="sum(bill['total_included'] for bill in bills)"/>
+            <t t-set="reference" t-value="'BK/%s/00042' % datetime.date.today().year"/>
+            <div class="hw-journey__wrap">
+                <div class="row align-items-end mb-4 hw-rise">
+                    <div class="col-lg-7"><h2>Follow one guest from the car to the goodbye</h2></div>
+                    <div class="col-lg-5"><p class="hw-lead mb-0">Twelve scenes over three days, and what the hotel's software does in each.</p></div>
+                </div>
+                <div class="hw-journey__intro">
+                    <img src="/hotel_website/static/src/img/journey/1.webp" alt="A car stops in front of the lantern-lit entrance" loading="lazy" width="1280" height="720"/>
+                    <button class="hw-journey__open btn btn-primary hw-go" type="button" aria-expanded="false" aria-controls="hw-stay">See a stay, step by step</button>
+                </div>
+                <div class="hw-journey__track" id="hw-stay">
+                    <div class="hw-journey__pin">
+                        <div class="hw-journey__screen">
+                            <canvas tabindex="0" role="img" aria-label="A hotel stay in 3D that moves as you scroll. The text beside it tells the same story. Use the arrow keys to look around."/>
+                            <p class="hw-journey__clock"/>
+                            <p class="hw-journey__wait" role="status" hidden="hidden">Getting the story ready</p>
+                        </div>
+                        <ol class="hw-journey__steps">
+                            <t t-call="hotel_website.journey_step" number="1" title.translate="Arrive" tag.translate="Front desk" alt.translate="A dark saloon car stops between two pools in front of the lantern-lit entrance" text.translate="Your car stops between the lanterns and the doors slide open. The desk is straight ahead.">
+                                <dt>Screen open</dt><dd>Walk-in</dd>
+                                <dt>Stay asked for</dt><dd>Today, <t t-out="nights"/> nights</dd>
+                                <dt>Answer</dt><dd>Free rooms with live prices</dd>
+                            </t>
+                            <t t-call="hotel_website.journey_step" number="2" title.translate="Book at reception" tag.translate="Confirmed" alt.translate="The receptionist greets the guest with folded hands across the marble desk" text.translate="No booking needed. The desk finds a free room, tells you the price and gives you the key card.">
+                                <dt>Booking</dt><dd t-out="reference"/>
+                                <dt>Room</dt><dd><t t-out="room.name"/>, <t t-out="kind.name"/></dd>
+                                <dt>Price</dt><dd><t t-out="nights"/> nights at <t t-out="stay.money(kind.list_price)"/></dd>
+                                <dt>Confirmation</dt><dd>Sent by email</dd>
+                            </t>
+                            <t t-call="hotel_website.journey_step" number="3" title.translate="Bags" tag.translate="ID recorded" alt.translate="The bellhop lifts the suitcase on to a brass luggage trolley" text.translate="The bellhop takes your suitcase and leads the way. You carry nothing.">
+                                <dt>Guest</dt><dd>Maya Fernandes</dd>
+                                <dt>ID</dt><dd>Passport, number on file</dd>
+                                <dt>Check-in</dt><dd>Allowed only with an ID number</dd>
+                            </t>
+                            <t t-call="hotel_website.journey_step" number="4" title.translate="Lift" tag.translate="Room held" alt.translate="Guest and bellhop ride up in a mirrored lift with lit onyx walls" text.translate="Brass doors, onyx walls, and up to your floor with the bags beside you.">
+                                <dt>Room calendar</dt><dd><t t-out="room.name"/>, <t t-out="nights"/> nights</dd>
+                                <dt>Other bookings</dt><dd>Cannot take this room</dd>
+                                <dt>Housekeeping</dt><dd>Clean</dd>
+                            </t>
+                            <t t-call="hotel_website.journey_step" number="5" title.translate="Your room" tag.translate="Checked In" alt.translate="The door of the room stands open and the guest walks in" text.translate="Hold the card to the door and the lights come on. Your suitcase is set down, and check-in is complete.">
+                                <dt>Booking</dt><dd t-out="reference"/>
+                                <dt>Room <t t-out="room.name"/></dt><dd>Occupied</dd>
+                                <dt>Night charge</dt><dd>Added every night</dd>
+                            </t>
+                            <t t-call="hotel_website.journey_step" number="6" title.translate="Sea view" tag.translate="In house" alt.translate="The guest stands at the balcony rail and watches the sun go down over the bay" text.translate="Step out on the balcony as the sun goes down. There is nothing left to arrange.">
+                                <dt>Front desk</dt><dd>Maya Fernandes, in house</dd>
+                                <dt>Departure</dt><dd>In <t t-out="nights"/> nights</dd>
+                                <dt>Her booking page</dt><dd>Stay, bill and documents</dd>
+                            </t>
+                            <t t-call="hotel_website.journey_step" number="7" title.translate="Dinner" tag.translate="On the room" alt.translate="The guest is served at a table by the arch, with the moonlit sea behind her" text.translate="Your table is by the arch, with the sea behind you. Dinner goes on the room bill, so there is nothing to pay now.">
+                                <dt t-if="has_pos">Restaurant till</dt><dt t-else="">Added by</dt><dd><t t-if="has_pos">Charge to room <t t-out="room.name"/></t><t t-else="">The front desk</t></dd>
+                                <dt>Dinner</dt><dd t-out="stay.money(dinner_bill['total_excluded'])"/>
+                                <dt>With tax</dt><dd t-out="stay.money(dinner_bill['total_included'], exact=True)"/>
+                            </t>
+                            <t t-call="hotel_website.journey_step" number="8" title.translate="Night" tag.translate="Night audit" alt.translate="The moon stands over the bay and lights a path across the water" text.translate="Two nights pass over the bay. While you sleep, the hotel closes each day by itself.">
+                                <dt>Room nights</dt><dd><t t-out="nights"/> on the bill</dd>
+                                <dt>No-shows</dt><dd>Marked</dd>
+                                <dt>Expired holds</dt><dd>Released</dd>
+                            </t>
+                            <t t-call="hotel_website.journey_step" number="9" title.translate="Breakfast" tag.translate="On the room" alt.translate="A waiter lifts the silver cover from breakfast in the room, with the morning sky outside" text.translate="Call down and breakfast comes to your door. It goes on the same bill.">
+                                <dt>Ordered</dt><dd>By telephone</dd>
+                                <t t-if="has_pos"><dt>Or online</dt><dd>Code in the room</dd></t>
+                                <dt>Breakfast</dt><dd t-out="stay.money(breakfast_bill['total_excluded'])"/>
+                                <dt>With tax</dt><dd t-out="stay.money(breakfast_bill['total_included'], exact=True)"/>
+                            </t>
+                            <t t-call="hotel_website.journey_step" number="10" title.translate="Check out" tag.translate="Checked Out" alt.translate="The guest settles the bill at the desk, the suitcase packed beside her" text.translate="One bill for everything: the room, dinner and breakfast. You pay once and leave.">
+                                <dt>Room, <t t-out="nights"/> nights</dt><dd t-out="stay.money(stay_bill['total_excluded'], exact=True)"/>
+                                <dt>Dinner</dt><dd t-out="stay.money(dinner_bill['total_excluded'], exact=True)"/>
+                                <dt>Breakfast</dt><dd t-out="stay.money(breakfast_bill['total_excluded'], exact=True)"/>
+                                <t t-if="tax"><dt>Tax</dt><dd t-out="stay.money(tax, exact=True)"/></t>
+                                <dt class="is-total">Paid</dt><dd class="is-total" t-out="stay.money(total, exact=True)"/>
+                                <dt>Invoice</dt><dd>Posted</dd>
+                            </t>
+                            <t t-call="hotel_website.journey_step" number="11" title.translate="Goodbye" tag.translate="Thank you" alt.translate="The bellhop and the receptionist wave from the porch as the car leaves at dawn" text.translate="Your car is at the door and the team waves you off. A thank-you email is already on its way.">
+                                <dt>Thank-you email</dt><dd>Sent at check-out</dd>
+                                <dt>Review</dt><dd>One link in the email</dd>
+                                <dt>Guest record</dt><dd>Kept for the next stay</dd>
+                            </t>
+                            <t t-call="hotel_website.journey_step" number="12" title.translate="Ready again" tag.translate="Available" alt.translate="The housekeeper smooths the bed for the next guest" text.translate="The bed is made and the door closes. The room can be booked again. The next stay could be yours." link="'/book'">
+                                <t t-if="has_tasks"><dt>Cleaning task</dt><dd>Done</dd><dt>Second look</dt><dd>Inspected</dd></t>
+                                <dt>Room <t t-out="room.name"/></dt><dd>Free to book</dd>
+                            </t>
+                        </ol>
+                        <div class="hw-journey__bar">
+                            <div class="hw-journey__rail" role="group" aria-label="Scenes">
+                                <button type="button"><span aria-hidden="true">1</span><em>Arrive</em></button>
+                                <button type="button"><span aria-hidden="true">2</span><em>Book</em></button>
+                                <button type="button"><span aria-hidden="true">3</span><em>Bags</em></button>
+                                <button type="button"><span aria-hidden="true">4</span><em>Lift</em></button>
+                                <button type="button"><span aria-hidden="true">5</span><em>Your room</em></button>
+                                <button type="button"><span aria-hidden="true">6</span><em>Sea view</em></button>
+                                <button type="button"><span aria-hidden="true">7</span><em>Dinner</em></button>
+                                <button type="button"><span aria-hidden="true">8</span><em>Night</em></button>
+                                <button type="button"><span aria-hidden="true">9</span><em>Breakfast</em></button>
+                                <button type="button"><span aria-hidden="true">10</span><em>Check out</em></button>
+                                <button type="button"><span aria-hidden="true">11</span><em>Goodbye</em></button>
+                                <button type="button"><span aria-hidden="true">12</span><em>Ready again</em></button>
+                            </div>
+                            <button type="button" class="hw-journey__close">Close</button>
+                            <p class="hw-journey__hint">Scroll to move through the stay. Drag the picture to look around.</p>
+                            <p class="visually-hidden hw-journey__now" role="status"/>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </template>
+
+    <!-- ``number``, ``title``, ``tag``, ``alt``, ``text``, ``link`` to book; the body holds the rows of the card -->
+    <template id="journey_step">
+        <li class="hw-step">
+            <img t-attf-src="/hotel_website/static/src/img/journey/{{number}}.webp" t-att-alt="alt" loading="lazy" width="1280" height="720"/>
+            <div class="hw-step__text">
+                <h3><span t-out="number" aria-hidden="true"/><t t-out="title"/></h3>
+                <p t-out="text"/>
+                <a t-if="link" t-att-href="link" class="btn btn-primary hw-go mt-3">Book a room</a>
+            </div>
+            <div class="hw-step__card">
+                <p><span>In the system</span><span class="hw-tag hw-tag--now" t-out="tag"/></p>
+                <dl class="hw-num"><t t-out="0"/></dl>
+            </div>
+        </li>
+    </template>
+</odoo>

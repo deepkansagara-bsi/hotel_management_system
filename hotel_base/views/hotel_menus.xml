@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_hotel_root" name="Hotel" web_icon="hotel_base,static/description/icon.png"
+              groups="group_hotel_receptionist" sequence="20"/>
+    <menuitem id="menu_hotel_frontdesk" name="Front Desk" parent="menu_hotel_root" sequence="10"/>
+    <menuitem id="menu_hotel_reservations" name="Reservations" parent="menu_hotel_root" sequence="20"/>
+    <menuitem id="menu_hotel_reporting" name="Reporting" parent="menu_hotel_root" sequence="80"
+              groups="group_hotel_manager"/>
+    <menuitem id="menu_hotel_config" name="Configuration" parent="menu_hotel_root" sequence="100"
+              groups="group_hotel_manager"/>
+
+    <!-- Hotel staff work in the Hotel app: other apps are for their own administrators. -->
+    <record id="base.menu_management" model="ir.ui.menu">
+        <field name="group_ids" eval="[(6, 0, [ref('base.group_system')])]"/>
+    </record>
+    <record id="sale.sale_menu_root" model="ir.ui.menu">
+        <field name="group_ids" eval="[(6, 0, [ref('sales_team.group_sale_manager')])]"/>
+    </record>
+    <record id="spreadsheet_dashboard.spreadsheet_dashboard_menu_root" model="ir.ui.menu">
+        <field name="group_ids" eval="[(6, 0, [ref('group_hotel_manager'), ref('base.group_system')])]"/>
+    </record>
+
+    <!-- Not in the noupdate data file: functions there do not run when the module is updated. -->
+    <function model="account.journal" name="_hotel_setup_front_desk_cash"/>
+</odoo>

@@ -1,0 +1,270 @@
+// Housekeeping board: mobile-first, colours from hotel_base design tokens (--hms-*).
+.o_hk_board {
+    --hk-tap: 40px;
+    padding: 2px 16px 20px;
+
+    .o_hk_summary {
+        display: grid;
+        grid-template-columns: minmax(240px, 1.6fr) repeat(4, minmax(0, 1fr));
+        gap: 10px;
+        margin-bottom: 14px;
+        padding: 16px 18px;
+        border-radius: var(--hms-radius);
+        color: var(--hms-on-night);
+        background: var(--hms-night-surface);
+        box-shadow: var(--hms-shadow-lg);
+    }
+    .o_hk_ready {
+        align-self: center;
+        padding-inline-end: 16px;
+
+        strong {
+            font-family: var(--hms-font-head);
+            font-size: 1.7rem;
+            font-weight: 600;
+            letter-spacing: -.03em;
+            line-height: 1.1;
+        }
+        span {
+            margin-inline-start: 6px;
+            color: var(--hms-on-night-muted);
+        }
+    }
+    .o_hk_bar {
+        height: 7px;
+        margin-top: 10px;
+        overflow: hidden;
+        border-radius: 7px;
+        background: rgba(255, 255, 255, .14);
+
+        i {
+            display: block;
+            height: 100%;
+            border-radius: inherit;
+            background: var(--hms-sun);
+            transition: width .6s var(--hms-ease);
+        }
+    }
+    .o_hk_summary_card {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        align-items: center;
+        column-gap: 10px;
+        min-height: var(--hk-tap);
+        padding: 8px 14px;
+        border: 1px solid var(--hms-night-line);
+        border-radius: 12px;
+        color: inherit;
+        background: rgba(14, 20, 64, .45);
+        text-align: start;
+        transition: background .2s var(--hms-ease), border-color .2s;
+
+        .fa {
+            color: color-mix(in srgb, var(--hms-tone) 72%, #fff);
+            font-size: 1.15rem;
+        }
+        strong {
+            font-family: var(--hms-font-head);
+            font-size: 1.45rem;
+            font-weight: 600;
+            line-height: 1.1;
+        }
+        span {
+            grid-column: 2;
+            color: var(--hms-on-night-muted);
+            font-size: .85rem;
+        }
+        &:hover {
+            background: rgba(255, 255, 255, .1);
+        }
+        &.active {
+            border-color: var(--hms-gold);
+            background: rgba(255, 194, 122, .16);
+        }
+        &:focus-visible {
+            outline: 2px solid var(--hms-gold);
+            outline-offset: 2px;
+        }
+    }
+
+    .o_hk_filters {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 6px;
+
+        > * {
+            min-height: var(--hk-tap);
+        }
+        .form-select {
+            max-width: 240px;
+            border-color: var(--hms-border);
+            border-radius: 10px;
+            color: var(--hms-ink);
+            font-weight: 600;
+        }
+    }
+
+    .o_hk_floor_title {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 16px 0 10px;
+        color: var(--hms-ink);
+        font-family: var(--hms-font-head);
+        font-size: 1.12rem;
+        font-weight: 600;
+        letter-spacing: -.02em;
+
+        small {
+            color: var(--hms-text-muted);
+            font-weight: 400;
+        }
+        &::after {
+            content: "";
+            flex: 1;
+            height: 1px;
+            background: var(--hms-border);
+        }
+    }
+    .o_hk_grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+        gap: var(--hms-gap);
+    }
+
+    .o_hk_tile {
+        display: grid;
+        grid-template: "key main" 1fr "key actions" auto / 84px minmax(0, 1fr);
+        overflow: hidden;
+        border: 1px solid var(--hms-border);
+        border-radius: 14px;
+        color: var(--hms-ink);
+        background: var(--hms-surface);
+        box-shadow: var(--hms-shadow);
+        transition: opacity .2s, box-shadow .3s var(--hms-ease);
+
+        &:hover {
+            box-shadow: var(--hms-shadow-lg);
+        }
+        &.o_hk_busy {
+            opacity: .6;
+        }
+    }
+    .o_hms_key {
+        grid-area: key;
+    }
+    .o_hk_tile_main {
+        grid-area: main;
+        padding: 12px 14px 6px;
+
+        &[role="button"] {
+            cursor: pointer;
+        }
+        &:focus-visible {
+            outline: 2px solid var(--hms-coral);
+            outline-offset: -3px;
+            border-radius: 12px;
+        }
+    }
+    .o_hk_states {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        margin-bottom: 8px;
+    }
+    .o_hk_arrival {
+        display: inline-block;
+        margin-bottom: 8px;
+        padding: 1px 9px;
+        border-radius: 999px;
+        color: var(--hms-ink);
+        background: var(--hms-gold);
+        font-size: .8rem;
+        font-weight: 600;
+    }
+    .o_hk_task {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    .o_hk_avatar {
+        flex: 0 0 32px;
+        width: 32px;
+        height: 32px;
+        border-radius: 10px;
+        object-fit: cover;
+    }
+    .o_hk_avatar_empty {
+        display: grid;
+        place-items: center;
+        color: var(--hms-text-muted);
+        border: 1px dashed color-mix(in srgb, var(--hms-text-muted) 45%, transparent);
+    }
+    .o_hk_actions {
+        grid-area: actions;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 0 8px 8px 14px;
+
+        .btn {
+            min-height: 34px;
+            padding-block: 4px;
+        }
+        .btn-link {
+            --btn-color: var(--hms-text-muted);
+            padding-inline: 8px;
+        }
+        .o_hk_issue {
+            --btn-color: var(--hms-coral-ink);
+        }
+        .o_hk_step {
+            color: #fff;
+            border-color: transparent;
+            background: var(--hms-primary);
+
+            &:hover {
+                background: #3a2fa8;
+            }
+        }
+    }
+
+    @include media-breakpoint-down(lg) {
+        .o_hk_summary {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+        .o_hk_ready {
+            grid-column: 1 / -1;
+            padding: 0 0 4px;
+        }
+    }
+    // Phones: one column, bigger targets, 2x2 summary.
+    @include media-breakpoint-down(sm) {
+        --hk-tap: 48px;
+        padding: 8px 10px 20px;
+
+        .o_hk_summary {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            padding: 14px;
+        }
+        .o_hk_filters .form-select {
+            max-width: none;
+            flex: 1;
+        }
+        .o_hk_grid {
+            grid-template-columns: 1fr;
+        }
+        .o_hk_actions {
+            padding-bottom: 10px;
+
+            .btn {
+                min-height: var(--hk-tap);
+            }
+            .o_hk_step {
+                flex: 1;
+            }
+        }
+    }
+}

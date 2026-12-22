@@ -1,0 +1,39 @@
+// Hotel palette and fonts, as Website theme values: staff can still change them in the website editor.
+$o-theme-font-configs: map-merge($o-theme-font-configs, (
+    'Space Grotesk': (
+        'family': ('Space Grotesk', 'Helvetica Neue', Arial, sans-serif),
+        'url': 'Space+Grotesk:400,500,600,700',
+    ),
+));
+$o-color-palettes: map-merge($o-color-palettes, (
+    'hotel-1': (
+        'o-color-1': #4B3FC0, // indigo: actions on light pages, as in the back office
+        'o-color-2': #C2476F, // coral: small details
+        'o-color-3': #F1EEFC, // lilac: quiet areas
+        'o-color-4': #FAF7FB, // porcelain: page
+        'o-color-5': #0E1440, // night: header, footer, dark pages
+        'menu': 5,
+        'footer': 5,
+        'copyright': 5,
+    ),
+));
+$o-selected-color-palettes-names: append($o-selected-color-palettes-names, 'hotel-1');
+$o-website-values-palettes: ((
+    'color-palettes-name': 'hotel-1',
+    'font': 'Inter',
+    'headings-font': 'Space Grotesk',
+    'navbar-font': 'Space Grotesk',
+    'buttons-font': 'Space Grotesk',
+    'font-size-base': 1.0625rem,
+    'body-line-height': 1.65,
+    'headings-line-height': 1.08,
+    'btn-padding-y': .8rem,
+    'btn-padding-x': 1.6rem,
+    'btn-border-radius': 10rem,
+    'btn-border-radius-sm': 10rem,
+    'btn-border-radius-lg': 10rem,
+    'input-padding-y': .75rem,
+    'input-padding-x': 1rem,
+    'input-border-radius': .875rem,
+    'link-underline': 'hover',
+),);

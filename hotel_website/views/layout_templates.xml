@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="header_call_to_action" inherit_id="website.header_call_to_action" name="Hotel: header button">
+        <xpath expr="//a[hasclass('btn_cta')]" position="attributes">
+            <attribute name="href">/book</attribute>
+        </xpath>
+        <xpath expr="//a[hasclass('btn_cta')]" position="replace" mode="inner">Book a room</xpath>
+    </template>
+
+    <!-- Day and night: first among the header's buttons, on phones beside the menu button -->
+    <template id="sky_switch">
+        <li class="hw-sky o_not_editable">
+            <button type="button" role="switch" aria-label="Daylight" t-att-aria-checked="'true' if website.hotel_sky() == 'day' else 'false'">
+                <svg viewBox="0 0 64 34" aria-hidden="true">
+                    <g class="hw-sky__stars"><circle cx="37" cy="10" r="1.1"/><circle cx="46" cy="21" r="1.4"/><circle cx="53" cy="11" r=".9"/><circle cx="42" cy="26" r=".8"/></g>
+                    <path class="hw-sky__cloud" d="M10 24a4 4 0 0 1 .8-7.9 5.4 5.4 0 0 1 10.3-1A4.5 4.5 0 0 1 21.5 24z"/>
+                    <g class="hw-sky__knob"><circle cx="17" cy="17" r="12"/><g class="hw-sky__craters"><circle cx="13.5" cy="13.5" r="2.3"/><circle cx="20.5" cy="19" r="3"/><circle cx="14" cy="22" r="1.5"/></g></g>
+                </svg>
+            </button>
+        </li>
+    </template>
+    <template id="header_sky" inherit_id="portal.placeholder_user_sign_in" priority="8" name="Hotel: day and night switch">
+        <xpath expr="." position="inside"><t t-if="not is_mobile" t-call="hotel_website.sky_switch"/></xpath>
+    </template>
+    <template id="header_sky_mobile" inherit_id="website.template_header_mobile" name="Hotel: day and night switch on phones">
+        <xpath expr="//ul[hasclass('o_header_mobile_buttons_wrap')]" position="inside"><t t-call="hotel_website.sky_switch"/></xpath>
+    </template>
+    <!-- By day the header is light and shows the company logo, the one made for white paper -->
+    <template id="header_logo" inherit_id="website.option_header_brand_logo" name="Hotel: logo by day">
+        <xpath expr="//a[@data-name='Navbar Logo']" position="inside"><img class="hw-logo-day" t-attf-src="/logo.png?company={{website.company_id.id}}" t-att-alt="website.name" loading="lazy"/></xpath>
+    </template>
+
+    <!-- Beside "Book a room"; a visitor who is logged in sees their own menu there instead -->
+    <template id="user_sign_in" inherit_id="portal.user_sign_in" name="Hotel: login button">
+        <xpath expr="//a" position="attributes">
+            <attribute name="t-attf-class" add="hw-login" separator=" "/>
+        </xpath>
+        <xpath expr="//a" position="replace" mode="inner"><svg class="hw-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.2" r="3.7"/><path d="M4.8 20c.7-3.9 3.5-5.9 7.2-5.9s6.5 2 7.2 5.9"/></svg>Log in</xpath>
+    </template>
+
+    <!-- The page knows its sky before the first paint. On hotel, account and sign-in pages the header floats over the picture; Odoo then adds no space below it -->
+    <template id="header_overlay" inherit_id="website.layout" name="Hotel: sky and floating header">
+        <xpath expr="//html" position="before"><t t-set="nothing" t-value="html_data.update({'data-sky': website.hotel_sky()})"/></xpath>
+        <xpath expr="//div[@id='wrapwrap']" position="attributes">
+            <attribute name="t-attf-class" add="#{'o_header_overlay_theme' if hotel_company or hw_overlay or is_portal else ''}" separator=" "/>
+        </xpath>
+    </template>
+
+    <template id="copyright" inherit_id="website.footer_copyright_company_name" name="Hotel: copyright line">
+        <xpath expr="//footer//span[hasclass('o_footer_copyright_name')]" position="replace">
+            <span class="o_footer_copyright_name me-2 small">Copyright &#169; <t t-out="res_company.name"/></span>
+        </xpath>
+    </template>
+
+    <!-- "Send us a message" leads here: the hotel's own picture, words and details instead of Odoo's samples -->
+    <template id="contactus" inherit_id="website.contactus" name="Hotel: message page">
+        <xpath expr="//span[hasclass('s_parallax_bg')]" position="attributes">
+            <attribute name="style"/>
+            <attribute name="t-attf-style">background-image: url('{{website.hotel_picture('lobby')}}'); background-position: 50% 60%;</attribute>
+        </xpath>
+        <xpath expr="//p[hasclass('lead')]" position="replace" mode="inner">
+            Ask us about a booking, a late arrival, a table for dinner or anything else about your stay.<br/>
+            The front desk will answer as soon as it can.
+        </xpath>
+        <xpath expr="//h5/.." position="replace" mode="inner">
+            <h5 t-out="res_company.name"/>
+            <div t-field="res_company.partner_id" t-options="{'widget': 'contact', 'fields': ['address', 'phone', 'email']}"/>
+        </xpath>
+    </template>
+
+    <template id="footer" inherit_id="website.footer_custom" name="Hotel: footer">
+        <xpath expr="//div[@id='footer']/section" position="replace">
+            <section class="hw hw-footer" data-name="Hotel footer">
+                <div class="hw-wrap">
+                    <div class="hw-footer__grid">
+                        <div>
+                            <p class="hw-footer__line">The lanterns are lit from dusk. Come and stay.</p>
+                            <a class="btn btn-primary hw-go" href="/book">Book a room</a>
+                        </div>
+                        <div>
+                            <h2>Talk to us</h2>
+                            <ul>
+                                <li t-if="res_company.phone"><a t-attf-href="tel:{{res_company.phone}}" t-out="res_company.phone"/></li>
+                                <li t-if="res_company.email"><a t-attf-href="mailto:{{res_company.email}}" t-out="res_company.email"/></li>
+                                <li t-if="res_company.city"><a href="/contact" t-out="', '.join(filter(None, [res_company.city, res_company.country_id.name]))"/></li>
+                            </ul>
+                        </div>
+                        <div>
+                            <h2>Your stay</h2>
+                            <ul>
+                                <li>Check-in from <t t-out="'%02d:00' % res_company.hotel_checkin_time"/></li>
+                                <li>Check-out until <t t-out="'%02d:00' % res_company.hotel_checkout_time"/></li>
+                                <li><a href="/my-booking">Find my booking</a></li>
+                            </ul>
+                        </div>
+                        <div>
+                            <h2>The hotel</h2>
+                            <ul>
+                                <li><a href="/rooms">Rooms</a></li>
+                                <li><a href="/day-use">Day use</a></li>
+                                <li><a href="/restaurant-bar">Restaurant and bar</a></li>
+                                <li><a href="/#tour">3D tour</a></li>
+                            </ul>
+                        </div>
+                    </div>
+                    <p class="hw-footer__word" t-attf-style="--letters: {{len(res_company.name)}}" t-out="res_company.name"/>
+                    <p class="hw-footer__note">Pictures on this site are computer-made illustrations of each room type. Your room may differ in details.</p>
+                </div>
+            </section>
+        </xpath>
+    </template>
+</odoo>

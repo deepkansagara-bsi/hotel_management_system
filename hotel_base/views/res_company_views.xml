@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Hotel settings: the hotel fields of the company, editable by hotel managers without Odoo administrator rights. -->
+    <record id="hotel_settings_view_form" model="ir.ui.view">
+        <field name="name">res.company.form.hotel.settings</field>
+        <field name="model">res.company</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <form string="Hotel Settings" create="0" delete="0" duplicate="0">
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name" readonly="1"/></h1>
+                        <p class="text-muted">Settings of this hotel. Rate plans, services and loyalty tiers are in the Configuration menu.</p>
+                    </div>
+                    <group string="Stay Rules">
+                        <group>
+                            <field name="hotel_checkin_time" widget="float_time"/>
+                            <field name="hotel_checkout_time" widget="float_time"/>
+                            <field name="hotel_weekend_days"/>
+                        </group>
+                        <group>
+                            <field name="hotel_dayuse_grace_minutes"/>
+                            <field name="hotel_cancel_policy_id"/>
+                            <field name="hotel_early_checkin_product_id" domain="[('hotel_product_type', '=', 'service')]"/>
+                            <field name="hotel_late_checkout_product_id" domain="[('hotel_product_type', '=', 'service')]"/>
+                        </group>
+                    </group>
+                    <group string="Online Check-in and Guest Messages">
+                        <group>
+                            <field name="hotel_online_checkin_days"/>
+                            <field name="hotel_house_rules" placeholder="House rules the guest accepts when checking in online"/>
+                            <field name="hotel_directions" placeholder="From the airport, the station, parking..."/>
+                        </group>
+                        <group string="Emails to guests (each goes out once per booking)">
+                            <field name="hotel_msg_confirmation"/>
+                            <field name="hotel_msg_prearrival"/>
+                            <field name="hotel_msg_welcome"/>
+                            <field name="hotel_msg_thankyou"/>
+                            <field name="hotel_msg_cancellation"/>
+                        </group>
+                    </group>
+                    <group string="Welcome Information">
+                        <field name="hotel_wifi_name"/>
+                        <field name="hotel_wifi_password"/>
+                        <field name="hotel_dining_hours" placeholder="Restaurant 7:00-23:00, bar 17:00-1:00"/>
+                    </group>
+                    <group string="Daily Owner Report">
+                        <group>
+                            <field name="hotel_owner_report_enabled"/>
+                            <field name="hotel_owner_report_time" widget="float_time" invisible="not hotel_owner_report_enabled"/>
+                            <field name="hotel_owner_report_user_ids" widget="many2many_tags" invisible="not hotel_owner_report_enabled"/>
+                            <field name="hotel_owner_report_emails" invisible="not hotel_owner_report_enabled"
+                                   placeholder="owner@example.com, partner@example.com"/>
+                            <field name="hotel_owner_report_last_date" invisible="not hotel_owner_report_last_date"/>
+                        </group>
+                        <group>
+                            <div class="text-muted">An email each morning with yesterday's and the month's figures, today's movements and a forecast, with a PDF. It is never sent twice for the same day.</div>
+                            <div>
+                                <button name="action_hotel_owner_report_preview" type="object" icon="oi-arrow-right"
+                                        string="Preview" class="btn-link"/>
+                                <button name="action_hotel_owner_report_send" type="object" icon="oi-arrow-right"
+                                        string="Send now" class="btn-link"/>
+                            </div>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_hotel_company_settings" model="ir.actions.server">
+        <field name="name">Hotel Settings</field>
+        <field name="model_id" ref="base.model_res_company"/>
+        <field name="state">code</field>
+        <field name="group_ids" eval="[Command.link(ref('group_hotel_manager'))]"/>
+        <field name="code">action = model.action_hotel_settings()</field>
+    </record>
+
+    <menuitem id="menu_hotel_settings" name="Hotel Settings" action="action_hotel_company_settings"
+              parent="menu_hotel_config" sequence="100" groups="group_hotel_manager"/>
+</odoo>

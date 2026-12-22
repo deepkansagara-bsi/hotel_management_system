@@ -1,0 +1,562 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="hotel_booking_view_form" model="ir.ui.view">
+        <field name="name">hotel.booking.form</field>
+        <field name="model">hotel.booking</field>
+        <field name="arch" type="xml">
+            <form string="Booking" class="o_hms_booking_form">
+                <header>
+                    <button name="action_confirm" type="object" string="Confirm" class="btn-primary" icon="fa-check"
+                            invisible="state != 'draft'" data-hotkey="v"/>
+                    <button name="action_check_in" type="object" string="Check In" class="btn-primary" icon="fa-sign-in"
+                            invisible="state != 'confirmed'" data-hotkey="i"/>
+                    <button name="action_check_out" type="object" string="Check Out" class="btn-primary" icon="fa-sign-out"
+                            invisible="state != 'checked_in'" data-hotkey="o"/>
+                    <button name="%(action_hotel_payment_wizard)d" type="action" string="Register Payment" icon="fa-credit-card"
+                            context="{'default_booking_id': id}"
+                            invisible="state == 'draft' or (state in ('checked_out', 'cancelled', 'no_show') and amount_guest_due &lt;= 0)"/>
+                    <button name="%(action_hotel_payment_wizard)d" type="action" string="Refund" icon="fa-undo"
+                            context="{'default_booking_id': id}"
+                            invisible="state not in ('checked_out', 'cancelled', 'no_show') or amount_guest_due &gt;= 0"/>
+                    <button name="%(action_hotel_add_service_wizard)d" type="action" string="Add Service" icon="fa-bell-o"
+                            context="{'default_booking_id': id}" invisible="state not in ('confirmed', 'checked_in')"/>
+                    <button name="%(action_report_hotel_registration_card)d" type="action" string="Registration Card" icon="fa-id-card-o"
+                            invisible="state not in ('confirmed', 'checked_in')"/>
+                    <button name="%(action_report_hotel_bill)d" type="action" string="Print Bill" icon="fa-print"
+                            invisible="state not in ('checked_in', 'checked_out')"/>
+                    <button name="action_whatsapp" type="object" string="WhatsApp" icon="fa-whatsapp"
+                            invisible="state in ('draft', 'no_show') or not guest_phone"
+                            confirm="This opens WhatsApp on this computer (the app or WhatsApp Web) with the guest's number and the message for this step of the stay filled in. Nothing is sent until you press Send in WhatsApp: the hotel system has no WhatsApp connection of its own."
+                            confirm-title="Opens WhatsApp on this computer" confirm-label="Open WhatsApp"/>
+                    <button name="action_mark_no_show" type="object" string="No Show" class="btn-link"
+                            invisible="state != 'confirmed'"
+                            confirm="Mark this booking as a no-show and post the no-show charge?"/>
+                    <button name="%(action_hotel_booking_cancel_wizard)d" type="action" string="Cancel" class="btn-link"
+                            context="{'default_booking_id': id}" invisible="state not in ('draft', 'confirmed')"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,confirmed,checked_in,checked_out"/>
+                </header>
+                <div class="alert alert-danger mb-0 rounded-0" role="alert" invisible="not partner_blacklisted">
+                    <i class="fa fa-ban me-1" title="Blacklisted"/><strong>Blacklisted guest.</strong>
+                    <field name="partner_blacklist_reason" class="d-inline ms-1"/>
+                    <div groups="hotel_base.group_hotel_manager" class="mt-1" invisible="state not in ('draft', 'confirmed')">
+                        <field name="blacklist_override" class="oe_inline" widget="boolean_toggle"/>
+                        <label for="blacklist_override" class="o_form_label"/>
+                    </div>
+                </div>
+                <div class="alert alert-danger mb-0 rounded-0" role="alert" invisible="not channel_overbooked">
+                    <i class="fa fa-exclamation-triangle me-1" title="Overbooked"/><strong>Overbooked on <field name="channel_id" class="d-inline"/>.</strong>
+                    The site changed this reservation, but no room is free for its new stay. See Site Reservations.
+                </div>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_folio" type="object" class="oe_stat_button" icon="fa-file-text-o"
+                                invisible="not folio_id">
+                            <div class="o_stat_info">
+                                <span class="o_stat_value"><field name="amount_total" widget="monetary"/></span>
+                                <span class="o_stat_text">Folio</span>
+                            </div>
+                        </button>
+                        <button name="action_view_invoices" type="object" class="oe_stat_button" icon="fa-pencil-square-o"
+                                invisible="not invoice_count">
+                            <field name="invoice_count" widget="statinfo" string="Invoices"/>
+                        </button>
+                        <button name="action_view_payments" type="object" class="oe_stat_button" icon="fa-money"
+                                invisible="not payment_count">
+                            <field name="payment_count" widget="statinfo" string="Payments"/>
+                        </button>
+                    </div>
+                    <widget name="web_ribbon" title="Cancelled" bg_color="text-bg-secondary" invisible="state != 'cancelled'"/>
+                    <widget name="web_ribbon" title="No Show" bg_color="text-bg-danger" invisible="state != 'no_show'"/>
+                    <field name="currency_id" invisible="1"/>
+                    <field name="folio_id" invisible="1"/>
+                    <field name="amount_guest_due" invisible="1"/>
+                    <field name="room_type_ids" invisible="1"/>
+
+                    <div class="o_hms_hero" name="hero">
+                        <widget name="hotel_photo" class="o_hms_hero_photo" options="{'field': 'room_type_ids'}"/>
+                        <div class="o_hms_hero_body">
+                            <widget name="hotel_photo" class="o_hms_hero_avatar" invisible="not partner_id"
+                                    options="{'field': 'partner_id', 'image': 'avatar_256'}"/>
+                            <div class="o_hms_hero_who">
+                                <div class="o_hms_hero_ref">
+                                    <field name="name" invisible="name == '/'"/>
+                                    <span invisible="name != '/'">New booking</span>
+                                </div>
+                                <h1>
+                                    <field name="partner_id" widget="res_partner_many2one" context="{'show_vat': False}"
+                                           placeholder="Who is staying?" readonly="state not in ('draft', 'confirmed')"/>
+                                </h1>
+                                <div class="o_hms_hero_facts">
+                                    <span class="o_hms_vip" invisible="not guest_is_vip"><i class="fa fa-star me-1"/>VIP</span>
+                                    <span invisible="not room_ids"><i class="fa fa-key me-1" title="Rooms"/><field name="room_ids" widget="many2many_tags" readonly="1"/></span>
+                                    <span invisible="not adults"><i class="fa fa-user me-1" title="Adults"/><field name="adults"/><t invisible="not children"> + <field name="children"/> <i class="fa fa-child ms-1" title="Children"/></t></span>
+                                    <span invisible="not guest_phone"><i class="fa fa-phone me-1" title="Phone"/><field name="guest_phone" readonly="1"/></span>
+                                    <span class="o_hms_tier" invisible="not guest_tier_id"><i class="fa fa-diamond me-1" title="Loyalty tier"/><field name="guest_tier_id" options="{'no_open': True}" readonly="1"/><t invisible="not guest_nights"> · <field name="guest_nights"/> nights</t></span>
+                                </div>
+                            </div>
+                            <div class="o_hms_hero_money" invisible="not line_ids">
+                                <span invisible="amount_to_pay &lt; 0">To pay</span>
+                                <span invisible="amount_to_pay &gt;= 0">To refund</span>
+                                <strong><field name="amount_to_pay"/></strong>
+                                <div>Stay <field name="amount_stay"/></div>
+                                <div>Paid <field name="amount_paid"/></div>
+                            </div>
+                        </div>
+                        <widget name="hotel_stay_lights"/>
+                    </div>
+
+                    <div class="alert alert-warning mb-3" role="alert" invisible="not stay_rule_warning">
+                        <i class="fa fa-calendar-times-o me-1" title="Stay rules"/><strong>Breaks a stay rule.</strong>
+                        <field name="stay_rule_warning" class="d-block"/>
+                        <div groups="hotel_base.group_hotel_manager" class="mt-1">
+                            <field name="stay_rules_override" class="oe_inline" widget="boolean_toggle"/>
+                            <label for="stay_rules_override" class="o_form_label"/>
+                        </div>
+                    </div>
+                    <div class="alert alert-info mb-3 o_hms_benefits" role="status" invisible="not guest_tier_benefits or state in ('checked_out', 'cancelled', 'no_show')">
+                        <i class="fa fa-gift me-1" title="Member benefits"/><strong><field name="guest_tier_id" class="oe_inline" readonly="1" options="{'no_open': True}"/> benefits:</strong>
+                        <field name="guest_tier_benefits" class="d-inline ms-1"/>
+                    </div>
+                    <div class="o_hms_todo" name="todo">
+                        <div class="o_hms_todo_done" invisible="state != 'confirmed' or not online_checkin_date">
+                            <i class="fa fa-check-circle" title="Checked in online"/><span>Checked in online</span>
+                            <field name="online_checkin_date" class="oe_inline"/>
+                            <span class="o_hms_muted">ID and signed registration card received: check-in prints the signed card.</span>
+                        </div>
+                        <div invisible="state != 'draft' or not hold_expiry">
+                            <i class="fa fa-hourglass-half" title="Hold"/><span>Held until</span><field name="hold_expiry" class="oe_inline"/>
+                            <span class="o_hms_muted">then released automatically</span>
+                        </div>
+                        <div invisible="state not in ('draft', 'confirmed') or not unassigned_count">
+                            <i class="fa fa-key" title="Rooms"/><span><field name="unassigned_count" class="oe_inline"/> room(s) still without a number</span>
+                            <button name="action_auto_assign_rooms" type="object" string="Assign Rooms" class="btn-secondary btn-sm"/>
+                        </div>
+                        <div invisible="state not in ('draft', 'confirmed') or not partner_id or guest_id_number"
+                             groups="hotel_base.group_hotel_receptionist">
+                            <i class="fa fa-id-card-o" title="ID"/><span>ID needed before check-in</span>
+                            <field name="guest_id_type" placeholder="ID type" class="oe_inline"/>
+                            <field name="guest_id_number" placeholder="ID number" class="oe_inline"/>
+                        </div>
+                    </div>
+
+                    <div class="o_hms_fields" name="terms">
+                        <div>
+                            <label for="pricelist_id"/>
+                            <field name="pricelist_id" options="{'no_create': True}" placeholder="Standard price"
+                                   domain="[('hotel_is_rate_plan', '=', True)]" readonly="state not in ('draft', 'confirmed')"/>
+                        </div>
+                        <div><label for="source"/><field name="source"/></div>
+                        <div invisible="not channel_id">
+                            <label for="channel_ref" string="Site Reference"/>
+                            <field name="channel_ref"/>
+                        </div>
+                        <div>
+                            <label for="bill_to_partner_id"/>
+                            <field name="bill_to_partner_id" placeholder="The guest"
+                                   readonly="state in ('checked_out', 'cancelled', 'no_show')"/>
+                        </div>
+                        <div><label for="cancel_policy_id" string="Cancellation"/><field name="cancel_policy_id" options="{'no_create': True}"/></div>
+                        <div><label for="user_id"/><field name="user_id" widget="many2one_avatar_user"/></div>
+                        <div groups="base.group_multi_company"><label for="company_id"/><field name="company_id" options="{'no_create': True}"/></div>
+                    </div>
+
+                    <notebook>
+                        <page string="Rooms" name="rooms">
+                            <field name="line_ids" readonly="state in ('checked_out', 'cancelled', 'no_show')">
+                                <list editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="state" column_invisible="True"/>
+                                    <field name="currency_id" column_invisible="True"/>
+                                    <field name="room_type_dayuse_tmpl_id" column_invisible="True"/>
+                                    <field name="stay_type" width="84px"/>
+                                    <field name="room_type_id" options="{'no_create': True}"/>
+                                    <field name="room_id" options="{'no_create': True}" placeholder="Assign later"/>
+                                    <field name="check_in" string="Arrival"/>
+                                    <field name="check_out" string="Departure"/>
+                                    <field name="dayuse_product_id" options="{'no_create': True}"
+                                           column_invisible="not parent.has_day_use"
+                                           invisible="stay_type != 'day_use'" required="stay_type == 'day_use'"/>
+                                    <field name="nights" optional="hide"/>
+                                    <field name="adults" width="58px"/>
+                                    <field name="children" width="70px"/>
+                                    <field name="extra_beds" optional="hide"/>
+                                    <field name="partner_id" optional="hide" options="{'no_create': True}"/>
+                                    <field name="price_total" sum="Total" width="92px"/>
+                                    <button name="%(action_hotel_room_move_wizard)d" type="action" icon="fa-exchange"
+                                            title="Move room" context="{'default_line_id': id}"
+                                            invisible="state not in ('confirmed', 'checked_in')"/>
+                                    <button name="%(action_hotel_stay_change_wizard)d" type="action" icon="fa-calendar"
+                                            title="Extend or shorten stay" context="{'default_line_id': id}"
+                                            invisible="state not in ('confirmed', 'checked_in')"/>
+                                </list>
+                            </field>
+                            <field name="has_day_use" invisible="1"/>
+                        </page>
+                        <page string="Guest" name="guest">
+                            <group>
+                                <group string="Contact">
+                                    <field name="guest_phone" widget="phone"/>
+                                    <field name="guest_email" widget="email"/>
+                                    <field name="guest_nationality_id" options="{'no_create': True}"/>
+                                </group>
+                                <group string="Identity">
+                                    <field name="guest_id_type"/>
+                                    <field name="guest_id_number"/>
+                                    <field name="guest_signature" widget="signature"/>
+                                    <field name="guest_signed_by" invisible="not guest_signed_by"/>
+                                    <field name="online_checkin_date" invisible="not online_checkin_date"/>
+                                </group>
+                            </group>
+                            <group string="Stay">
+                                <field name="arrival_time" placeholder="e.g. 15:00 - 16:00"/>
+                                <field name="guest_names" placeholder="One name per line"/>
+                            </group>
+                            <group string="Preferences">
+                                <field name="guest_preferences" nolabel="1" colspan="2"
+                                       placeholder="Kept on the guest's profile for every stay: high floor, feather-free pillows..."/>
+                            </group>
+                        </page>
+                        <page string="Charges" name="charges" invisible="not folio_id">
+                            <field name="folio_line_ids" readonly="1">
+                                <list create="0" delete="0" no_open="1">
+                                    <field name="currency_id" column_invisible="True"/>
+                                    <field name="hotel_service_date" string="Date"/>
+                                    <field name="name" string="Charge"/>
+                                    <field name="product_uom_qty" string="Quantity"/>
+                                    <field name="price_unit"/>
+                                    <field name="price_total" string="Total"/>
+                                </list>
+                            </field>
+                            <group>
+                                <group/>
+                                <group class="oe_subtotal_footer" name="amounts">
+                                    <field name="amount_total" string="Posted Charges"/>
+                                    <field name="amount_paid"/>
+                                    <field name="amount_due" string="Balance so Far"/>
+                                    <field name="amount_to_pay" string="To Pay for the Stay" class="oe_subtotal_footer_separator"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Payments" name="payments" invisible="not payment_count">
+                            <field name="deposit_payment_ids" readonly="1">
+                                <list create="0" delete="0">
+                                    <field name="currency_id" column_invisible="True"/>
+                                    <field name="date"/>
+                                    <field name="name" string="Number"/>
+                                    <field name="journal_id" string="Method"/>
+                                    <field name="memo"/>
+                                    <field name="payment_type" string="Type"/>
+                                    <field name="amount_signed" string="Amount" sum="Total"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Review" name="review" groups="hotel_base.group_hotel_manager" invisible="not review_date">
+                            <group>
+                                <field name="review_rating" widget="priority" readonly="1"/>
+                                <field name="review_date"/>
+                                <field name="review_text" readonly="1"/>
+                            </group>
+                        </page>
+                        <page string="Requests &amp; Notes" name="notes">
+                            <group>
+                                <field name="special_requests" placeholder="Late arrival, high floor, airport pickup..."/>
+                                <field name="note" placeholder="Visible to staff only"/>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="hotel_booking_view_list" model="ir.ui.view">
+        <field name="name">hotel.booking.list</field>
+        <field name="model">hotel.booking</field>
+        <field name="arch" type="xml">
+            <list string="Bookings" class="o_hms_booking_states" sample="1">
+                <field name="guest_is_vip" column_invisible="True"/>
+                <field name="room_type_ids" column_invisible="True"/>
+                <field name="room_type_names" column_invisible="True"/>
+                <field name="currency_id" column_invisible="True"/>
+                <field name="partner_id" widget="hotel_identity"
+                       options="{'image': 'avatar_128', 'sub': ['name'], 'star': 'guest_is_vip'}"/>
+                <field name="name" optional="hide"/>
+                <field name="room_ids" string="Rooms" widget="hotel_identity" placeholder="To assign"
+                       options="{'image_of': 'room_type_ids', 'sub': ['room_type_names']}"/>
+                <field name="check_in" string="Arrival" options="{'show_time': false}"/>
+                <field name="check_out" string="Departure" options="{'show_time': false}"/>
+                <field name="nights" optional="show"/>
+                <field name="room_count" string="Room Count" optional="hide"/>
+                <field name="adults" optional="hide"/>
+                <field name="children" optional="hide"/>
+                <field name="source" optional="show"/>
+                <field name="pricelist_id" optional="hide"/>
+                <field name="bill_to_partner_id" optional="hide"/>
+                <field name="user_id" widget="many2one_avatar_user" optional="hide"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+                <field name="amount_stay" optional="show" sum="Total"/>
+                <field name="amount_total" string="Posted Charges" optional="hide"/>
+                <field name="amount_to_pay" optional="show" sum="Total" decoration-bf="amount_to_pay &gt; 0"
+                       decoration-danger="amount_to_pay &gt; 0" decoration-muted="amount_to_pay == 0"
+                       decoration-info="amount_to_pay &lt; 0"/>
+                <field name="state" string="Status" widget="badge" width="128px"
+                       decoration-warning="state == 'draft'" decoration-info="state == 'confirmed'"
+                       decoration-primary="state == 'checked_in'" decoration-success="state == 'checked_out'"
+                       decoration-danger="state == 'no_show'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hotel_booking_view_kanban" model="ir.ui.view">
+        <field name="name">hotel.booking.kanban</field>
+        <field name="model">hotel.booking</field>
+        <field name="arch" type="xml">
+            <kanban default_group_by="state" records_draggable="0" group_create="0" group_edit="0"
+                    group_delete="0" quick_create="0" sample="1">
+                <field name="state"/>
+                <field name="currency_id"/>
+                <field name="guest_is_vip"/>
+                <field name="room_type_ids"/>
+                <field name="room_ids"/>
+                <field name="has_day_use"/>
+                <field name="children"/>
+                <templates>
+                    <t t-name="card" class="p-0">
+                        <div t-attf-class="o_hms_photo_band o_hms_tone_{{ record.state.raw_value }}">
+                            <widget name="hotel_photo" options="{'field': 'room_type_ids', 'image': 'image_512'}"/>
+                            <field t-if="record.room_ids.raw_value.length" name="room_ids" widget="many2many_tags"/>
+                            <span t-if="record.unassigned_count.raw_value" class="o_hms_band_note">
+                                <field name="unassigned_count"/> to assign
+                            </span>
+                            <span t-if="record.has_day_use.raw_value" class="o_hms_band_note ms-auto"><i class="fa fa-sun-o me-1"/>Day use</span>
+                        </div>
+                        <div class="o_hms_kcard">
+                            <field name="partner_id" widget="hotel_identity"
+                                   options="{'image': 'avatar_128', 'sub': ['name'], 'star': 'guest_is_vip'}"/>
+                            <div class="o_hms_kcard_dates">
+                                <field name="check_in" options="{'show_time': false}"/>
+                                <i class="oi oi-arrow-right" title="to"/>
+                                <field name="check_out" options="{'show_time': false}"/>
+                                <span class="o_hms_muted ms-auto">
+                                    <t t-if="record.nights.raw_value"><i class="fa fa-moon-o me-1" title="Nights"/><field name="nights"/></t>
+                                    <i class="fa fa-user ms-2 me-1" title="Guests"/><field name="adults"/><t t-if="record.children.raw_value">+<field name="children"/></t>
+                                </span>
+                            </div>
+                        </div>
+                        <footer>
+                            <field name="source" class="o_hms_muted"/>
+                            <field name="activity_ids" widget="kanban_activity"/>
+                            <span t-if="record.amount_to_pay.raw_value &gt; 0" class="o_hms_due ms-auto">
+                                <field name="amount_to_pay"/> to pay
+                            </span>
+                            <span t-elif="record.amount_to_pay.raw_value &lt; 0" class="o_hms_due ms-auto">
+                                <field name="amount_to_pay"/> to refund
+                            </span>
+                            <span t-else="" class="o_hms_settled ms-auto"><i class="fa fa-check me-1"/>Nothing to pay</span>
+                        </footer>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="hotel_booking_line_view_list" model="ir.ui.view">
+        <field name="name">hotel.booking.line.list</field>
+        <field name="model">hotel.booking.line</field>
+        <field name="arch" type="xml">
+            <list string="Room Stays" class="o_hms_booking_states" create="0" default_order="check_in desc">
+                <field name="room_type_id" column_invisible="True"/>
+                <field name="room_id" widget="hotel_identity" placeholder="To assign"
+                       options="{'image_of': 'room_type_id', 'sub': ['room_type_id']}"/>
+                <field name="booking_id"/>
+                <field name="partner_id" string="Room Guest" optional="hide"/>
+                <field name="stay_type"/>
+                <field name="check_in" string="Arrival"/>
+                <field name="check_out" string="Departure"/>
+                <field name="nights" sum="Nights"/>
+                <field name="adults" optional="show"/>
+                <field name="children" optional="hide"/>
+                <field name="currency_id" column_invisible="True"/>
+                <field name="price_total" sum="Total"/>
+                <field name="state" widget="badge"
+                       decoration-warning="state == 'draft'" decoration-info="state == 'confirmed'"
+                       decoration-primary="state == 'checked_in'" decoration-success="state == 'checked_out'"
+                       decoration-danger="state == 'no_show'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hotel_booking_view_calendar" model="ir.ui.view">
+        <field name="name">hotel.booking.calendar</field>
+        <field name="model">hotel.booking</field>
+        <field name="arch" type="xml">
+            <calendar string="Bookings" date_start="check_in" date_stop="check_out" color="state" mode="month"
+                      event_limit="5" quick_create="0">
+                <field name="partner_id"/>
+                <field name="room_count"/>
+                <field name="state"/>
+            </calendar>
+        </field>
+    </record>
+
+    <record id="hotel_booking_view_search" model="ir.ui.view">
+        <field name="name">hotel.booking.search</field>
+        <field name="model">hotel.booking</field>
+        <field name="arch" type="xml">
+            <search string="Bookings">
+                <field name="name" string="Booking or Guest"
+                       filter_domain="['|', '|', ('name', 'ilike', self), ('partner_id', 'ilike', self), ('partner_id.phone', 'ilike', self)]"/>
+                <field name="partner_id"/>
+                <field name="line_ids" string="Room" filter_domain="[('line_ids.room_id.name', 'ilike', self)]"/>
+                <field name="bill_to_partner_id"/>
+                <field name="pricelist_id"/>
+                <field name="channel_id"/>
+                <field name="channel_ref" string="Site Reference" filter_domain="[('channel_reservation_ids.external_ref', 'ilike', self)]"/>
+                <filter name="tentative" string="Tentative" domain="[('state', '=', 'draft')]"/>
+                <filter name="arriving_today" string="Arriving Today"
+                        domain="[('state', '=', 'confirmed'), ('check_in', '&lt;', datetime.datetime.combine(context_today() + relativedelta(days=1), datetime.time(0, 0, 0)).to_utc().strftime('%Y-%m-%d %H:%M:%S'))]"/>
+                <filter name="departing_today" string="Departing Today"
+                        domain="[('state', '=', 'checked_in'), ('check_out', '&lt;', datetime.datetime.combine(context_today() + relativedelta(days=1), datetime.time(0, 0, 0)).to_utc().strftime('%Y-%m-%d %H:%M:%S'))]"/>
+                <filter name="in_house" string="In House" domain="[('state', '=', 'checked_in')]"/>
+                <separator/>
+                <filter name="day_use" string="Day Use" domain="[('line_ids.stay_type', '=', 'day_use')]"/>
+                <filter name="no_show" string="No Show" domain="[('state', '=', 'no_show')]"/>
+                <filter name="cancelled" string="Cancelled" domain="[('state', '=', 'cancelled')]"/>
+                <separator/>
+                <filter name="filter_check_in" string="Arrival Date" date="check_in"/>
+                <group>
+                    <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
+                    <filter name="group_source" string="Source" context="{'group_by': 'source'}"/>
+                    <filter name="group_channel" string="Booking Site" context="{'group_by': 'channel_id'}"/>
+                    <filter name="group_pricelist" string="Rate Plan" context="{'group_by': 'pricelist_id'}"/>
+                    <filter name="group_bill_to" string="Bill To" context="{'group_by': 'bill_to_partner_id'}"/>
+                    <filter name="group_check_in" string="Arrival" context="{'group_by': 'check_in:day'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_hotel_booking" model="ir.actions.act_window">
+        <field name="name">Bookings</field>
+        <field name="res_model">hotel.booking</field>
+        <field name="view_mode">list,kanban,form,calendar</field>
+        <field name="search_view_id" ref="hotel_booking_view_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Create your first booking</p>
+            <p>Book one or more rooms by night or by the hour, confirm to open the guest folio, then check the guest in and out.</p>
+        </field>
+    </record>
+
+    <record id="action_hotel_booking_arrivals" model="ir.actions.act_window">
+        <field name="name">Arrivals</field>
+        <field name="res_model">hotel.booking</field>
+        <field name="view_mode">list,kanban,form,calendar</field>
+        <field name="search_view_id" ref="hotel_booking_view_search"/>
+        <field name="context">{'search_default_arriving_today': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No arrivals expected today</p>
+            <p>Confirmed bookings arriving today (and late arrivals) appear here, ready for check-in.</p>
+        </field>
+    </record>
+
+    <record id="action_hotel_booking_departures" model="ir.actions.act_window">
+        <field name="name">Departures</field>
+        <field name="res_model">hotel.booking</field>
+        <field name="view_mode">list,kanban,form,calendar</field>
+        <field name="search_view_id" ref="hotel_booking_view_search"/>
+        <field name="context">{'search_default_departing_today': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No departures today</p>
+            <p>In-house guests due to check out today appear here.</p>
+        </field>
+    </record>
+
+    <record id="action_hotel_booking_in_house" model="ir.actions.act_window">
+        <field name="name">In House</field>
+        <field name="res_model">hotel.booking</field>
+        <field name="view_mode">list,kanban,form,calendar</field>
+        <field name="search_view_id" ref="hotel_booking_view_search"/>
+        <field name="context">{'search_default_in_house': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No guests in house</p>
+            <p>Checked-in guests appear here with their balance.</p>
+        </field>
+    </record>
+
+    <record id="action_hotel_booking_day_use" model="ir.actions.act_window">
+        <field name="name">Day Use</field>
+        <field name="res_model">hotel.booking</field>
+        <field name="view_mode">list,kanban,form,calendar</field>
+        <field name="search_view_id" ref="hotel_booking_view_search"/>
+        <field name="context">{'search_default_day_use': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No day-use bookings</p>
+            <p>Book a room for a few hours by choosing the "Day Use" stay type and a duration slab.</p>
+        </field>
+    </record>
+
+    <record id="action_hotel_night_audit" model="ir.actions.server">
+        <field name="name">Run Night Audit</field>
+        <field name="model_id" ref="model_hotel_booking"/>
+        <field name="state">code</field>
+        <field name="code">action = model.action_run_night_audit()</field>
+        <field name="group_ids" eval="[Command.link(ref('group_hotel_manager'))]"/>
+    </record>
+
+    <!-- Folio: link back to the booking -->
+    <record id="sale_order_view_form_hotel" model="ir.ui.view">
+        <field name="name">sale.order.form.hotel</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <group name="partner_details" position="inside">
+                <field name="hotel_booking_id" invisible="not hotel_booking_id" readonly="1"/>
+            </group>
+        </field>
+    </record>
+
+    <record id="hotel_booking_view_list_review" model="ir.ui.view">
+        <field name="name">hotel.booking.list.review</field>
+        <field name="model">hotel.booking</field>
+        <field name="priority">30</field>
+        <field name="arch" type="xml">
+            <list string="Guest Reviews" create="0" delete="0" default_order="review_date desc">
+                <field name="review_date"/>
+                <field name="partner_id"/>
+                <field name="name"/>
+                <field name="check_out" string="Departure" options="{'show_time': false}"/>
+                <field name="review_rating" widget="priority" readonly="1"/>
+                <field name="review_text"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_hotel_guest_reviews" model="ir.actions.act_window">
+        <field name="name">Guest Reviews</field>
+        <field name="res_model">hotel.booking</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="hotel_booking_view_list_review"/>
+        <field name="domain">[('review_date', '!=', False)]</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No reviews yet</p>
+            <p>The thank-you message at check-out invites each guest to rate their stay. Their reviews arrive here, for managers only.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_hotel_guest_reviews" name="Guest Reviews" parent="menu_hotel_reporting"
+              action="action_hotel_guest_reviews" sequence="40"/>
+
+    <menuitem id="menu_hotel_booking_all" name="All Bookings" parent="menu_hotel_reservations"
+              action="action_hotel_booking" sequence="10"/>
+    <menuitem id="menu_hotel_booking_arrivals" name="Arrivals" parent="menu_hotel_reservations"
+              action="action_hotel_booking_arrivals" sequence="20"/>
+    <menuitem id="menu_hotel_booking_departures" name="Departures" parent="menu_hotel_reservations"
+              action="action_hotel_booking_departures" sequence="30"/>
+    <menuitem id="menu_hotel_booking_in_house" name="In House" parent="menu_hotel_reservations"
+              action="action_hotel_booking_in_house" sequence="40"/>
+    <menuitem id="menu_hotel_booking_day_use" name="Day Use" parent="menu_hotel_reservations"
+              action="action_hotel_booking_day_use" sequence="50"/>
+    <menuitem id="menu_hotel_night_audit" name="Run Night Audit" parent="menu_hotel_frontdesk"
+              action="action_hotel_night_audit" sequence="90" groups="group_hotel_manager"/>
+</odoo>

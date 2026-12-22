@@ -1,0 +1,275 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Rate plans (product.pricelist with hotel_is_rate_plan) -->
+    <record id="hotel_rate_plan_view_list" model="ir.ui.view">
+        <field name="name">product.pricelist.hotel.rate.plan.list</field>
+        <field name="model">product.pricelist</field>
+        <field name="priority">100</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="sequence" widget="handle"/>
+                <field name="name" string="Rate Plan" decoration-bf="1"/>
+                <field name="hotel_meal_plan" widget="badge" decoration-muted="hotel_meal_plan == 'ep'"
+                       decoration-info="hotel_meal_plan == 'cp'" decoration-success="hotel_meal_plan in ('map', 'ap')"/>
+                <field name="hotel_included_product_ids" widget="many2many_tags"/>
+                <field name="hotel_cancel_policy_id"/>
+                <field name="currency_id" groups="base.group_multi_currency"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hotel_rate_plan_view_form" model="ir.ui.view">
+        <field name="name">product.pricelist.hotel.rate.plan.form</field>
+        <field name="model">product.pricelist</field>
+        <field name="inherit_id" ref="product.product_pricelist_view"/>
+        <field name="mode">primary</field>
+        <field name="priority">100</field>
+        <field name="arch" type="xml">
+            <field name="name" position="attributes">
+                <attribute name="placeholder">e.g. Corporate - Breakfast included</attribute>
+            </field>
+            <group name="pricelist_settings" position="inside">
+                <field name="hotel_is_rate_plan" invisible="1"/>
+                <field name="hotel_meal_plan" widget="selection_badge"/>
+                <field name="hotel_included_product_ids" widget="many2many_tags"
+                       placeholder="e.g. Breakfast" domain="[('hotel_product_type', '=', 'service')]"/>
+                <field name="hotel_cancel_policy_id" placeholder="Hotel default"/>
+            </group>
+            <page name="pricelist_rules" position="attributes">
+                <attribute name="string">Night Rates</attribute>
+            </page>
+            <page name="pricelist_rules" position="after">
+                <page name="hotel_demand" string="Demand Pricing">
+                    <p class="text-muted">
+                        Change the night price with demand. For each kind, the highest step reached applies, and steps of
+                        different kinds add up. Steps for one room type replace the general ones of that kind and look at
+                        that room type's occupancy; general steps look at the whole hotel. Confirmed bookings keep their price.
+                    </p>
+                    <field name="hotel_rate_step_ids">
+                        <list editable="bottom">
+                            <field name="kind" widget="badge" decoration-info="kind == 'occupancy'"
+                                   decoration-warning="kind == 'last_minute'" decoration-success="kind == 'early_bird'"/>
+                            <field name="threshold" string="From (% booked / days)"/>
+                            <field name="adjustment"/>
+                            <field name="room_type_id" placeholder="All room types" options="{'no_create': True}"/>
+                        </list>
+                    </field>
+                </page>
+            </page>
+            <xpath expr="//field[@name='item_ids']/list/field[@name='date_end']" position="after">
+                <field name="hotel_day_filter" widget="badge" decoration-info="hotel_day_filter == 'weekday'"
+                       decoration-warning="hotel_day_filter == 'weekend'"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="product_pricelist_item_form_view_inherit_hotel" model="ir.ui.view">
+        <field name="name">product.pricelist.item.form.inherit.hotel</field>
+        <field name="model">product.pricelist.item</field>
+        <field name="inherit_id" ref="product.product_pricelist_item_form_view"/>
+        <field name="arch" type="xml">
+            <field name="min_quantity" position="after">
+                <field name="hotel_day_filter" widget="radio"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="action_hotel_rate_plan" model="ir.actions.act_window">
+        <field name="name">Rate Plans</field>
+        <field name="res_model">product.pricelist</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('hotel_is_rate_plan', '=', True)]</field>
+        <field name="context">{'default_hotel_is_rate_plan': True, 'default_hotel_meal_plan': 'ep'}</field>
+        <field name="view_ids" eval="[Command.clear(),
+            Command.create({'view_mode': 'list', 'view_id': ref('hotel_rate_plan_view_list')}),
+            Command.create({'view_mode': 'form', 'view_id': ref('hotel_rate_plan_view_form')})]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Create a rate plan</p>
+            <p>A rate plan (Rack, Corporate, Website...) is a pricelist: add rules for seasons (date range)
+                and for weekday or weekend nights, pick a meal plan and the services it includes.</p>
+        </field>
+    </record>
+
+    <!-- Cancellation policies -->
+    <record id="hotel_cancel_policy_view_list" model="ir.ui.view">
+        <field name="name">hotel.cancel.policy.list</field>
+        <field name="model">hotel.cancel.policy</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name" string="Policy" decoration-bf="1"/>
+                <field name="free_cancel_days" string="Free Until (Days Before)"/>
+                <field name="penalty_value" string="Then Charge" invisible="penalty_type == 'none'"/>
+                <field name="penalty_type" nolabel="1"/>
+                <field name="noshow_penalty_value" string="No-show Charge" invisible="noshow_penalty_type == 'none'"/>
+                <field name="noshow_penalty_type" nolabel="1"/>
+                <field name="note" string="Text for Guests" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hotel_cancel_policy_view_form" model="ir.ui.view">
+        <field name="name">hotel.cancel.policy.form</field>
+        <field name="model">hotel.cancel.policy</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <div class="oe_title">
+                        <h1><field name="name" placeholder="e.g. Flexible"/></h1>
+                    </div>
+                    <group>
+                        <group string="Cancellation">
+                            <label for="free_cancel_days" string="Free until"/>
+                            <div class="o_row">
+                                <field name="free_cancel_days" class="oe_inline"/>
+                                <span>days before arrival (0 = never free)</span>
+                            </div>
+                            <label for="penalty_type" string="Then charge"/>
+                            <div class="o_row">
+                                <field name="penalty_value" class="oe_inline" invisible="penalty_type == 'none'"/>
+                                <field name="penalty_type" class="oe_inline"/>
+                            </div>
+                        </group>
+                        <group string="No-show">
+                            <label for="noshow_penalty_type" string="Charge"/>
+                            <div class="o_row">
+                                <field name="noshow_penalty_value" class="oe_inline" invisible="noshow_penalty_type == 'none'"/>
+                                <field name="noshow_penalty_type" class="oe_inline"/>
+                            </div>
+                            <field name="active" invisible="1"/>
+                        </group>
+                    </group>
+                    <group string="Text for guests">
+                        <field name="note" nolabel="1" colspan="2" placeholder="Printed for the guest and shown when a booking is cancelled..."/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_hotel_cancel_policy" model="ir.actions.act_window">
+        <field name="name">Cancellation Policies</field>
+        <field name="res_model">hotel.cancel.policy</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Create a cancellation policy</p>
+            <p>Say how long cancellation is free and what is charged afterwards or on a no-show.</p>
+        </field>
+    </record>
+
+    <!-- Hotel products -->
+    <record id="product_template_form_view_inherit_hotel" model="ir.ui.view">
+        <field name="name">product.template.form.inherit.hotel</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_form_view"/>
+        <field name="arch" type="xml">
+            <field name="service_tracking" position="after">
+                <field name="hotel_product_type"/>
+                <field name="hotel_charge_per" invisible="not hotel_product_type"/>
+                <field name="hotel_website_addon" invisible="hotel_product_type != 'service'"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="action_hotel_service" model="ir.actions.act_window">
+        <field name="name">Hotel Services</field>
+        <field name="res_model">product.template</field>
+        <field name="view_mode">kanban,list,form</field>
+        <field name="domain">[('hotel_product_type', '=', 'service')]</field>
+        <field name="context">{'default_hotel_product_type': 'service', 'default_type': 'service', 'default_sale_ok': True}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Create a hotel service</p>
+            <p>Breakfast, extra bed, laundry, airport pickup... Choose how each one is charged
+                (once, per night or per guest per night); rate plans can price or include them.</p>
+        </field>
+    </record>
+
+    <!-- Stay rules -->
+    <record id="hotel_stay_rule_view_list" model="ir.ui.view">
+        <field name="name">hotel.stay.rule.list</field>
+        <field name="model">hotel.stay.rule</field>
+        <field name="arch" type="xml">
+            <list editable="bottom">
+                <field name="room_type_id" options="{'no_create': True}"/>
+                <field name="date_from"/>
+                <field name="date_to"/>
+                <field name="min_stay" string="Min. Nights"/>
+                <field name="closed_arrival" widget="boolean_toggle"/>
+                <field name="closed_departure" widget="boolean_toggle"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hotel_stay_rule_view_search" model="ir.ui.view">
+        <field name="name">hotel.stay.rule.search</field>
+        <field name="model">hotel.stay.rule</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="room_type_id"/>
+                <filter name="upcoming" string="Current and Future" domain="[('date_to', '&gt;=', context_today().strftime('%Y-%m-%d'))]"/>
+                <filter name="group_room_type" string="Room Type" context="{'group_by': 'room_type_id'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_hotel_stay_rule" model="ir.actions.act_window">
+        <field name="name">Stay Rules</field>
+        <field name="res_model">hotel.stay.rule</field>
+        <field name="view_mode">list</field>
+        <field name="context">{'search_default_upcoming': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Add a stay rule</p>
+            <p>Ask for a minimum stay or close dates to arrival or departure, per room type. The website, the walk-in screen
+                and booking confirmation refuse stays that break them; a manager can override on the booking.
+                The rate calendar sets them for a range of nights in a few clicks.</p>
+        </field>
+    </record>
+
+    <!-- Loyalty tiers -->
+    <record id="hotel_loyalty_tier_view_list" model="ir.ui.view">
+        <field name="name">hotel.loyalty.tier.list</field>
+        <field name="model">hotel.loyalty.tier</field>
+        <field name="arch" type="xml">
+            <list editable="bottom">
+                <field name="sequence" widget="handle"/>
+                <field name="name" string="Tier" decoration-bf="1"/>
+                <field name="min_nights"/>
+                <field name="min_spend"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="pricelist_id" placeholder="No member rate" options="{'no_create': True}"/>
+                <field name="benefits" placeholder="e.g. Welcome drink, late check-out until 2 pm"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_hotel_loyalty_tier" model="ir.actions.act_window">
+        <field name="name">Loyalty Tiers</field>
+        <field name="res_model">hotel.loyalty.tier</field>
+        <field name="view_mode">list</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Create a loyalty tier</p>
+            <p>A guest reaches a tier by nights stayed or money spent on completed stays. The highest tier reached shows on
+                the guest, the booking, the front desk and the website, with its benefits and member rate.</p>
+        </field>
+    </record>
+
+    <!-- Rate calendar -->
+    <record id="action_hotel_rate_calendar" model="ir.actions.client">
+        <field name="name">Rate Calendar</field>
+        <field name="tag">hotel_rate_calendar</field>
+        <field name="path">rate-calendar</field>
+    </record>
+
+    <!-- Menus -->
+    <menuitem id="menu_hotel_config_rates" name="Rates" parent="menu_hotel_config" sequence="20"/>
+    <menuitem id="menu_hotel_rate_plan" action="action_hotel_rate_plan" parent="menu_hotel_config_rates" sequence="10"/>
+    <menuitem id="menu_hotel_cancel_policy" action="action_hotel_cancel_policy" parent="menu_hotel_config_rates" sequence="20"/>
+    <menuitem id="menu_hotel_service" action="action_hotel_service" parent="menu_hotel_config_rates" sequence="30"/>
+    <menuitem id="menu_hotel_stay_rule" action="action_hotel_stay_rule" parent="menu_hotel_config_rates" sequence="15"/>
+    <menuitem id="menu_hotel_loyalty_tier" action="action_hotel_loyalty_tier" parent="menu_hotel_config_rates" sequence="40"/>
+    <menuitem id="menu_hotel_rate_calendar" action="action_hotel_rate_calendar" parent="menu_hotel_reservations"
+              sequence="50" groups="group_hotel_manager"/>
+</odoo>

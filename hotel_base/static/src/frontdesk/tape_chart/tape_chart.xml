@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="hotel_base.TapeChart">
+        <div class="o_action o_hms_tape_chart">
+            <Layout display="{ controlPanel: {} }">
+                <t t-set-slot="control-panel-always-buttons">
+                    <button class="btn btn-primary" t-on-click="() => this.action.doAction('hotel_base.action_hotel_walkin')">
+                        <i class="fa fa-user-plus me-1"/>Walk-in
+                    </button>
+                </t>
+                <t t-set="view" t-value="state.view"/>
+                <div class="o_hms_tc" t-att-style="`--room-w: ${view.labelWidth}px; --col-w: ${view.colWidth}px; --cols: ${view.columns.length}`">
+                    <div class="o_hms_tc_toolbar">
+                        <div class="btn-group" role="group" aria-label="View">
+                            <button class="btn btn-secondary o_hms_tc_mode_day" t-att-class="{ active: state.mode === 'day' }" t-on-click="() => this.setMode('day')">
+                                <i class="fa fa-calendar me-1"/>Days
+                            </button>
+                            <button class="btn btn-secondary o_hms_tc_mode_hour" t-att-class="{ active: state.mode === 'hour' }" t-on-click="() => this.setMode('hour')">
+                                <i class="fa fa-clock-o me-1"/>Hours
+                            </button>
+                        </div>
+                        <div class="btn-group" role="group" aria-label="Navigate">
+                            <button class="btn btn-secondary" title="Previous" t-on-click="() => this.shift(-1)"><i class="oi oi-chevron-left"/></button>
+                            <button class="btn btn-secondary" t-on-click="() => this.shift(0)">Today</button>
+                            <button class="btn btn-secondary" title="Next" t-on-click="() => this.shift(1)"><i class="oi oi-chevron-right"/></button>
+                        </div>
+                        <div class="o_hms_tc_date">
+                            <DateTimeInput value="anchor" type="'date'" onChange.bind="setAnchor"/>
+                        </div>
+                        <h2 class="o_hms_tc_title" t-esc="view.title"/>
+                        <div t-if="state.mode === 'day'" class="btn-group" role="group" aria-label="Range">
+                            <t t-foreach="[7, 14, 30]" t-as="range" t-key="range">
+                                <button class="btn btn-secondary" t-att-class="{ active: state.range === range }" t-on-click="() => this.setRange(range)">
+                                    <t t-esc="range"/> days
+                                </button>
+                            </t>
+                        </div>
+                        <div class="o_hms_tc_filters">
+                            <Dropdown>
+                                <button class="btn btn-secondary">
+                                    <i class="fa fa-bed me-1"/>Room types
+                                    <span t-if="state.roomTypeIds.length" class="badge rounded-pill text-bg-primary ms-1" t-esc="state.roomTypeIds.length"/>
+                                </button>
+                                <t t-set-slot="content">
+                                    <CheckboxItem t-foreach="view.filters.room_types" t-as="item" t-key="item.id"
+                                                  checked="state.roomTypeIds.includes(item.id)" closingMode="'none'"
+                                                  onSelected="() => this.toggleFilter('roomTypeIds', item.id)">
+                                        <t t-esc="item.name"/>
+                                    </CheckboxItem>
+                                </t>
+                            </Dropdown>
+                            <Dropdown t-if="view.filters.floors.length">
+                                <button class="btn btn-secondary">
+                                    <i class="fa fa-building-o me-1"/>Floors
+                                    <span t-if="state.floorIds.length" class="badge rounded-pill text-bg-primary ms-1" t-esc="state.floorIds.length"/>
+                                </button>
+                                <t t-set-slot="content">
+                                    <CheckboxItem t-foreach="view.filters.floors" t-as="item" t-key="item.id"
+                                                  checked="state.floorIds.includes(item.id)" closingMode="'none'"
+                                                  onSelected="() => this.toggleFilter('floorIds', item.id)">
+                                        <t t-esc="item.name"/>
+                                    </CheckboxItem>
+                                </t>
+                            </Dropdown>
+                        </div>
+                    </div>
+
+                    <div class="o_hms_tc_scroll" t-ref="scroll">
+                        <div class="o_hms_tc_grid">
+                            <div class="o_hms_tc_head">
+                                <div class="o_hms_tc_corner">Room</div>
+                                <div t-foreach="view.columns" t-as="column" t-key="column_index" class="o_hms_tc_colhead"
+                                     t-att-class="{ o_today: column.today, o_weekend: column.weekend }">
+                                    <span t-esc="column.title"/>
+                                    <small t-if="column.subtitle" t-esc="column.subtitle"/>
+                                </div>
+                            </div>
+                            <div class="o_hms_tc_body">
+                                <div class="o_hms_tc_overlay">
+                                    <t t-foreach="view.columns" t-as="column" t-key="column_index">
+                                        <div t-if="column.today or column.weekend" class="o_hms_tc_colmark"
+                                             t-att-class="{ o_today: column.today }" t-att-style="`left: ${column_index * view.colWidth}px`"/>
+                                    </t>
+                                    <div t-if="view.nowX !== null" class="o_hms_tc_now" t-att-style="`left: ${view.nowX}px`"/>
+                                </div>
+                                <div t-if="!view.rows.length" class="o_hms_empty">
+                                    <i class="fa fa-bed"/>No rooms match these filters
+                                </div>
+                                <t t-foreach="view.rows" t-as="row" t-key="row.key">
+                                    <div t-if="row.kind === 'group'" class="o_hms_tc_row o_hms_tc_group">
+                                        <div class="o_hms_tc_label">
+                                            <img t-attf-src="/web/image/hotel.room.type/{{ row.typeId }}/image_128" alt="" t-on-error="(ev) => ev.target.remove()"/>
+                                            <span class="text-truncate" t-att-title="row.name" t-esc="row.name"/>
+                                            <small class="o_hms_muted ms-auto" title="Rooms" t-esc="row.count"/>
+                                        </div>
+                                        <div class="o_hms_tc_lane o_hms_tc_free" title="Free rooms">
+                                            <span t-foreach="row.free" t-as="free" t-key="free_index" t-att-class="{ o_full: free &lt;= 0 }" t-esc="free"/>
+                                        </div>
+                                    </div>
+                                    <div t-else="" class="o_hms_tc_row" t-att-class="{ o_hms_tc_unassigned: row.kind === 'unassigned' }">
+                                        <div class="o_hms_tc_label">
+                                            <span class="fw-semibold" t-esc="row.name"/>
+                                            <small class="o_hms_muted text-truncate" t-esc="row.floor"/>
+                                            <i t-if="row.housekeeping" t-attf-class="o_hms_hk_icon ms-auto fa {{ housekeepingStates[row.housekeeping].icon }} o_hms_tone_{{ row.housekeeping }}"
+                                               t-att-title="housekeepingStates[row.housekeeping].label"/>
+                                        </div>
+                                        <div class="o_hms_tc_lane" t-att-data-room-id="row.roomId" t-att-style="`height: ${row.height}px`"
+                                             t-on-pointerdown="(ev) => this.onLanePointerDown(ev, row)">
+                                            <div t-foreach="row.blocks" t-as="block" t-key="block.id" class="o_hms_tc_block"
+                                                 t-att-style="`left: ${block.left}px; width: ${block.width}px`"
+                                                 t-att-title="block.note ? block.reason + ': ' + block.note : block.reason">
+                                                <i class="fa fa-wrench me-1"/><t t-esc="block.reason"/>
+                                            </div>
+                                            <div t-foreach="row.bars" t-as="bar" t-key="bar.id" class="o_hms_tc_bar"
+                                                 t-att-class="{ ['o_hms_tone_' + bar.tone]: true, o_cut_start: bar.cutStart, o_cut_end: bar.cutEnd, o_locked: !bar.movable, o_tentative: bar.state === 'draft' }"
+                                                 t-att-style="`left: ${bar.left}px; width: ${bar.width}px; top: ${bar.top}px`"
+                                                 t-on-pointerdown="(ev) => this.onBarPointerDown(ev, bar)"
+                                                 t-on-pointerenter="(ev) => this.onBarEnter(ev, bar)"
+                                                 t-on-pointerleave="() => this.popover.close()">
+                                                <span class="o_hms_tc_bar_label">
+                                                    <i t-if="bar.vip" class="fa fa-star me-1"/><strong t-esc="bar.guest"/>
+                                                    <span class="o_hms_tc_bar_meta"
+                                                          t-esc="bar.stay_type === 'night' ? bar.nights + 'N' : bar.from.toFormat('HH:mm') + '–' + bar.to.toFormat('HH:mm')"/>
+                                                </span>
+                                                <span t-if="bar.movable and !bar.cutEnd" class="o_hms_tc_handle" title="Drag to extend"/>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </t>
+                            </div>
+                        </div>
+                    </div>
+
+                    <footer class="o_hms_tc_footer">
+                        <div class="o_hms_legend">
+                            <span t-foreach="legend" t-as="item" t-key="item[0]" t-att-class="'o_hms_tone_' + item[0]">
+                                <i class="o_hms_swatch"/><t t-esc="item[1]"/>
+                            </span>
+                            <span class="o_hms_tone_out_of_order"><i class="o_hms_swatch o_hms_hatch"/>Out of order</span>
+                        </div>
+                        <span class="o_hms_muted small">
+                            <i class="fa fa-mouse-pointer me-1"/>Click or drag across empty cells to create a booking
+                        </span>
+                    </footer>
+                </div>
+            </Layout>
+        </div>
+    </t>
+</templates>

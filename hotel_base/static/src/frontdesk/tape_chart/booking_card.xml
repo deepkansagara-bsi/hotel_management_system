@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="hotel_base.TapeChartBookingCard">
+        <div class="o_hms_tc_card" t-attf-class="o_hms_tone_{{props.bar.tone}}">
+            <header>
+                <div class="fw-bold text-truncate">
+                    <i t-if="props.bar.vip" class="fa fa-star text-warning me-1" title="VIP"/>
+                    <t t-esc="props.bar.guest"/>
+                </div>
+                <span class="o_hms_chip" t-esc="props.stateLabel"/>
+            </header>
+            <dl>
+                <dt>Booking</dt><dd t-esc="props.bar.booking"/>
+                <dt>Room</dt><dd><t t-if="props.bar.room"><t t-esc="props.bar.room"/> · </t><t t-esc="props.bar.room_type"/></dd>
+                <dt>Stay</dt>
+                <dd>
+                    <t t-esc="props.bar.from.toFormat('ccc d LLL, HH:mm')"/> → <t t-esc="props.bar.to.toFormat('ccc d LLL, HH:mm')"/>
+                    <span class="o_hms_muted ms-1">(<t t-esc="duration"/>)</span>
+                </dd>
+                <dt>Guests</dt>
+                <dd>
+                    <i class="fa fa-user me-1"/><t t-esc="props.bar.adults"/>
+                    <t t-if="props.bar.children"> · <i class="fa fa-child me-1"/><t t-esc="props.bar.children"/></t>
+                </dd>
+                <dt>Price</dt><dd t-esc="price"/>
+                <dt>Source</dt><dd t-esc="props.bar.source"/>
+                <t t-if="props.bar.phone"><dt>Phone</dt><dd t-esc="props.bar.phone"/></t>
+            </dl>
+            <footer t-if="props.bar.movable" class="o_hms_muted">
+                <i class="fa fa-arrows me-1"/>Drag to move · drag the right edge to extend
+            </footer>
+        </div>
+    </t>
+</templates>

@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- A4 whose header band is only as tall as the hotel's header -->
+    <record id="paperformat_hotel" model="report.paperformat">
+        <field name="name">Hotel A4</field>
+        <field name="format">A4</field>
+        <field name="orientation">Portrait</field>
+        <field name="margin_top">34</field>
+        <field name="margin_bottom">26</field>
+        <field name="margin_left">0</field>
+        <field name="margin_right">0</field>
+        <field name="header_spacing">28</field>
+        <field name="dpi">90</field>
+    </record>
+    <!-- Only companies still on a standard paper: a paper someone chose stays -->
+    <function model="res.company" name="write">
+        <value model="res.company" search="[('paperformat_id', 'in', [False, ref('base.paperformat_euro'), ref('base.paperformat_us')])]"/>
+        <value eval="{'paperformat_id': ref('hotel_base.paperformat_hotel')}"/>
+    </function>
+    <record id="action_report_hotel_booking_confirmation" model="ir.actions.report">
+        <field name="name">Booking Confirmation</field>
+        <field name="model">hotel.booking</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">hotel_base.report_hotel_booking_confirmation</field>
+        <field name="report_file">hotel_base.report_hotel_booking_confirmation</field>
+        <field name="print_report_name">'Confirmation - %s' % object.name</field>
+        <field name="binding_model_id" ref="model_hotel_booking"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <record id="action_report_hotel_registration_card" model="ir.actions.report">
+        <field name="name">Registration Card</field>
+        <field name="model">hotel.booking</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">hotel_base.report_hotel_registration_card</field>
+        <field name="report_file">hotel_base.report_hotel_registration_card</field>
+        <field name="print_report_name">'GRC - %s' % object.name</field>
+        <field name="binding_model_id" ref="model_hotel_booking"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <record id="action_report_hotel_bill" model="ir.actions.report">
+        <field name="name">Hotel Bill</field>
+        <field name="model">hotel.booking</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">hotel_base.report_hotel_bill</field>
+        <field name="report_file">hotel_base.report_hotel_bill</field>
+        <field name="print_report_name">'Bill - %s' % object.name</field>
+        <field name="binding_model_id" ref="model_hotel_booking"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <record id="action_report_hotel_foreign_guests" model="ir.actions.report">
+        <field name="name">Foreign Guest Register (Form-C)</field>
+        <field name="model">hotel.booking</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">hotel_base.report_hotel_foreign_guests</field>
+        <field name="report_file">hotel_base.report_hotel_foreign_guests</field>
+        <field name="print_report_name">'Foreign Guest Register'</field>
+        <field name="binding_model_id" ref="model_hotel_booking"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <record id="action_report_night_audit" model="ir.actions.report">
+        <field name="name">Night Audit / Day Close</field>
+        <field name="model">hotel.booking</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">hotel_base.report_night_audit</field>
+        <field name="report_file">hotel_base.report_night_audit</field>
+        <field name="print_report_name">'Day Close'</field>
+    </record>
+
+    <record id="action_report_customer_statement" model="ir.actions.report">
+        <field name="name">Customer Statement</field>
+        <field name="model">res.partner</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">hotel_base.report_customer_statement</field>
+        <field name="report_file">hotel_base.report_customer_statement</field>
+        <field name="print_report_name">'Statement - %s' % object.name</field>
+        <field name="binding_model_id" ref="base.model_res_partner"/>
+        <field name="binding_type">report</field>
+        <field name="group_ids" eval="[Command.link(ref('account.group_account_invoice')), Command.link(ref('hotel_base.group_hotel_receptionist'))]"/>
+    </record>
+</odoo>

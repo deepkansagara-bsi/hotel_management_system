@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_report_owner" model="ir.actions.report">
+        <field name="name">Owner Report</field>
+        <field name="model">res.company</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">hotel_base.report_owner</field>
+        <field name="report_file">hotel_base.report_owner</field>
+        <field name="print_report_name">'Owner Report'</field>
+    </record>
+
+    <!-- A row of figure cards: label, value, hint and small trend lines. Cards in pairs, so a phone reads them too. -->
+    <template id="owner_cards">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse: separate;">
+            <tr t-foreach="range(0, len(cards), 2)" t-as="start">
+                <td t-foreach="cards[start:start + 2]" t-as="card" width="50%" valign="top"
+                    style="padding: 12px 14px; background-color: #f8f5fb; border: 4px solid #ffffff; border-radius: 16px;">
+                    <div style="font-size: 11px; line-height: 16px; letter-spacing: .06em; text-transform: uppercase; color: #5c567c;" t-out="card['label']"/>
+                    <div style="font-family: 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif; font-size: 26px; line-height: 32px; font-weight: 700; letter-spacing: -.02em; color: #16123a;" t-out="card['value']"/>
+                    <div t-if="card['hint']" style="font-size: 12px; line-height: 17px; color: #5c567c;" t-out="card['hint']"/>
+                    <div t-foreach="card['trends']" t-as="trend"
+                         t-attf-style="font-size: 12px; line-height: 17px; color: {{'#0b7a4b' if trend['tone'] == 'up' else '#b42318' if trend['tone'] == 'down' else '#5c567c'}};">
+                        <t t-out="'&#9650;' if trend['tone'] == 'up' else '&#9660;' if trend['tone'] == 'down' else '&#9644;'"/>
+                        <t t-out="trend['text']"/>
+                    </div>
+                </td>
+            </tr>
+        </table>
+    </template>
+
+    <template id="owner_section">
+        <tr>
+            <td style="padding: 26px 28px 8px 28px;">
+                <div style="font-family: 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif; font-size: 19px; line-height: 24px; font-weight: 700; letter-spacing: -.01em; color: #16123a;" t-out="title"/>
+                <div t-if="subtitle" style="font-size: 13px; line-height: 18px; color: #5c567c;" t-out="subtitle"/>
+                <div style="width: 36px; height: 3px; margin-top: 8px; background-color: #b5893f;">&#160;</div>
+            </td>
+        </tr>
+    </template>
+
+    <!-- The whole report. ``o`` holds the figures; used by the email and its preview. -->
+    <template id="owner_report_body">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"
+               style="max-width: 640px; margin: 0 auto; background-color: #ffffff; border-radius: 18px; font-family: Inter, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 14px; color: #16123a;">
+            <tr>
+                <td bgcolor="#0e1440" style="padding: 30px 28px 26px 28px; background-color: #0e1440; background-image: linear-gradient(115deg, #0e1440, #191c58 62%, #33296b); border-radius: 18px 18px 0 0;">
+                    <div style="font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #ffc27a;">Owner report</div>
+                    <div style="margin-top: 8px; font-family: 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif; font-size: 30px; line-height: 34px; font-weight: 700; letter-spacing: -.02em; color: #f7f1fb;" t-out="o['company'].name"/>
+                    <div t-if="o['place']" style="margin-top: 4px; font-size: 14px; color: #c6bfe0;" t-out="o['place']"/>
+                    <div style="margin-top: 14px; font-size: 15px; color: #f7f1fb;">
+                        <span t-out="o['day_label']"/> and the month so far
+                    </div>
+                </td>
+            </tr>
+            <tr>
+                <td height="4" bgcolor="#c2476f" style="height: 4px; line-height: 4px; font-size: 0; background-color: #c2476f; background-image: linear-gradient(100deg, #ffd07a, #ff9e7a 55%, #c2476f);">&#160;</td>
+            </tr>
+
+            <t t-call="hotel_base.owner_section"><t t-set="title">Yesterday</t><t t-set="subtitle" t-value="o['day_label']"/></t>
+            <tr><td style="padding: 4px 24px;"><t t-call="hotel_base.owner_cards"><t t-set="cards" t-value="o['yesterday_cards']"/></t></td></tr>
+
+            <t t-call="hotel_base.owner_section"><t t-set="title">Month to date</t><t t-set="subtitle" t-value="o['month_label']"/></t>
+            <tr><td style="padding: 4px 24px;"><t t-call="hotel_base.owner_cards"><t t-set="cards" t-value="o['month_cards']"/></t></td></tr>
+
+            <t t-if="o['pos']">
+                <t t-call="hotel_base.owner_section"><t t-set="title">Restaurant and bar</t><t t-set="subtitle">Sales before taxes</t></t>
+                <tr>
+                    <td style="padding: 4px 28px;">
+                        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse: collapse; font-size: 14px;">
+                            <tr style="color: #5c567c; font-size: 11px; letter-spacing: .06em; text-transform: uppercase;">
+                                <td style="padding: 6px 0;">Outlet</td>
+                                <td align="right" style="padding: 6px 0;">Yesterday</td>
+                                <td align="right" style="padding: 6px 0 6px 12px;">Month</td>
+                            </tr>
+                            <tr t-foreach="o['pos']['lines']" t-as="line" style="border-top: 1px solid #e7e0ee;">
+                                <td style="padding: 9px 0;" t-out="line['name']"/>
+                                <td align="right" style="padding: 9px 0;" t-out="line['day']"/>
+                                <td align="right" style="padding: 9px 0 9px 12px;" t-out="line['month']"/>
+                            </tr>
+                            <tr style="border-top: 2px solid #16123a; font-weight: 700;">
+                                <td style="padding: 9px 0;">Total</td>
+                                <td align="right" style="padding: 9px 0;" t-out="o['pos']['day']"/>
+                                <td align="right" style="padding: 9px 0 9px 12px;" t-out="o['pos']['month']"/>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+            </t>
+
+            <t t-call="hotel_base.owner_section"><t t-set="title">Today at the hotel</t></t>
+            <tr><td style="padding: 4px 24px;"><t t-call="hotel_base.owner_cards"><t t-set="cards" t-value="o['today_cards']"/></t></td></tr>
+
+            <t t-call="hotel_base.owner_section"><t t-set="title">Cancellations and no-shows</t><t t-set="subtitle" t-value="o['day_label']"/></t>
+            <tr><td style="padding: 4px 24px;"><t t-call="hotel_base.owner_cards"><t t-set="cards" t-value="o['lost_cards']"/></t></td></tr>
+
+            <t t-call="hotel_base.owner_section"><t t-set="title">Forecast</t><t t-set="subtitle">Nights from today, on the books now</t></t>
+            <tr>
+                <td style="padding: 4px 28px;">
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse: collapse; font-size: 13px;">
+                        <tr style="color: #5c567c; font-size: 11px; letter-spacing: .06em; text-transform: uppercase;">
+                            <td style="padding: 6px 0;">&#160;</td>
+                            <td t-foreach="o['forecast_heads']" t-as="head" align="right" style="padding: 6px 0 6px 8px;" t-out="head"/>
+                        </tr>
+                        <tr t-foreach="o['forecast_rows']" t-as="row" t-attf-style="border-top: 1px solid #e7e0ee;{{' background-color: #f8f5fb; font-weight: 700;' if row['strong'] else ''}}">
+                            <td valign="top" style="padding: 9px 6px 9px 0; color: #344054;" t-out="row['label']"/>
+                            <td t-foreach="row['cells']" t-as="cell" align="right" valign="top" style="padding: 9px 0 9px 8px;">
+                                <div t-out="cell[0]"/>
+                                <div t-if="cell[1]" style="font-size: 11px; font-weight: 400; color: #5c567c;" t-out="cell[1]"/>
+                            </td>
+                        </tr>
+                    </table>
+                    <p style="margin: 12px 0 0 0; font-size: 12px; line-height: 17px; color: #5c567c;" t-out="o['method']"/>
+                </td>
+            </tr>
+            <tr>
+                <td style="padding: 26px 28px 28px 28px; font-size: 12px; line-height: 17px; color: #5c567c;">
+                    Sent <t t-out="o['sent_label']"/> by <t t-out="o['company'].name"/>. Room revenue is before taxes.
+                    Who receives this report and when it is sent: Hotel &gt; Configuration &gt; Hotel Settings.
+                </td>
+            </tr>
+        </table>
+    </template>
+
+    <template id="owner_report_email">
+        <div style="margin: 0; padding: 24px 8px; background-color: #f1ecf6;">
+            <t t-call="hotel_base.owner_report_body"/>
+        </div>
+    </template>
+
+    <!-- The PDF: the same figures in the design of every other printed document -->
+    <template id="owner_document_cards">
+        <!-- a heading never stays behind at the foot of a page -->
+        <div style="page-break-inside: avoid;">
+        <h5><t t-out="heading"/></h5>
+        <table class="table table-sm o_main_table">
+            <thead><tr><th>Measure</th><th class="text-end">Value</th><th>Details</th></tr></thead>
+            <tbody>
+                <tr t-foreach="cards" t-as="card">
+                    <td t-out="card['label']"/>
+                    <td class="text-end" t-out="card['value']"/>
+                    <td>
+                        <t t-out="card['hint']"/>
+                        <div t-foreach="card['trends']" t-as="trend">
+                            <t t-out="'&#9650;' if trend['tone'] == 'up' else '&#9660;' if trend['tone'] == 'down' else '&#9644;'"/>
+                            <t t-out="trend['text']"/>
+                        </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+        </div>
+    </template>
+
+    <template id="report_owner">
+        <t t-call="web.html_container">
+            <t t-set="figures" t-value="o"/>
+            <!-- "o" is the record of the document layout: none here -->
+            <t t-set="o" t-value="False"/>
+            <t t-set="company" t-value="figures['company']"/>
+            <t t-call="web.external_layout">
+                <t t-set="hms_internal" t-value="True"/>
+                <div class="page">
+                    <h2>Owner report</h2>
+                    <div class="row mb-4" id="informations">
+                        <div class="col"><strong>Day</strong><div t-out="figures['day_label']"/></div>
+                        <div class="col"><strong>Month to date</strong><div t-out="figures['month_label']"/></div>
+                        <div class="col"><strong>Prepared</strong><div t-out="figures['sent_label']"/></div>
+                    </div>
+                    <t t-foreach="[('Yesterday', 'yesterday_cards'), ('Month to date', 'month_cards'), ('Today at the hotel', 'today_cards'), ('Cancellations and no-shows', 'lost_cards')]" t-as="section">
+                        <t t-call="hotel_base.owner_document_cards">
+                            <t t-set="heading" t-value="section[0]"/>
+                            <t t-set="cards" t-value="figures[section[1]]"/>
+                        </t>
+                    </t>
+                    <div t-if="figures['pos']" style="page-break-inside: avoid;">
+                        <h5>Restaurant and bar, sales before taxes</h5>
+                        <table class="table table-sm o_main_table">
+                            <thead><tr><th>Outlet</th><th class="text-end">Yesterday</th><th class="text-end">Month</th></tr></thead>
+                            <tbody>
+                                <tr t-foreach="figures['pos']['lines']" t-as="line">
+                                    <td t-out="line['name']"/>
+                                    <td class="text-end" t-out="line['day']"/>
+                                    <td class="text-end" t-out="line['month']"/>
+                                </tr>
+                                <tr class="o_total">
+                                    <td>Total</td>
+                                    <td class="text-end" t-out="figures['pos']['day']"/>
+                                    <td class="text-end" t-out="figures['pos']['month']"/>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <h5>Forecast, nights from today</h5>
+                    <table class="table table-sm o_main_table">
+                        <thead>
+                            <tr><th/><th t-foreach="figures['forecast_heads']" t-as="head" class="text-end" t-out="head"/></tr>
+                        </thead>
+                        <tbody>
+                            <tr t-foreach="figures['forecast_rows']" t-as="row" t-att-class="'fw-bold' if row['strong'] else None">
+                                <td t-out="row['label']"/>
+                                <td t-foreach="row['cells']" t-as="cell" class="text-end">
+                                    <div t-out="cell[0]"/><small t-if="cell[1]" t-out="cell[1]"/>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <p class="text-muted small"><t t-out="figures['method']"/> Room revenue is before taxes.</p>
+                </div>
+            </t>
+        </t>
+    </template>
+</odoo>

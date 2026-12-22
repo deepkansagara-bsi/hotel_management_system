@@ -1,0 +1,4 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_hotel_booking_pos_user,hotel.booking pos user,hotel_base.model_hotel_booking,point_of_sale.group_pos_user,1,0,0,0
+access_hotel_booking_line_pos_user,hotel.booking.line pos user,hotel_base.model_hotel_booking_line,point_of_sale.group_pos_user,1,0,0,0
+access_hotel_room_pos_user,hotel.room pos user,hotel_base.model_hotel_room,point_of_sale.group_pos_user,1,0,0,0

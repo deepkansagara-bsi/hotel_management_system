@@ -1,0 +1,380 @@
+.o_hms_wi {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: calc(var(--hms-gap) * 1.5);
+    align-items: start;
+
+    @media (max-width: 991px) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.o_hms_wi_steps {
+    display: grid;
+    gap: var(--hms-gap);
+}
+
+.o_hms_wi_step {
+    .o_hms_card_title {
+        padding: 16px 18px 0;
+        border: 0;
+        font-family: var(--hms-font-head);
+        letter-spacing: -.01em;
+
+        small {
+            font-family: var(--body-font-family);
+            font-weight: 400;
+        }
+    }
+    // Short steps keep their title beside the fields: the rooms stay in view
+    @media (min-width: 768px) {
+        &.o_hms_wi_row {
+            display: grid;
+            grid-template-columns: 140px minmax(0, 1fr);
+            align-items: start;
+
+            .o_hms_card_title {
+                padding-top: 20px;
+            }
+        }
+    }
+    .o_hms_wi_num {
+        display: grid;
+        place-items: center;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        color: var(--hms-text-muted);
+        background: var(--hms-surface-muted);
+        border: 1px solid var(--hms-border);
+        font-size: .8rem;
+    }
+    &.o_done .o_hms_wi_num {
+        color: var(--hms-gold);
+        background: var(--hms-primary);
+        border-color: var(--hms-primary);
+    }
+}
+
+.o_hms_wi_step_body {
+    padding: 16px 18px;
+}
+
+.o_hms_wi_field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+
+    > span:first-child {
+        color: var(--hms-text-muted);
+        font-size: .82rem;
+        font-weight: 500;
+    }
+}
+
+.o_hms_wi_search {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    > .fa {
+        color: var(--hms-text-muted);
+    }
+    .o-autocomplete--input {
+        font-size: 1.05rem;
+        padding: 6px 0;
+    }
+}
+
+.o_hms_wi_guest {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+
+    .o_hms_wi_avatar {
+        display: grid;
+        place-items: center;
+        flex: none;
+        width: 48px;
+        height: 48px;
+        border-radius: 15px;
+        color: var(--hms-gold);
+        background: var(--hms-night-raised);
+        box-shadow: 0 0 0 2px var(--hms-brass);
+        font-family: var(--hms-font-head);
+        font-size: 1.3rem;
+        font-weight: 700;
+        text-transform: uppercase;
+    }
+}
+
+.o_hms_wi_form {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 14px 18px;
+
+    .o_input:focus {
+        outline: none;
+        border-color: var(--hms-primary);
+    }
+    > .btn {
+        grid-column: 1 / -1;
+        justify-self: start;
+    }
+}
+
+.o_hms_wi_stay {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px 18px;
+
+    .o_input {
+        height: 34px;
+    }
+    .o_datetime_input {
+        width: 110px;
+    }
+    .o_hms_wi_staytime {
+        margin-inline-start: auto;
+        padding-bottom: 7px;
+        font-size: .88rem;
+    }
+}
+
+.o_hms_stepper {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--hms-border);
+    border-radius: var(--hms-radius-sm);
+    background: var(--hms-surface);
+
+    .btn {
+        width: 34px;
+        height: 32px;
+        padding: 0;
+        border: 0;
+        font-weight: 700;
+    }
+    span {
+        min-width: 32px;
+        text-align: center;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+}
+
+.o_hms_wi_types {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+    gap: calc(var(--hms-gap) * 1.2);
+}
+
+.o_hms_wi_type {
+    overflow: hidden;
+    border-radius: 14px;
+    background: var(--hms-surface);
+    box-shadow: inset 0 0 0 1px var(--hms-border);
+    transition: box-shadow .3s var(--hms-ease);
+
+    .o_hms_photo_band {
+        --hms-tone: transparent;
+        width: 100%;
+        height: 124px;
+        flex-wrap: wrap;
+        align-content: flex-end;
+        row-gap: 2px;
+        padding: 10px 12px;
+        border: 0;
+        text-align: start;
+
+        &:hover img {
+            transform: scale(1.05);
+        }
+        &:focus-visible {
+            outline: 2px solid var(--hms-gold);
+            outline-offset: -4px;
+        }
+        &:disabled img {
+            filter: grayscale(1);
+        }
+    }
+    strong, .o_hms_wi_price {
+        font-family: var(--hms-font-head);
+        font-size: 1.1rem;
+        font-weight: 600;
+        line-height: 1.25;
+    }
+    strong {
+        flex: 1 0 100%;
+        max-width: 100%;
+    }
+    small {
+        color: #fff;
+    }
+    .o_hms_wi_price {
+        margin-inline-start: auto;
+        color: var(--hms-gold);
+    }
+    .o_hms_wi_note {
+        padding: 12px 14px;
+        color: var(--hms-text-muted);
+    }
+    &.o_selected {
+        box-shadow: 0 0 0 2px var(--hms-primary), var(--hms-shadow-lg);
+    }
+}
+
+.o_hms_wi_rooms {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-height: 178px;
+    padding: 12px 14px 14px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+}
+
+.o_hms_wi_room {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border: 1px solid var(--hms-border);
+    border-radius: var(--hms-radius-sm);
+    color: var(--hms-ink);
+    background: var(--hms-surface);
+    font-variant-numeric: tabular-nums;
+    transition: background .2s, border-color .2s;
+
+    .fa {
+        color: var(--hms-tone);
+        font-size: .8rem;
+    }
+    &:hover {
+        border-color: var(--hms-primary);
+    }
+    &:focus-visible {
+        outline: 2px solid var(--hms-primary);
+        outline-offset: 2px;
+    }
+    &.o_selected {
+        color: #fff;
+        background: var(--hms-primary);
+        border-color: var(--hms-primary);
+    }
+}
+
+.o_hms_wi_addons {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 10px;
+}
+
+.o_hms_wi_addon {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--hms-border);
+    border-radius: var(--hms-radius-sm);
+
+    &.o_selected {
+        border-color: var(--hms-primary);
+        background: #fff7f1;
+    }
+}
+
+.o_hms_wi_payment {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 16px 24px;
+
+    .o_hms_wi_amount {
+        width: 160px;
+        font-size: 1.1rem;
+        font-weight: 600;
+    }
+}
+
+// The running bill, on the night side
+.o_hms_wi_summary {
+    position: sticky;
+    top: var(--hms-gap);
+    overflow: hidden;
+    border: 0;
+    color: var(--hms-on-night);
+    background: var(--hms-night-surface);
+    box-shadow: var(--hms-shadow-lg);
+
+    &::after {
+        content: "";
+        display: block;
+        height: 3px;
+        background: var(--hms-dusk);
+    }
+    .o_hms_card_title {
+        padding: 18px 20px 10px;
+        border: 0;
+        color: #fff;
+        font-family: var(--hms-font-head);
+        font-size: 1.2rem;
+    }
+    .o_hms_muted {
+        color: var(--hms-on-night-muted);
+    }
+    dl {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 6px 14px;
+        margin: 0;
+        padding: 4px 20px 16px;
+    }
+    dt {
+        color: var(--hms-on-night-muted);
+        font-weight: 400;
+    }
+    dd {
+        margin: 0;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+    .o_hms_wi_lines {
+        width: calc(100% - 40px);
+        margin: 0 20px;
+        border-top: 1px solid color-mix(in srgb, var(--hms-brass) 60%, transparent);
+        font-variant-numeric: tabular-nums;
+
+        td {
+            padding: 6px 0;
+        }
+        tr:first-child td {
+            padding-top: 12px;
+        }
+        .o_hms_wi_total td {
+            padding-block: 12px 8px;
+            font-family: var(--hms-font-head);
+            font-weight: 600;
+
+            &:last-child {
+                color: var(--hms-gold);
+                font-size: 1.55rem;
+                letter-spacing: -.02em;
+            }
+        }
+    }
+    .o_hms_wi_confirm {
+        padding: 16px 20px 20px;
+
+        .btn:disabled {
+            color: var(--hms-on-night-muted);
+            background: rgba(255, 255, 255, .1);
+        }
+        kbd {
+            color: var(--hms-on-night);
+            background: rgba(255, 255, 255, .14);
+        }
+    }
+}

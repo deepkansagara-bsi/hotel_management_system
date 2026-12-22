@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="hotel_base.FrontDeskDashboard">
+        <div class="o_action o_hms_dashboard">
+            <t t-set="data" t-value="state.data"/>
+            <t t-set="view" t-value="state.view"/>
+            <t t-set="panel" t-value="opened"/>
+            <div class="o_hms_dash_main">
+                <HotelHero house="data.house" view="'desk'" updatedAt="state.updatedAt" onRefresh="() => this.load()">
+                    <t t-set-slot="actions">
+                        <button class="btn btn-primary" data-hotkey="w" t-on-click="() => desk.walkIn()"><i class="fa fa-user-plus"/>Walk-in</button>
+                        <button class="btn btn-secondary" t-on-click="() => this.openAction('hotel_base.action_hotel_tape_chart')"><i class="fa fa-th"/>Tape chart</button>
+                    </t>
+                    <t t-set-slot="figures">
+                        <section class="o_hms_kpis" aria-label="Today in figures">
+                            <div t-foreach="data.kpis" t-as="kpi" t-key="kpi.key" class="o_hms_kpi" t-attf-class="o_hms_tone_{{kpi.tone}} o_hms_kpi_{{kpi.key}}">
+                                <button t-att-aria-pressed="view.kpi === kpi.key ? 'true' : 'false'" title="Show these rooms in the picture" t-on-click="() => this.toggle('kpi', kpi.key)">
+                                    <span class="o_hms_kpi_label"><i class="fa" t-att-class="kpi.icon"/><t t-esc="kpi.label"/></span>
+                                    <strong class="o_hms_kpi_value"><t t-esc="kpiValue(kpi)"/><t t-call="hotel_base.Trend"><t t-set="trend" t-value="kpiTrend(kpi.trend)"/></t></strong>
+                                    <span class="o_hms_kpi_hint" t-esc="kpi.hint"/>
+                                </button>
+                                <button t-if="kpi.ids.length" class="o_hms_kpi_open" t-attf-title="Open the list: {{kpi.label}}" t-on-click="() => desk.openList(kpi.label, kpi.model, kpi.ids)"><i class="fa fa-arrow-right"/></button>
+                            </div>
+                        </section>
+                        <div t-if="filters.length" class="o_hms_filters" role="status">
+                            <span><b t-esc="highlight.size"/> rooms match</span>
+                            <button t-foreach="filters" t-as="filter" t-key="filter.key" t-on-click="() => this.clear(filter.key)"><t t-esc="filter.label"/><i class="fa fa-times" title="Remove filter"/></button>
+                            <button t-if="filters.length > 1" class="o_hms_clear" t-on-click="() => this.clear('typeId', 'kpi', 'legend', 'search')">Clear all</button>
+                        </div>
+                    </t>
+                    <HotelBuilding house="data.house" floors="data.floors" bookings="data.bookings" roomTypes="data.room_types" labels="data.labels"
+                                   lens="view.lens" legend="view.legend?.key" highlight="highlight" selectedId="view.roomId"
+                                   onLens="(lens) => this.setLens(lens)" onLegend="(item) => this.toggleLegend(item)"
+                                   onSelect="(id) => this.openRoom(id)" onOpenSpace="(space) => this.openSpace(space)">
+                        <t t-set-slot="empty">
+                            <button t-if="'revenue' in data.house" class="btn btn-primary" t-on-click="() => this.openAction('hotel_base.action_hotel_room')"><i class="fa fa-plus"/>Set up rooms</button>
+                        </t>
+                    </HotelBuilding>
+                    <t t-set-slot="aside">
+                        <section t-if="data.room_types.length" class="o_hms_card o_hms_free">
+                            <h2>Free tonight<small>per night, taxes included</small></h2>
+                            <button t-foreach="data.room_types" t-as="type" t-key="type.id" t-att-aria-pressed="view.typeId === type.id ? 'true' : 'false'"
+                                    title="Show these rooms in the picture" t-on-click="() => this.toggle('typeId', type.id)">
+                                <b t-esc="type.free"/>
+                                <span><t t-esc="type.name"/><small><t t-esc="type.ready"/> ready now</small></span>
+                                <em t-esc="money(type.price)"/>
+                            </button>
+                        </section>
+                    </t>
+                </HotelHero>
+
+                <div class="o_hms_dash_body">
+                    <section class="o_hms_card o_hms_work">
+                        <header>
+                            <nav class="o_hms_tabs" role="tablist">
+                                <button t-foreach="tabs" t-as="tab" t-key="tab.key" role="tab" t-att-aria-selected="tab.key === view.tab and !view.search ? 'true' : 'false'"
+                                        t-on-click="() => { view.tab = tab.key; view.search = ''; }"><t t-esc="tab.label"/><b t-esc="tab.ids.length"/></button>
+                            </nav>
+                            <label class="o_hms_search"><i class="fa fa-search"/>
+                                <input type="search" placeholder="Guest, room, phone or booking" aria-label="Find a guest" data-hotkey="f" t-model="view.search" t-on-keydown="onSearchKeydown"/>
+                            </label>
+                        </header>
+                        <div t-if="!rows.length" class="o_hms_empty"><i class="fa fa-moon-o"/><t t-esc="emptyText"/></div>
+                        <ul t-else="" class="o_hms_rows">
+                            <li t-foreach="rows" t-as="row" t-key="row.id" t-att-class="{ o_hms_open: panel and panel.bookings.includes(row) }" t-on-click="() => this.showBooking(row)">
+                                <div class="o_hms_row_room">
+                                    <t t-if="row.lines.every((line) => line.room)"><b t-esc="row.lines.map((line) => line.room).join(', ')"/></t>
+                                    <span t-else="" class="o_hms_chip o_hms_tone_tentative">No room</span>
+                                    <small t-esc="row.lines[0]?.room_type"/>
+                                </div>
+                                <button class="o_hms_row_guest">
+                                    <b><t t-esc="row.guest"/><i t-if="row.vip" class="fa fa-star" title="VIP"/></b>
+                                    <small><t t-esc="row.name"/><t t-if="row.phone"> · <t t-esc="row.phone"/></t></small>
+                                    <span t-if="row.state === 'confirmed' and row.online_checkin" class="o_hms_chip o_hms_tone_clean"><i class="fa fa-check-circle"/>Checked in online</span>
+                                </button>
+                                <div class="o_hms_row_stay"><t t-esc="stay(row)"/><small><i class="fa fa-user" title="Adults"/> <t t-esc="row.adults"/><t t-if="row.children"><i class="fa fa-child ms-2" title="Children"/> <t t-esc="row.children"/></t></small></div>
+                                <div class="o_hms_row_due" t-att-class="{ o_hms_owing: row.amount_due > 0 }">
+                                    <t t-esc="money(Math.abs(row.amount_due))"/><small t-esc="row.amount_due > 0 ? 'due' : row.amount_due &lt; 0 ? 'credit' : row.bill_to ? 'billed to ' + row.bill_to : 'settled'"/>
+                                </div>
+                                <div class="o_hms_row_steps">
+                                    <button t-if="row.state === 'confirmed' and row.id_missing" class="btn btn-secondary" t-on-click.stop="() => desk.editGuest(row)"><i class="fa fa-id-card-o"/>Add ID</button>
+                                    <button t-elif="row.state === 'confirmed'" class="btn btn-primary o_hms_checkin" t-att-disabled="desk.state.busy" t-on-click.stop="() => desk.checkIn(row)"><i class="fa fa-sign-in"/>Check in</button>
+                                    <button t-else="" class="btn btn-secondary o_hms_checkout" t-att-disabled="desk.state.busy" t-on-click.stop="() => desk.checkOut(row)"><i class="fa fa-sign-out"/>Check out</button>
+                                </div>
+                            </li>
+                        </ul>
+                    </section>
+
+                    <section class="o_hms_card o_hms_hours">
+                        <h2 class="o_hms_card_title">Today by the hour</h2>
+                        <div t-if="!hours" class="o_hms_empty"><i class="fa fa-clock-o"/>No arrivals or departures today</div>
+                        <t t-else="">
+                            <p class="o_hms_legend"><span class="o_hms_tone_arriving"><i class="o_hms_dot"/>Arrivals, up</span><span class="o_hms_tone_departing"><i class="o_hms_dot"/>Departures, down</span></p>
+                            <HotelChart type="'bar'" label="'Arrivals and departures of today by hour'" height="230" data="hours.data" options="hours.options" table="hours.table" onPick="(index) => this.openHour(index)"/>
+                        </t>
+                    </section>
+                </div>
+            </div>
+            <RoomPanel t-if="panel" t-props="panel" labels="data.labels" currencyId="data.house.currency_id" desk="desk" onClose="() => this.openRoom(false)"/>
+        </div>
+    </t>
+</templates>

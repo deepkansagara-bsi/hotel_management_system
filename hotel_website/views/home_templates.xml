@@ -1,0 +1,254 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="home" name="Hotel: home page">
+        <t t-call="website.layout">
+            <t t-set="additional_title">Rooms, restaurant and bar</t>
+            <t t-set="pageName" t-value="'hotel-home'"/>
+            <div id="wrap" class="hw">
+                <!-- One screen until the visitor takes the tour (button or /#tour): then scrolling walks through the hotel, one stop per place and per room type (motion.js, lib/hotel3d/tour.js) -->
+                <t t-set="city" t-value="hotel_company.partner_id.city"/>
+                <section class="hw-tour" data-name="Hotel tour" t-att-data-scenes="scenes" t-att-data-hotel="hotel_company.name" t-att-data-place="city" t-att-data-floors="len(room_types.room_ids.floor_id) or 1">
+                    <div class="hw-tour__stage">
+                        <picture class="hw-tour__scene">
+                            <source media="(max-width: 767.98px)" t-att-srcset="website.hotel_picture('tour/arrival-tall')"/>
+                            <img t-att-src="website.hotel_picture('tour/arrival')" alt="The hotel: lanterns along the walk between two pools, palms and the lit front doors" width="1920" height="1080" fetchpriority="high"/>
+                        </picture>
+                        <canvas tabindex="-1" role="img" aria-label="View of the hotel. Drag, or use the arrow keys, to look around."/>
+                        <div class="hw-tour__shade"/>
+                        <div class="hw-tour__intro hw-wrap">
+                            <h1>Check in where <span class="hw-glow">the lanterns meet the sea</span></h1>
+                            <p><t t-out="hotel_company.name"/><t t-if="city">, <t t-out="city"/></t>. <t t-if="room_count"><t t-out="room_count"/> rooms, a restaurant and a bar on the bay. Pick your dates, or take the tour and walk in.</t><t t-else="">A restaurant and a bar on the bay.</t></p>
+                            <button type="button" class="btn btn-outline-primary hw-tour__enter" aria-expanded="false" aria-controls="hw-tour-stops" hidden="hidden"><svg class="hw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>Take the 3D tour</button>
+                        </div>
+                        <div class="hw-tour__search hw-wrap"><t t-call="hotel_website.search"/></div>
+                        <div class="hw-tour__title" aria-hidden="true">
+                            <t t-set="letter" t-value="0"/>
+                            <strong><span t-foreach="hotel_company.name.split()" t-as="word"><t t-foreach="list(word)" t-as="sign"><i t-attf-style="--i:{{letter}}" t-out="sign"/><t t-set="letter" t-value="letter + 1"/></t></span></strong>
+                            <em t-if="city" t-out="city"/>
+                        </div>
+                        <p class="hw-tour__hint"><span class="hw-by-mouse">Scroll to walk in. Press on the floor to walk where you like. Drag to look around.</span><span class="hw-by-touch">Scroll to walk in. Tap the floor to walk where you like. Drag to look around.</span></p>
+                        <div class="hw-tour__top">
+                            <div class="hw-tour__tools" role="toolbar" aria-label="Tour tools">
+                                <button type="button" class="hw-tour__guide" title="Let the guide show you around"><svg class="hw-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.4" opacity=".4"/><circle class="hw-tour__ring" cx="12" cy="12" r="10.4" pathLength="1"/><path class="hw-if-off" d="M9.8 8v8l6.2-4z"/><path class="hw-if-on" d="M9.8 8.4v7.2M14.2 8.4v7.2"/></svg><span>Guide</span></button>
+                                <button type="button" class="hw-tour__map" aria-controls="hw-tour-map" title="Map of this place"><svg class="hw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5 3.8 6.6v12.9L9 17.4l6 2.1 5.2-2.1V4.5L15 6.6zM9 4.5v12.9M15 6.6v12.9"/></svg><span>Map</span></button>
+                                <button type="button" class="hw-tour__sound" title="The sea, the piano and your steps"><svg class="hw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.4l4.4 4V5.5l-4.4 4z"/><path class="hw-if-on" d="M15.2 9a4.3 4.3 0 0 1 0 6M17.8 6.4a8 8 0 0 1 0 11.2"/><path class="hw-if-off" d="m15.6 9.7 4.6 4.6m0-4.6-4.6 4.6"/></svg><span>Sound</span></button>
+                                <button type="button" class="hw-tour__lights" data-use="lights" title="The lights of this room"><svg class="hw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 17.2h5M10.3 20h3.4M12 3.6a5.7 5.7 0 0 0-3.4 10.3c.6.5.9 1.1.9 1.9v1.4h5v-1.4c0-.8.3-1.4.9-1.9A5.7 5.7 0 0 0 12 3.6z"/></svg><span>Lights</span></button>
+                                <button type="button" class="hw-tour__photo" title="Take this view home as a postcard"><svg class="hw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.2h3.4l1.5-2.4h6.2l1.5 2.4H20v10.6H4z"/><circle cx="12" cy="13.2" r="3.4"/></svg><span>Photo</span></button>
+                            </div>
+                            <button type="button" class="btn btn-outline-primary hw-tour__leave" title="Leave the tour"><span>Leave the tour</span><b aria-hidden="true">&#215;</b></button>
+                        </div>
+                        <section id="hw-tour-map" class="hw-map" aria-labelledby="hw-map-title">
+                            <header><h2 id="hw-map-title" t-out="hotel_company.name"/><button type="button" class="hw-map__close" aria-label="Close the map">&#215;</button></header>
+                            <figure>
+                                <button type="button" data-x="0" data-z="13">Garden</button><button type="button" data-x="0" data-z="-12">Reception</button><button type="button" data-x="0" data-z="-6">Lobby</button><button type="button" data-x="20" data-z="-7.5">Restaurant</button><button type="button" data-x="19" data-z="-12.4">Bar</button>
+                                <svg class="hw-map__me" viewBox="-50 -50 100 100" aria-hidden="true"><path d="M0 0-25 40Q0 54 25 40z"/><circle r="9"/></svg>
+                                <figcaption>Press a place to go there.</figcaption>
+                            </figure>
+                        </section>
+                        <p class="visually-hidden hw-tour__status" role="status"/>
+                        <div id="hw-tour-stops" class="hw-tour__stops hw-wrap" tabindex="0" role="region" aria-label="Places in the hotel">
+                            <article class="hw-stop">
+                                <img class="hw-photo" t-att-src="website.hotel_picture('tour/reception')" alt="The reception: a glowing onyx desk in front of a carved screen" loading="lazy" width="1280" height="720"/>
+                                <div>
+                                    <h2>Reception</h2>
+                                    <p>Check in from <t t-out="'%02d:00' % hotel_company.hotel_checkin_time"/>, check out until <t t-out="'%02d:00' % hotel_company.hotel_checkout_time"/>. The lift to your floor is just around the desk.</p>
+                                    <div class="hw-stop__views" role="group" aria-label="Look closer"><button type="button" data-view="desk">The desk</button></div>
+                                    <div class="hw-actions"><a class="btn btn-primary hw-go" href="/book">Book a room</a></div>
+                                </div>
+                            </article>
+                            <article class="hw-stop">
+                                <img class="hw-photo" t-att-src="website.hotel_picture('tour/lobby')" alt="The lobby: a cascade of lanterns over a marble star, sofas under tile pictures" loading="lazy" width="1280" height="720"/>
+                                <div>
+                                    <h2>Lobby</h2>
+                                    <p>Sit down under the lanterns. Velvet sofas, a still pool and a piano between the front doors and dinner.</p>
+                                    <div class="hw-stop__views" role="group" aria-label="Look closer"><button type="button" data-view="waiting">Waiting area</button><button type="button" data-view="pool">Pool and piano</button></div>
+                                </div>
+                            </article>
+                            <article class="hw-stop">
+                                <img class="hw-photo" t-att-src="website.hotel_picture('tour/restaurant')" alt="The restaurant: round tables under a ribbed vault, open to the sea" loading="lazy" width="1280" height="720"/>
+                                <div>
+                                    <h2>Restaurant</h2>
+                                    <p>Round tables under the vault, with the doors open to the bay. Put dinner on your room and pay when you leave.</p>
+                                    <div class="hw-stop__views" role="group" aria-label="Look closer"><button type="button" data-view="table">At the table</button></div>
+                                    <div class="hw-actions"><a class="btn btn-primary hw-go" href="/restaurant-bar">See the restaurant</a></div>
+                                </div>
+                            </article>
+                            <article class="hw-stop">
+                                <img class="hw-photo" t-att-src="website.hotel_picture('tour/bar')" alt="The bar: an onyx counter, velvet stools and lit arches full of bottles" loading="lazy" width="1280" height="720"/>
+                                <div>
+                                    <h2>Bar</h2>
+                                    <p>A glass at the onyx counter before dinner, or after. It goes on your room as well.</p>
+                                    <div class="hw-actions"><a class="btn btn-primary hw-go" href="/restaurant-bar">See the bar</a></div>
+                                </div>
+                            </article>
+                            <article class="hw-stop">
+                                <img class="hw-photo" t-att-src="website.hotel_picture('tour/reception')" alt="The reception, with the lift just around the desk" loading="lazy" width="1280" height="720"/>
+                                <div>
+                                    <h2>Lift</h2>
+                                    <p>Step in and ride up. Your door is only a few steps down the corridor.</p>
+                                    <div class="hw-actions"><a class="btn btn-primary hw-go" href="/rooms">See all rooms</a></div>
+                                </div>
+                            </article>
+                            <article t-foreach="room_types.sorted('list_price')" t-as="room_type" class="hw-stop" t-att-data-bed="room_type.bed_type" t-att-data-size="room_type.size_sqm">
+                                <t t-call="hotel_website.room_photo" sizes.f="27rem"/>
+                                <div>
+                                    <h2 t-out="room_type.name"/>
+                                    <p t-out="room_type.website_tagline"/>
+                                    <t t-call="hotel_website.room_facts"/>
+                                    <div class="hw-stop__views" role="group" aria-label="Look closer"><button type="button" data-view="bed">Bed</button><button type="button" data-view="lounge">Desk and lounge</button><button type="button" data-view="bath">Bathroom</button><button type="button" data-view="balcony">Balcony</button></div>
+                                    <div class="hw-actions">
+                                        <p class="hw-stop__price hw-num"><strong t-out="stay.money(room_type.list_price)"/>a night, plus tax</p>
+                                        <a class="btn btn-primary hw-go" t-attf-href="/rooms/{{request.env['ir.http']._slug(room_type)}}">See the room</a>
+                                    </div>
+                                </div>
+                            </article>
+                        </div>
+                        <!-- Labels that stay on a thing. data-stop: where they show, "room" is every room -->
+                        <button type="button" class="hw-spot" data-stop="1 2 5" data-anchor="liftCall" data-go="5">Take the lift</button>
+                        <button type="button" class="hw-spot" data-stop="1" data-anchor="bell" data-use="bell">Ring the bell</button>
+                        <button type="button" class="hw-spot" data-stop="2" data-anchor="sofa" data-view="waiting">Waiting area</button>
+                        <button type="button" class="hw-spot" data-stop="2" data-anchor="piano" data-use="piano">Play the piano</button>
+                        <button type="button" class="hw-spot" data-stop="2" data-anchor="door" data-go="0">Back to the garden</button>
+                        <button type="button" class="hw-spot" data-stop="3" data-anchor="bar" data-go="4">To the bar</button>
+                        <button type="button" class="hw-spot" data-stop="4" data-anchor="table" data-go="3">To the tables</button>
+                        <button type="button" class="hw-spot" data-stop="room" data-anchor="bed" data-use="lights">Lights</button>
+                        <button type="button" class="hw-spot" data-stop="room" data-anchor="window" data-view="balcony">Step onto the balcony</button>
+                        <p class="hw-say" data-role="receptionist" aria-hidden="true">Welcome to <t t-out="hotel_company.name"/>. Lovely to see you.</p>
+                        <p class="hw-say" data-role="bellhop" aria-hidden="true"><span class="hw-by-night">Good evening. Please, come in.</span><span class="hw-by-day">Good morning. Please, come in.</span></p>
+                        <p class="hw-say" data-role="waiter" aria-hidden="true">A table by the sea, or a seat at the bar?</p>
+                        <p class="hw-say" data-role="housekeeper" aria-hidden="true">Your room is ready.</p>
+                        <div class="hw-tour__way"><button type="button" class="hw-tour__skip">Skip<span aria-hidden="true">&#8594;</span></button><button type="button" class="hw-tour__back"><span aria-hidden="true">&#8592;</span>Back to the tour</button></div>
+                        <div class="hw-tour__dock">
+                            <button type="button" class="hw-tour__step" data-step="-1" aria-label="Previous stop">&#8592;</button>
+                            <div role="group" aria-label="Go to a place in the hotel">
+                                <button type="button">Garden</button><button type="button">Reception</button><button type="button">Lobby</button><button type="button">Restaurant</button><button type="button">Bar</button><button type="button">Lift</button>
+                                <button t-foreach="room_types.sorted('list_price')" t-as="room_type" type="button" t-out="room_type.name"/>
+                            </div>
+                            <button type="button" class="hw-tour__step" data-step="1" aria-label="Next stop">&#8594;</button>
+                        </div>
+                    </div>
+                </section>
+
+                <section t-if="room_types" class="hw-section" data-name="Rooms">
+                    <div class="hw-wrap">
+                        <div class="row align-items-end mb-5 hw-rise">
+                            <div class="col-lg-7"><h2>Pick the window you wake up to</h2></div>
+                            <div class="col-lg-5"><p class="hw-lead mb-0">Set your dates above and each room shows whether it is free and what it costs.</p></div>
+                        </div>
+                        <div class="hw-rooms hw-fan hw-rise">
+                            <t t-foreach="room_types" t-as="room_type" t-call="hotel_website.room_card"/>
+                        </div>
+                    </div>
+                </section>
+                <t t-call="hotel_website.picker"/>
+                <div class="oe_structure" id="oe_structure_hotel_home_1"/>
+
+                <section class="hw-day hw-section" data-name="An easy stay">
+                    <div class="hw-wrap">
+                        <h2 class="hw-rise">Less front desk, more sea</h2>
+                        <div class="hw-bento">
+                            <article class="hw-bento__photo hw-rise">
+                                <img t-att-src="website.hotel_picture('reception')" alt="" loading="lazy" width="1600" height="1067"/>
+                                <h3>Check in before you arrive</h3>
+                                <p>Add your ID and sign the registration card on your phone. At the desk you only pick up the key.</p>
+                                <a class="btn btn-primary hw-go" href="/my-booking">Open my booking</a>
+                            </article>
+                            <article class="hw-rise">
+                                <div class="hw-receipt" aria-hidden="true"><span>Room</span><span>Dinner</span><span>Bar</span><strong>One bill</strong></div>
+                                <h3>Pay once, when you leave</h3>
+                                <p>Dinner and drinks go on your room. Everything is on one bill at check-out.</p>
+                            </article>
+                            <article t-if="tiers" class="hw-bento__tiers hw-rise">
+                                <h3>Nights that count</h3>
+                                <p>Every stay brings you closer to the next level, with member rates and extras.</p>
+                                <ol>
+                                    <li t-foreach="tiers" t-as="tier"><strong t-out="tier.name"/><t t-if="tier.min_nights">from <t t-out="tier.min_nights"/> nights</t><t t-else="">from your first stay</t></li>
+                                </ol>
+                            </article>
+                            <article class="hw-bento__photo hw-rise">
+                                <img t-att-src="website.hotel_picture('restaurant-2')" alt="" loading="lazy" width="1600" height="1000"/>
+                                <h3>Order from the balcony</h3>
+                                <p>Scan the card in your room, choose from the restaurant or the bar, and stay where you are.</p>
+                                <a class="btn btn-primary hw-go" href="/restaurant-bar">See the restaurant</a>
+                            </article>
+                        </div>
+                    </div>
+                </section>
+                <t t-call="hotel_website.journey"/>
+
+                <t t-set="with_panorama" t-value="room_types.filtered('website_has_panorama')"/>
+                <section t-if="with_panorama" class="pb-5" data-name="Look around">
+                    <div class="hw-wrap">
+                        <h2 class="mb-5 hw-rise">Stand in the room before you book it</h2>
+                        <div class="hw-frame hw-rise"><t t-call="hotel_website.pano" scenes="with_panorama"/></div>
+                    </div>
+                </section>
+
+                <section t-if="dayuse_rows" class="hw-section" data-name="Day use">
+                    <div class="hw-wrap hw-split">
+                        <div class="hw-frame hw-rise"><img class="hw-portrait" t-att-src="website.hotel_picture('day-use')" alt="Cane armchairs by an arched window, with palms and the sea outside" loading="lazy" width="1200" height="1500"/></div>
+                        <div class="hw-rise">
+                            <h2>A room for the afternoon</h2>
+                            <p class="hw-lead mb-4">Rest after an early flight or before a late one. Take a room for a few hours and arrive when it suits you.</p>
+                            <div class="hw-panel py-3"><t t-call="hotel_website.dayuse_table"/></div>
+                            <p class="hw-small hw-muted mt-3">Price for the whole visit, before tax.</p>
+                            <div class="hw-actions"><a class="btn btn-primary hw-go" href="/day-use">Book by the hour</a></div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="hw-wide" data-name="Restaurant and bar">
+                    <img t-att-src="website.hotel_picture('restaurant-1')" alt="The restaurant: tables in white linen under a vaulted ceiling and chandeliers of shell panes" loading="lazy" width="1600" height="1000"/>
+                    <div class="hw-wrap">
+                        <div class="hw-rise">
+                            <h2>Dinner is downstairs</h2>
+                            <p class="hw-lead">White linen, candles and the last light over the bay. The restaurant and the bar are open to guests and to the neighbourhood. Put it on your room and pay once, when you leave.</p>
+                            <div class="hw-actions"><a class="btn btn-primary hw-go" href="/restaurant-bar">See the restaurant and bar</a></div>
+                        </div>
+                        <div class="hw-frame hw-rise"><img class="hw-photo" t-att-src="website.hotel_picture('bar-1')" alt="The bar: navy velvet stools along a glowing onyx counter, with bottles on lit shelves under three arches" loading="lazy" width="1600" height="1000"/></div>
+                    </div>
+                </section>
+                <div class="oe_structure" id="oe_structure_hotel_home_2"/>
+
+                <t t-call="hotel_website.location"/>
+            </div>
+        </t>
+    </template>
+
+    <!-- 360° viewer. ``scenes``: room types with a panorama -->
+    <template id="pano">
+        <div t-attf-class="hw-pano {{pano_class}}" t-att-data-src="'/web/image/hotel.room.type/%s/website_panorama' % scenes[:1].id">
+            <canvas tabindex="0" role="img" t-attf-aria-label="360 degree view of the {{scenes[:1].name}}. Use the arrow keys to look around."/>
+            <img t-if="scenes[:1].image_128" class="hw-pano__poster" t-att-src="website.image_url(scenes[:1], 'image_1920')" alt="" loading="lazy"/>
+            <div class="hw-pano__bar">
+                <p class="hw-pano__hint">Drag to look around<span>, or use the arrow keys</span></p>
+                <div t-if="len(scenes) > 1" class="hw-pano__tabs" role="group" aria-label="Choose a room">
+                    <button t-foreach="scenes" t-as="scene" type="button" t-att-data-src="'/web/image/hotel.room.type/%s/website_panorama' % scene.id" t-att-data-name="scene.name" t-att-aria-pressed="'true' if scene_first else 'false'" t-out="scene.name"/>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <template id="location">
+        <section class="hw-section" data-name="Location">
+            <div class="hw-wrap hw-overlap">
+                <div class="hw-frame hw-rise"><img class="hw-photo" t-att-src="website.hotel_picture('hotel-door')" alt="The entrance: lanterns, a fountain and a porch with three arches, between palms" loading="lazy" width="1600" height="1067"/></div>
+                <div class="hw-panel hw-rise">
+                    <h2>Follow the lanterns to the front door</h2>
+                    <t t-set="partner" t-value="hotel_company.partner_id"/>
+                    <dl class="hw-dl">
+                        <dt>Address</dt><dd t-out="', '.join(filter(None, [partner.street, partner.zip, partner.city, partner.country_id.name])) or 'Add the address in the company settings'"/>
+                        <t t-if="hotel_company.phone"><dt>Phone</dt><dd><a t-attf-href="tel:{{hotel_company.phone}}" t-out="hotel_company.phone"/></dd></t>
+                        <t t-if="hotel_company.email"><dt>Email</dt><dd><a t-attf-href="mailto:{{hotel_company.email}}" t-out="hotel_company.email"/></dd></t>
+                        <dt>Check-in</dt><dd>from <t t-out="'%02d:00' % hotel_company.hotel_checkin_time"/></dd>
+                        <dt>Check-out</dt><dd>until <t t-out="'%02d:00' % hotel_company.hotel_checkout_time"/></dd>
+                    </dl>
+                    <div class="hw-actions">
+                        <a t-if="partner.city" class="btn btn-primary hw-go" target="_blank" rel="noopener" t-att-href="partner.google_map_link()">Open in Maps</a>
+                        <a class="hw-link" href="/contactus">Send us a message</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </template>
+</odoo>

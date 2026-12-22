@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <function model="website" name="_hotel_default_favicon"/>
+
+  <!-- Guests and staff log in from the header (earlier versions of this module hid the button) -->
+  <record id="portal.user_sign_in" model="ir.ui.view">
+      <field name="active" eval="True"/>
+  </record>
+
+  <data noupdate="1">
+    <!-- The header keeps to the menu and one button: no site search, no phone number (both are easy to switch on again) -->
+    <record id="website.header_search_box" model="ir.ui.view">
+        <field name="active" eval="False"/>
+    </record>
+    <record id="website.header_text_element" model="ir.ui.view">
+        <field name="active" eval="False"/>
+    </record>
+
+    <!-- Guests can create their own account from the sign-in page (on install only: a hotel may switch it back) -->
+    <function model="website" name="write" eval="[[ref('website.default_website')], {'auth_signup_uninvited': 'b2c'}]"/>
+
+    <!-- On install only, so the hotel's own colours in Settings survive upgrades: invoices, PDFs and emails in the dusk colours -->
+    <function model="res.company" name="write" eval="[[ref('base.main_company')], {
+        'primary_color': '#3f3a94', 'secondary_color': '#c2476f',
+        'email_primary_color': '#3f3a94', 'email_secondary_color': '#c2476f',
+        'font': 'Montserrat', 'external_report_layout_id': ref('web.external_layout_boxed')}]"/>
+  </data>
+
+</odoo>

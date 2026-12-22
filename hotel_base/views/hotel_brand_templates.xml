@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Browser tab: the hotel's name and lantern wherever a page sets none of its own -->
+    <template id="layout" inherit_id="web.layout" name="Hotel: page title and icon">
+        <xpath expr="//title" position="replace">
+            <title t-esc="title or (request and request.env and request.env.company.sudo().name) or ''"/>
+        </xpath>
+        <xpath expr="//link[@rel='shortcut icon']" position="attributes">
+            <attribute name="t-att-href">x_icon or '/hotel_base/static/src/img/lantern.svg'</attribute>
+        </xpath>
+    </template>
+    <template id="webclient_bootstrap" inherit_id="web.webclient_bootstrap" name="Hotel: phone colour and home-screen icon">
+        <xpath expr="//meta[@name='theme-color']" position="attributes">
+            <attribute name="content">#0e1440</attribute>
+        </xpath>
+        <xpath expr="//link[@rel='apple-touch-icon']" position="attributes">
+            <attribute name="href">/hotel_base/static/img/app-icon-192.png</attribute>
+        </xpath>
+    </template>
+
+    <template id="webclient_offline" inherit_id="web.webclient_offline" name="Hotel: offline page">
+        <xpath expr="//div[hasclass('card')]/img" position="attributes">
+            <attribute name="alt"/>
+        </xpath>
+        <xpath expr="//div[hasclass('card')]/p" position="replace">
+            <p>Check your network connection and come back here. This page will load as soon as you are back online.</p>
+        </xpath>
+    </template>
+
+    <!-- No "Powered by" lines: sign-in, website footer and guest portal -->
+    <template id="brand_promotion_message" inherit_id="web.brand_promotion_message" name="Hotel: no promotion">
+        <xpath expr="//t[@t-set='odoo_logo']" position="replace"/>
+        <xpath expr="//t[@t-set='final_message']" position="replace"/>
+        <xpath expr="//t[@t-out]" position="replace"/>
+    </template>
+    <template id="login_layout" inherit_id="web.login_layout" name="Hotel: sign-in footer">
+        <xpath expr="//a[contains(@href, 'odoo.com')]" position="replace"/>
+    </template>
+    <template id="reset_password_email" inherit_id="auth_signup.reset_password_email" name="Hotel: password mail footer">
+        <xpath expr="//a[contains(@href, 'odoo.com')]/ancestor::table[1]/../.." position="replace"/>
+    </template>
+    <template id="portal_record_sidebar" inherit_id="portal.portal_record_sidebar" name="Hotel: portal sidebar">
+        <xpath expr="//div[hasclass('o_portal_sidebar_content')]/div[last()]" position="replace"/>
+    </template>
+</odoo>

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="hotel_base.RecordPhoto">
+        <img t-if="url" t-key="url" t-att-src="url" alt="" loading="lazy" t-on-error="() => this.state.brokenUrl = url"/>
+    </t>
+
+    <t t-name="hotel_base.IdentityField">
+        <div class="o_hms_identity" t-att-class="{ o_empty: !title }">
+            <span class="o_hms_identity_image">
+                <img t-if="url" t-att-src="url" alt="" loading="lazy"/>
+                <i t-else="" class="fa fa-bed"/>
+            </span>
+            <span class="min-w-0">
+                <strong class="d-block text-truncate">
+                    <t t-esc="title or props.placeholder"/>
+                    <i t-if="props.star and props.record.data[props.star]" class="fa fa-star o_hms_star ms-1" title="VIP"/>
+                </strong>
+                <small t-if="subtitle" class="d-block text-truncate" t-esc="subtitle"/>
+            </span>
+        </div>
+    </t>
+
+    <t t-name="hotel_base.StayLights">
+        <t t-set="current" t-value="stay"/>
+        <div class="o_hms_stay" t-att-class="{ o_hms_stay_empty: !current }">
+            <t t-if="current">
+                <div class="o_hms_stay_end">
+                    <small>Arrival</small>
+                    <strong t-esc="current.check_in.toFormat('ccc d LLL')"/>
+                    <span t-esc="current.check_in.toLocaleString({ hour: 'numeric', minute: '2-digit' })"/>
+                </div>
+                <div class="o_hms_stay_middle">
+                    <div class="o_hms_stay_length">
+                        <t t-if="current.tonight">Night <t t-esc="current.tonight"/> of <t t-esc="current.nights"/></t>
+                        <t t-elif="current.nights === 1">1 night</t>
+                        <t t-elif="current.nights"><t t-esc="current.nights"/> nights</t>
+                        <t t-else="">Day use, <t t-esc="current.hours"/> hours</t>
+                    </div>
+                    <div t-foreach="current.nights ? rows : []" t-as="row" t-key="row.key" class="o_hms_lights">
+                        <span t-if="row.label" class="o_hms_lights_label text-truncate" t-att-title="row.label" t-esc="row.label"/>
+                        <i t-foreach="row.nights" t-as="night" t-key="night_index" t-attf-class="o_hms_light o_{{ night.light }}"
+                           t-att-title="night.title"/>
+                    </div>
+                </div>
+                <div class="o_hms_stay_end">
+                    <small>Departure</small>
+                    <strong t-esc="current.check_out.toFormat('ccc d LLL')"/>
+                    <span t-esc="current.check_out.toLocaleString({ hour: 'numeric', minute: '2-digit' })"/>
+                </div>
+            </t>
+            <t t-else=""><i class="fa fa-moon-o me-2"/>Add a room to see the nights of this stay</t>
+        </div>
+    </t>
+</templates>

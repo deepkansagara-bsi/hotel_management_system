@@ -1,0 +1,38 @@
+// Guest loyalty on the website: the member card, member prices and stay-rule notes.
+.hw-member {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: .9rem 2.25rem;
+    align-items: center;
+    margin: 0 0 1.75rem;
+    padding: 1.4rem 1.6rem;
+    color: #f7f1fb;
+    background: radial-gradient(30rem 14rem at 100% 0, rgba(217, 96, 127, .38), transparent 70%), linear-gradient(170deg, #2b2a78, #151748 70%);
+    border: 1px solid rgba(220, 205, 255, .2);
+    border-radius: 1.5rem;
+    box-shadow: 0 30px 60px -30px rgba(20, 14, 70, .7), inset 0 1px 0 rgba(255, 255, 255, .14);
+
+    &__tier { display: grid; gap: .1rem; strong { font: 600 2.2rem/1.05 'Space Grotesk', sans-serif; letter-spacing: -.02em; background: linear-gradient(95deg, #ffe2b0, #ffc27a 55%, #ff9e7a); background-clip: text; -webkit-text-fill-color: transparent; } }
+    &__eyebrow { color: #c6bfe0; font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .1em; }
+    &__figures { display: flex; gap: 2rem; margin: 0; div { display: grid; } dt { color: #c6bfe0; font-weight: 400; font-size: .9rem; } dd { margin: 0; font: 600 1.6rem/1.1 'Space Grotesk', sans-serif; } }
+    &__benefits, &__next { grid-column: 1 / -1; margin: 0; }
+    &__benefits { padding-top: .9rem; border-top: 1px solid rgba(220, 205, 255, .17); &::before { content: "\2726"; margin-inline-end: .6rem; color: #ffc27a; } }
+    &__next { color: #c6bfe0; font-size: .95rem; }
+    @media (max-width: 575.98px) { grid-template-columns: minmax(0, 1fr); padding: 1.2rem; }
+}
+.hw-sheet .hw-member { margin-top: 1.25rem; }
+
+.hw-member-tag {
+    align-self: flex-start;
+    margin-bottom: .55rem;
+    padding: .2rem .75rem;
+    border-radius: 10rem;
+    color: #4a2a05;
+    background: linear-gradient(100deg, #ffe2b0, #ffc27a);
+    font-size: .82rem;
+    font-weight: 700;
+}
+.hw-rate--member { border-color: #e0a85a; box-shadow: inset 0 0 0 1px #e0a85a; }
+
+.hw-note--member { border-color: #e0a85a; svg { color: #b5893f; } }
+.hw-note--rule { border-color: #c2476f; svg { color: #a9315a; } }

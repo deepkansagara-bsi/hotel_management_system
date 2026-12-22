@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- Apps menu: the standard list, each app with its own icon -->
+    <t t-inherit="web.NavBar.AppsMenu" t-inherit-mode="extension">
+        <xpath expr="//DropdownItem[@t-foreach='apps']" position="attributes">
+            <attribute name="t-esc"/>
+        </xpath>
+        <xpath expr="//DropdownItem[@t-foreach='apps']" position="inside">
+            <img t-att-src="app.webIconData" alt=""/><span t-out="app.name"/>
+        </xpath>
+    </t>
+
+    <!-- Busy: a thin line of light across the top instead of the corner label -->
+    <t t-inherit="web.LoadingIndicator" t-inherit-mode="extension">
+        <xpath expr="//span[hasclass('o_loading_indicator')]" position="replace">
+            <span class="o_loading_indicator hms_loading" t-att-class="transition.className" role="status" aria-label="Loading"/>
+        </xpath>
+    </t>
+
+    <!-- Vendor documentation links lead nowhere useful for hotel staff -->
+    <t t-inherit="web.DocumentationLink" t-inherit-mode="extension">
+        <xpath expr="//a" position="replace">
+            <t/>
+        </xpath>
+    </t>
+
+    <!-- Settings > About: version and licence, without the vendor's name -->
+    <t t-inherit="res_config_edition" t-inherit-mode="extension">
+        <xpath expr="//h3" position="replace">
+            <h3 class="px-0">Version <t t-esc="serverVersion"/></h3>
+        </xpath>
+        <xpath expr="//small" position="replace">
+            <small><a id="license" target="_blank" href="http://www.gnu.org/licenses/lgpl.html">GNU LGPL licensed</a></small>
+        </xpath>
+    </t>
+
+    <t t-inherit="web.SessionExpiredDialog" t-inherit-mode="extension">
+        <xpath expr="//Dialog" position="attributes">
+            <attribute name="title.translate">Signed out</attribute>
+        </xpath>
+        <xpath expr="//Dialog//p" position="replace">
+            <p>You have been signed out. The page is about to be refreshed.</p>
+        </xpath>
+    </t>
+
+</templates>

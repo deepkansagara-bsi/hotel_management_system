@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Room move -->
+    <record id="hotel_room_move_wizard_view_form" model="ir.ui.view">
+        <field name="name">hotel.room.move.wizard.form</field>
+        <field name="model">hotel.room.move.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Move Room">
+                <group>
+                    <group colspan="2">
+                        <field name="line_id" invisible="1"/>
+                        <field name="current_room_id" options="{'no_open': True}"/>
+                        <field name="room_type_id" options="{'no_create': True}"/>
+                        <field name="available_room_ids" invisible="1"/>
+                        <field name="room_id" options="{'no_create': True}" placeholder="Free rooms only"/>
+                    </group>
+                    <group colspan="2">
+                        <field name="reprice" widget="boolean_toggle"/>
+                        <field name="currency_id" invisible="1"/>
+                        <field name="price_total"/>
+                    </group>
+                </group>
+                <footer>
+                    <button name="action_move" type="object" string="Move" class="btn-primary" data-hotkey="q"/>
+                    <button string="Discard" special="cancel" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_hotel_room_move_wizard" model="ir.actions.act_window">
+        <field name="name">Move Room</field>
+        <field name="res_model">hotel.room.move.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="context">{'dialog_size': 'medium'}</field>
+    </record>
+
+    <!-- Extend / shorten stay -->
+    <record id="hotel_stay_change_wizard_view_form" model="ir.ui.view">
+        <field name="name">hotel.stay.change.wizard.form</field>
+        <field name="model">hotel.stay.change.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Extend or Shorten Stay">
+                <group>
+                    <group colspan="2">
+                        <field name="line_id" invisible="1"/>
+                        <field name="check_in"/>
+                        <field name="current_check_out"/>
+                        <field name="check_out"/>
+                    </group>
+                    <group colspan="2">
+                        <field name="currency_id" invisible="1"/>
+                        <field name="price_total"/>
+                    </group>
+                </group>
+                <p class="text-muted">Availability is checked and the stay is re-priced from the rate plan.</p>
+                <footer>
+                    <button name="action_apply" type="object" string="Apply" class="btn-primary" data-hotkey="q"/>
+                    <button string="Discard" special="cancel" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_hotel_stay_change_wizard" model="ir.actions.act_window">
+        <field name="name">Extend / Shorten Stay</field>
+        <field name="res_model">hotel.stay.change.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="context">{'dialog_size': 'medium'}</field>
+    </record>
+
+    <!-- Cancel with charge preview -->
+    <record id="hotel_booking_cancel_wizard_view_form" model="ir.ui.view">
+        <field name="name">hotel.booking.cancel.wizard.form</field>
+        <field name="model">hotel.booking.cancel.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Cancel Booking">
+                <field name="booking_id" invisible="1"/>
+                <field name="currency_id" invisible="1"/>
+                <div class="o_hms_figure" invisible="not cancel_policy_id">
+                    <span>Policy <field name="cancel_policy_id" readonly="1" options="{'no_open': True}" class="d-inline"/></span>
+                    <field name="policy_note" readonly="1"/>
+                </div>
+                <group>
+                    <field name="penalty"/>
+                    <field name="reason" placeholder="e.g. Guest changed travel plans"/>
+                </group>
+                <footer>
+                    <button name="action_cancel" type="object" string="Cancel Booking" class="btn-danger" data-hotkey="q"/>
+                    <button string="Keep Booking" special="cancel" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_hotel_booking_cancel_wizard" model="ir.actions.act_window">
+        <field name="name">Cancel Booking</field>
+        <field name="res_model">hotel.booking.cancel.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="context">{'dialog_size': 'medium'}</field>
+    </record>
+
+    <!-- Add service -->
+    <record id="hotel_add_service_wizard_view_form" model="ir.ui.view">
+        <field name="name">hotel.add.service.wizard.form</field>
+        <field name="model">hotel.add.service.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Add Service">
+                <group>
+                    <field name="booking_id" invisible="1"/>
+                    <field name="currency_id" invisible="1"/>
+                    <field name="product_id" options="{'no_create': True}" placeholder="Breakfast, laundry, airport transfer..."/>
+                    <field name="quantity"/>
+                    <field name="price_unit"/>
+                    <field name="service_date"/>
+                </group>
+                <footer>
+                    <button name="action_add" type="object" string="Add to Folio" class="btn-primary" data-hotkey="q"/>
+                    <button string="Discard" special="cancel" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_hotel_add_service_wizard" model="ir.actions.act_window">
+        <field name="name">Add Service</field>
+        <field name="res_model">hotel.add.service.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="context">{'dialog_size': 'medium'}</field>
+    </record>
+
+    <!-- Register payment -->
+    <record id="hotel_payment_wizard_view_form" model="ir.ui.view">
+        <field name="name">hotel.payment.wizard.form</field>
+        <field name="model">hotel.payment.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Register Payment">
+                <field name="booking_id" invisible="1"/>
+                <field name="company_id" invisible="1"/>
+                <field name="currency_id" invisible="1"/>
+                <field name="checkout" invisible="1"/>
+                <div class="o_hms_figure">
+                    <span invisible="checkout or amount_to_pay &lt; 0">Left to pay for the stay</span>
+                    <span invisible="amount_to_pay &gt;= 0">To give back to the guest</span>
+                    <span invisible="not checkout">Settle this balance to check out</span>
+                    <strong><field name="amount_to_pay"/></strong>
+                </div>
+                <group>
+                    <field name="amount" string="Amount Received" class="fs-3 fw-bold"/>
+                    <field name="journal_id" widget="radio" options="{'horizontal': true}"/>
+                    <field name="memo" placeholder="Deposit, card slip no..."/>
+                </group>
+                <footer>
+                    <button name="action_register" type="object" string="Register Payment" class="btn-primary"
+                            invisible="checkout" data-hotkey="q"/>
+                    <button name="action_register" type="object" string="Pay &amp; Check Out" class="btn-primary"
+                            invisible="not checkout" data-hotkey="q"/>
+                    <button string="Discard" special="cancel" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_hotel_payment_wizard" model="ir.actions.act_window">
+        <field name="name">Register Payment</field>
+        <field name="res_model">hotel.payment.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="context">{'dialog_size': 'medium'}</field>
+    </record>
+</odoo>

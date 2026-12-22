@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Needs hotel_base.report_hotel_bill_document (Reservations & billing area), rendered per hotel.booking as `doc`. -->
+    <template id="report_hotel_bill_document_pos" inherit_id="hotel_base.report_hotel_bill_document">
+        <xpath expr="//div[@id='hotel_bill_extra_charges']" position="inside">
+            <t t-set="pos_orders" t-value="doc._hotel_pos_charge_orders()"/>
+            <t t-if="pos_orders">
+                <h5 class="mt-4">Restaurant &amp; Bar Charges</h5>
+                <table class="table table-sm o_main_table">
+                    <thead>
+                        <tr>
+                            <th class="text-start">Date</th>
+                            <th class="text-start">Outlet</th>
+                            <th class="text-start">Order</th>
+                            <th class="text-start">Room</th>
+                            <th class="text-end">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="pos_orders" t-as="order">
+                            <td><span t-field="order.date_order" t-options="{'widget': 'date', 'format': 'EEE d MMM y'}"/></td>
+                            <td><span t-field="order.config_id.name"/></td>
+                            <td><span t-out="order.pos_reference or order.name"/></td>
+                            <td><span t-field="order.hotel_room_id.name"/></td>
+                            <td class="text-end"><span t-field="order.hotel_room_charge"/></td>
+                        </tr>
+                    </tbody>
+                    <tfoot>
+                        <tr class="fw-bold">
+                            <td colspan="4" class="text-end">Total POS charges</td>
+                            <td class="text-end"><span t-field="doc.pos_charge_amount"/></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </t>
+        </xpath>
+    </template>
+
+    <!-- Delivery slip: the system user is no operator -->
+    <template id="report_delivery_document" inherit_id="stock.report_delivery_document" name="Hotel: delivery operator">
+        <xpath expr="//div[@name='div_operator']" position="attributes">
+            <attribute name="t-if">o.user_id and o.user_id != env.ref('base.user_root')</attribute>
+        </xpath>
+    </template>
+
+    <!-- Sales details of a till session in the hotel's document design, like every other print -->
+    <template id="report_saledetails" inherit_id="point_of_sale.report_saledetails" name="Hotel: sales details">
+        <xpath expr="//t[@t-call='point_of_sale.pos_daily_sales_html_container']" position="attributes">
+            <attribute name="t-call">web.html_container</attribute>
+        </xpath>
+        <xpath expr="//t[@t-call='web.basic_layout']" position="attributes">
+            <attribute name="t-call">web.external_layout</attribute>
+        </xpath>
+        <xpath expr="//t[@t-call='point_of_sale.pos_session_sales_details']" position="before">
+            <t t-set="hms_internal" t-value="True"/>
+        </xpath>
+    </template>
+</odoo>

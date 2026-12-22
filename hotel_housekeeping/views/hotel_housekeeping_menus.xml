@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_my_rooms" model="ir.actions.client">
+        <field name="name">My Rooms Today</field>
+        <field name="tag">hotel_housekeeping.my_rooms</field>
+    </record>
+
+    <record id="hotel_housekeeping_board_action" model="ir.actions.client">
+        <field name="name">Housekeeping Board</field>
+        <field name="tag">hotel_housekeeping.board</field>
+    </record>
+
+    <menuitem id="menu_hotel_housekeeping" name="Housekeeping" parent="hotel_base.menu_hotel_root" sequence="30"
+              groups="group_hotel_housekeeper"/>
+    <menuitem id="menu_hotel_my_rooms" name="My Rooms" parent="menu_hotel_housekeeping" sequence="5"
+              action="action_my_rooms"/>
+    <menuitem id="menu_hotel_housekeeping_board" name="Board" parent="menu_hotel_housekeeping" sequence="10"
+              action="hotel_housekeeping_board_action"/>
+    <menuitem id="menu_hotel_housekeeping_task" name="Tasks" parent="menu_hotel_housekeeping" sequence="20"
+              action="hotel_housekeeping_task_action"/>
+    <menuitem id="menu_hotel_room_issues" name="Room Issues" parent="menu_hotel_housekeeping" sequence="30"
+              action="hotel_maintenance_request_action"/>
+    <menuitem id="menu_hotel_housekeeping_checklist" name="Housekeeping Checklists" parent="hotel_base.menu_hotel_config"
+              sequence="50" action="hotel_housekeeping_checklist_template_action"/>
+
+    <function model="res.users" name="_hotel_setup_housekeepers"/>
+</odoo>

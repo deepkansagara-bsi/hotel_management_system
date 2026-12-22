@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="pos_payment_method_charge_to_room" model="pos.payment.method">
+        <field name="name">Charge to Room</field>
+        <field name="split_transactions" eval="True"/>
+        <field name="hotel_charge_to_room" eval="True"/>
+        <field name="config_ids" eval="[Command.link(ref('pos_restaurant.pos_config_main_restaurant')), Command.link(ref('pos_restaurant.pos_config_main_bar'))]"/>
+    </record>
+</odoo>

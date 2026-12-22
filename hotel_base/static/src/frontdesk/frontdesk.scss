@@ -1,0 +1,99 @@
+// Shared building blocks of the front-desk screens. Colours only through the --hms-* tokens.
+
+// State / status key -> token. `.o_hms_tone_<key>` exposes the colour as --hms-tone.
+$hms-tones: (
+    vacant: vacant, arriving: arriving, occupied: occupied, departing: departing, out_of_order: out-of-order,
+    draft: tentative, tentative: tentative, confirmed: arriving, checked_in: occupied, checked_out: checked-out,
+    cancelled: checked-out, no_show: no-show, day_use: day-use,
+    dirty: hk-dirty, cleaning: hk-cleaning, clean: hk-clean, inspected: hk-inspected,
+);
+@each $key, $token in $hms-tones {
+    .o_hms_tone_#{$key} {
+        --hms-tone: var(--hms-#{$token});
+    }
+}
+
+.o_hms_page {
+    padding: calc(var(--hms-gap) * 1.5);
+    background: var(--hms-surface-muted);
+    min-height: 100%;
+}
+
+.o_hms_card {
+    background: var(--hms-surface);
+    border: 1px solid var(--hms-border);
+    border-radius: var(--hms-radius);
+    box-shadow: var(--hms-shadow);
+}
+
+.o_hms_card_title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--hms-border);
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.o_hms_muted {
+    color: var(--hms-text-muted);
+}
+
+// Status chips, dots and legends
+.o_hms_dot {
+    display: inline-block;
+    flex: none;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--hms-tone);
+}
+
+.o_hms_chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    color: var(--hms-tone);
+    background: color-mix(in srgb, var(--hms-tone) 12%, transparent);
+    font-size: .78rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.o_hms_legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+    font-size: .8rem;
+    color: var(--hms-text-muted);
+
+    > span {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .o_hms_swatch {
+        width: 14px;
+        height: 10px;
+        border-radius: 3px;
+        background: var(--hms-tone);
+    }
+}
+
+.o_hms_empty {
+    padding: 36px 16px;
+    text-align: center;
+    color: var(--hms-text-muted);
+
+    .fa {
+        display: block;
+        margin-bottom: 8px;
+        font-size: 2rem;
+        opacity: .5;
+    }
+}

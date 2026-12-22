@@ -1,0 +1,432 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Booking sites (channels) -->
+    <record id="hotel_channel_view_kanban" model="ir.ui.view">
+        <field name="name">hotel.channel.kanban</field>
+        <field name="model">hotel.channel</field>
+        <field name="arch" type="xml">
+            <kanban class="o_hms_kanban_wide o_hms_channels" quick_create="0" sample="1">
+                <field name="state"/>
+                <field name="currency_id"/>
+                <field name="overbooked_count"/>
+                <field name="attention_count"/>
+                <field name="last_error"/>
+                <field name="last_sync_date"/>
+                <templates>
+                    <t t-name="card" class="p-0">
+                        <div class="o_hms_channel_band">
+                            <span class="o_hms_channel_mark" aria-hidden="true" t-esc="(record.name.value or '?')[0]"/>
+                            <div class="o_hms_channel_title">
+                                <field name="name" class="o_hms_channel_name"/>
+                                <field name="site"/>
+                            </div>
+                            <span t-if="record.last_error.raw_value" class="o_hms_chip o_hms_tone_no_show"><i class="fa fa-exclamation-circle"/>Sync error</span>
+                            <span t-else="" t-attf-class="o_hms_chip o_hms_tone_{{ {'live': 'vacant', 'paused': 'checked_out', 'draft': 'tentative'}[record.state.raw_value] }}">
+                                <i class="fa fa-circle" title="Status"/><field name="state"/>
+                            </span>
+                        </div>
+                        <a t-if="record.overbooked_count.raw_value" name="action_view_reservations" type="object" class="o_hms_channel_alarm">
+                            <i class="fa fa-exclamation-triangle" title="Overbooked"/>
+                            <span><field name="overbooked_count"/> overbooked: the site sold rooms the hotel does not have</span>
+                        </a>
+                        <div class="o_hms_channel_figures">
+                            <a name="action_view_bookings" type="object"><span>Bookings</span><strong><field name="booking_count"/></strong></a>
+                            <div><span>After commission</span><strong><field name="revenue_net" widget="monetary"/></strong></div>
+                            <div><span>Commission</span><strong><field name="commission_percent"/> %</strong></div>
+                        </div>
+                        <div t-if="record.last_error.raw_value" class="o_hms_channel_error"><field name="last_error"/></div>
+                        <footer>
+                            <span class="o_hms_muted"><i class="fa fa-plug me-1" title="Connection"/><field name="adapter"/></span>
+                            <span class="o_hms_muted ms-auto" t-if="record.last_sync_date.raw_value">
+                                <i class="fa fa-refresh me-1" title="Last sync"/><field name="last_sync_date"/>
+                            </span>
+                            <span class="o_hms_muted ms-auto" t-else="">Not synced yet</span>
+                        </footer>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="hotel_channel_view_list" model="ir.ui.view">
+        <field name="name">hotel.channel.list</field>
+        <field name="model">hotel.channel</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="sequence" widget="handle"/>
+                <field name="name" decoration-bf="1"/>
+                <field name="site"/>
+                <field name="state" widget="badge" decoration-success="state == 'live'" decoration-warning="state == 'draft'"/>
+                <field name="currency_id" column_invisible="True"/>
+                <field name="commission_percent" string="Commission %"/>
+                <field name="booking_count" string="Bookings"/>
+                <field name="revenue_net"/>
+                <field name="overbooked_count" string="Overbooked" decoration-danger="overbooked_count"/>
+                <field name="last_sync_date"/>
+                <field name="last_error" decoration-danger="1" optional="show"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hotel_channel_view_form" model="ir.ui.view">
+        <field name="name">hotel.channel.form</field>
+        <field name="model">hotel.channel</field>
+        <field name="arch" type="xml">
+            <form string="Booking Site" class="o_hms_channel_form">
+                <header>
+                    <button name="action_go_live" type="object" string="Go Live" class="btn-primary" icon="fa-play"
+                            invisible="state == 'live'" groups="hotel_base.group_hotel_manager"/>
+                    <button name="action_sync" type="object" string="Sync Now" class="btn-primary" icon="fa-refresh"
+                            invisible="state != 'live'" groups="hotel_base.group_hotel_manager"/>
+                    <button name="action_pause" type="object" string="Pause Sales" icon="fa-pause"
+                            invisible="state != 'live'" groups="hotel_base.group_hotel_manager"
+                            confirm="The feeds will show every night as closed, so the site stops selling. Pause?"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_bookings" type="object" class="oe_stat_button" icon="fa-bed">
+                            <field name="booking_count" widget="statinfo" string="Bookings"/>
+                        </button>
+                        <button name="action_view_reservations" type="object" class="oe_stat_button" icon="fa-inbox">
+                            <field name="attention_count" widget="statinfo" string="To Resolve"/>
+                        </button>
+                    </div>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <field name="active" invisible="1"/>
+                    <field name="currency_id" invisible="1"/>
+                    <field name="company_id" invisible="1"/>
+                    <div class="o_hms_hero" name="hero">
+                        <div class="o_hms_hero_body">
+                            <span class="o_hms_channel_mark o_hms_channel_mark_lg" aria-hidden="true"><i class="fa fa-globe" title="Booking site"/></span>
+                            <div class="o_hms_hero_who">
+                                <div class="o_hms_hero_ref"><field name="site"/></div>
+                                <h1><field name="name" placeholder="e.g. Booking.com"/></h1>
+                                <div class="o_hms_hero_facts">
+                                    <span><i class="fa fa-plug me-1" title="Connection"/><field name="adapter" readonly="1"/></span>
+                                    <span><i class="fa fa-refresh me-1" title="Last sync"/>
+                                        <t invisible="last_sync_date">Not synced yet</t><field name="last_sync_date" invisible="not last_sync_date"/></span>
+                                    <span groups="hotel_base.group_hotel_manager"><i class="fa fa-eye me-1" title="Feeds"/>
+                                        <t invisible="last_feed_date">Feeds not read yet</t>
+                                        <t invisible="not last_feed_date">Feeds read <field name="last_feed_date"/></t></span>
+                                </div>
+                            </div>
+                            <div class="o_hms_hero_money">
+                                <span>After commission</span>
+                                <strong><field name="revenue_net"/></strong>
+                                <div>Room revenue <field name="revenue"/></div>
+                                <div>Commission <field name="commission_amount"/></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="o_hms_channel_banner o_hms_tone_no_show" role="alert" invisible="not overbooked_count">
+                        <i class="fa fa-exclamation-triangle" title="Overbooked"/>
+                        <div><strong><field name="overbooked_count" class="d-inline"/> reservation(s) overbooked.</strong>
+                            The site sold rooms the hotel does not have. Free a room or find the guests another hotel, then try again.</div>
+                        <button name="action_view_reservations" type="object" string="Resolve" class="btn btn-secondary btn-sm"/>
+                    </div>
+                    <div class="o_hms_channel_banner o_hms_tone_tentative" role="alert" invisible="not last_error">
+                        <i class="fa fa-exclamation-circle" title="Error"/>
+                        <div><strong>Last sync failed.</strong> <field name="last_error" class="d-inline"/></div>
+                    </div>
+                    <div class="o_hms_channel_banner o_hms_tone_arriving" role="note">
+                        <i class="fa fa-info-circle" title="Connection"/>
+                        <div><strong>No live link with the site.</strong>
+                            A two-way connection with Booking.com, Agoda, Expedia and other sites needs a partner contract and API keys from that site;
+                            this hotel has none, so nothing is sent to the site by itself. What works today: the site (or a channel manager service)
+                            reads the availability, rate and calendar feeds below; its reservations arrive from its iCal calendar, through the
+                            reservation API, or entered by hand with the site's reference.</div>
+                    </div>
+
+                    <div class="o_hms_fields" name="terms">
+                        <div><label for="commission_percent"/><field name="commission_percent"/></div>
+                        <div>
+                            <label for="pricelist_id"/>
+                            <field name="pricelist_id" options="{'no_create': True}" placeholder="Room types' night price"/>
+                        </div>
+                        <div><label for="user_id"/><field name="user_id" widget="many2one_avatar_user"/></div>
+                        <div><label for="horizon_days"/><field name="horizon_days"/></div>
+                        <div groups="base.group_multi_company"><label for="company_id"/><field name="company_id" options="{'no_create': True}"/></div>
+                    </div>
+
+                    <notebook>
+                        <page string="Rooms Sold" name="rooms">
+                            <field name="room_line_ids">
+                                <list editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="company_id" column_invisible="True"/>
+                                    <field name="room_type_id" options="{'no_create': True}"/>
+                                    <field name="room_count"/>
+                                    <field name="rule"/>
+                                    <field name="rule_rooms" invisible="rule == 'all'"/>
+                                    <field name="site_room_code" optional="show"/>
+                                    <field name="ical_url" widget="url" optional="show" groups="hotel_base.group_hotel_manager"
+                                           placeholder="https://... (the site's calendar export)"/>
+                                </list>
+                            </field>
+                            <p class="o_hms_muted small mb-0">
+                                Hold back keeps rooms for other sellers; an allotment caps the rooms this site sells a night.
+                                A paused site sees every night as closed.
+                            </p>
+                        </page>
+                        <page string="Feeds and API" name="feeds" groups="hotel_base.group_hotel_manager">
+                            <div class="o_hms_channel_feed">
+                                <h3>For the site: availability, rates and stay rules</h3>
+                                <p class="o_hms_muted">JSON for a channel manager service or a site that reads it, from today on
+                                    (add <code>?start=YYYY-MM-DD&amp;days=30</code> for a window).</p>
+                                <field name="ari_url" widget="CopyClipboardChar"/>
+                            </div>
+                            <div class="o_hms_channel_feed">
+                                <h3>For the site: calendars of closed nights</h3>
+                                <p class="o_hms_muted">One iCal address per room type (closed when this site may sell no room of it)
+                                    and per room (closed while it is taken). Airbnb and most sites import these.</p>
+                                <field name="calendar_links" nolabel="1"/>
+                                <p class="o_hms_muted" invisible="room_line_ids">Add room types in Rooms Sold to get their calendars.</p>
+                            </div>
+                            <div class="o_hms_channel_feed">
+                                <h3>From a channel manager: reservations</h3>
+                                <p class="o_hms_muted">POST JSON to this address with the header <code>Authorization: Bearer</code> and the API key.
+                                    Sending the same reservation again changes nothing; a changed one moves the booking; status
+                                    <code>cancelled</code> cancels it.</p>
+                                <field name="api_url" widget="CopyClipboardChar"/>
+                                <label for="api_token" class="mt-2"/>
+                                <field name="api_token" widget="CopyClipboardChar" password="True"/>
+                                <pre class="o_hms_channel_sample">{"reservations": [{"ref": "4012345678", "status": "booked",
+  "room_type": "DLX", "check_in": "2027-01-10", "check_out": "2027-01-13",
+  "rooms": 1, "adults": 2, "children": 0, "amount": 18000,
+  "guest": {"name": "Asha Rao", "email": "asha@example.com", "phone": "+91 98200 00000"},
+  "note": "Late arrival"}]}</pre>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button name="action_renew_feed_token" type="object" string="New Feed Addresses" icon="fa-refresh"
+                                        class="btn-secondary" confirm="The current feed addresses stop working at once. Renew them?"/>
+                                <button name="action_renew_api_token" type="object" string="New API Key" icon="fa-key"
+                                        class="btn-secondary" confirm="The current API key stops working at once. Renew it?"/>
+                            </div>
+                        </page>
+                        <page string="Reservations" name="reservations">
+                            <field name="reservation_ids" readonly="1">
+                                <list class="o_hms_booking_states" decoration-danger="state == 'overbooked'">
+                                    <field name="external_ref"/>
+                                    <field name="guest_name"/>
+                                    <field name="room_type_id"/>
+                                    <field name="check_in"/>
+                                    <field name="check_out"/>
+                                    <field name="rooms"/>
+                                    <field name="booking_id"/>
+                                    <field name="method" optional="show"/>
+                                    <field name="state" widget="badge" decoration-success="state == 'applied'"
+                                           decoration-danger="state in ('overbooked', 'error')" decoration-info="state == 'new'"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Sync Log" name="log">
+                            <field name="log_ids" readonly="1">
+                                <list limit="20">
+                                    <field name="create_date"/>
+                                    <field name="direction"/>
+                                    <field name="method"/>
+                                    <field name="summary"/>
+                                    <field name="detail" optional="hide"/>
+                                    <field name="state" widget="badge" decoration-success="state == 'ok'"
+                                           decoration-warning="state == 'warning'" decoration-danger="state == 'error'"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="hotel_channel_view_search" model="ir.ui.view">
+        <field name="name">hotel.channel.search</field>
+        <field name="model">hotel.channel</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <filter name="live" string="Live" domain="[('state', '=', 'live')]"/>
+                <filter name="errors" string="Sync Errors" domain="[('last_error', '!=', False)]"/>
+                <separator/>
+                <filter name="archived" string="Archived" domain="[('active', '=', False)]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_hotel_channel" model="ir.actions.act_window">
+        <field name="name">Booking Sites</field>
+        <field name="res_model">hotel.channel</field>
+        <field name="view_mode">kanban,list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Add a booking site</p>
+            <p>Each site (Booking.com, Agoda, MakeMyTrip, Airbnb...) gets its commission, the rate plan and room types it sells,
+                calendars and an availability feed to read, and a way to send its reservations in.
+                A live two-way link needs the site's partner contract and API keys.</p>
+        </field>
+    </record>
+
+    <!-- Reservations received from the sites -->
+    <record id="hotel_channel_reservation_view_list" model="ir.ui.view">
+        <field name="name">hotel.channel.reservation.list</field>
+        <field name="model">hotel.channel.reservation</field>
+        <field name="arch" type="xml">
+            <list class="o_hms_booking_states" decoration-danger="state == 'overbooked'" decoration-muted="state == 'cancelled'">
+                <field name="channel_id"/>
+                <field name="external_ref" decoration-bf="1"/>
+                <field name="guest_name"/>
+                <field name="room_type_id"/>
+                <field name="check_in"/>
+                <field name="check_out"/>
+                <field name="rooms" optional="show"/>
+                <field name="currency_id" column_invisible="True"/>
+                <field name="price" optional="show"/>
+                <field name="booking_id"/>
+                <field name="method" optional="hide"/>
+                <field name="activity_ids" widget="list_activity" optional="hide"/>
+                <field name="state" widget="badge" decoration-success="state == 'applied'"
+                       decoration-danger="state in ('overbooked', 'error')" decoration-info="state == 'new'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hotel_channel_reservation_view_form" model="ir.ui.view">
+        <field name="name">hotel.channel.reservation.form</field>
+        <field name="model">hotel.channel.reservation</field>
+        <field name="arch" type="xml">
+            <form string="Site Reservation">
+                <header>
+                    <button name="action_apply" type="object" string="Place Booking" class="btn-primary" icon="fa-check"
+                            invisible="state != 'new'" data-hotkey="v"/>
+                    <button name="action_apply" type="object" string="Try Again" class="btn-primary" icon="fa-repeat"
+                            invisible="state not in ('overbooked', 'error')"/>
+                    <button name="action_apply" type="object" string="Update Booking" icon="fa-refresh"
+                            invisible="state != 'applied'"/>
+                    <button name="action_site_cancelled" type="object" string="Cancelled by Site" class="btn-link"
+                            invisible="site_status == 'cancelled' or state == 'new'"
+                            confirm="Cancel the booking without a charge (the site applies its own terms)?"/>
+                    <field name="state" widget="statusbar" statusbar_visible="new,applied"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_booking" type="object" class="oe_stat_button" icon="fa-bed" invisible="not booking_id">
+                            <div class="o_stat_info">
+                                <span class="o_stat_value"><field name="booking_id" readonly="1"/></span>
+                                <span class="o_stat_text"><field name="booking_state"/></span>
+                            </div>
+                        </button>
+                    </div>
+                    <field name="currency_id" invisible="1"/>
+                    <field name="company_id" invisible="1"/>
+                    <div class="o_hms_hero" name="hero">
+                        <div class="o_hms_hero_body">
+                            <span class="o_hms_channel_mark o_hms_channel_mark_lg" aria-hidden="true"><i class="fa fa-globe" title="Booking site"/></span>
+                            <div class="o_hms_hero_who">
+                                <div class="o_hms_hero_ref"><field name="channel_id" readonly="state != 'new'" options="{'no_create': True, 'no_open': True}"
+                                                                   placeholder="Which site?"/></div>
+                                <h1><field name="guest_name" placeholder="Guest name" readonly="state == 'cancelled'"/></h1>
+                                <div class="o_hms_hero_facts">
+                                    <span><i class="fa fa-hashtag me-1" title="Site reference"/><field name="external_ref" placeholder="Site reference"
+                                                                                                       readonly="state != 'new'"/></span>
+                                    <span invisible="not nights"><i class="fa fa-moon-o me-1" title="Nights"/><field name="nights"/> night(s)</span>
+                                    <span><i class="fa fa-inbox me-1" title="Received by"/><field name="method"/></span>
+                                    <span invisible="site_status != 'cancelled'"><i class="fa fa-ban me-1" title="Site status"/>Cancelled on the site</span>
+                                </div>
+                            </div>
+                            <div class="o_hms_hero_money">
+                                <span>Room price</span>
+                                <strong><field name="amount" readonly="1" invisible="not amount"/><t invisible="amount">Rate plan</t></strong>
+                                <div>Commission <field name="commission_amount"/></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="o_hms_channel_banner o_hms_tone_no_show" role="alert" invisible="state != 'overbooked'">
+                        <i class="fa fa-exclamation-triangle" title="Overbooked"/>
+                        <div><strong>Overbooked.</strong> <field name="message" class="d-inline"/></div>
+                    </div>
+                    <div class="o_hms_channel_banner o_hms_tone_tentative" role="alert" invisible="state != 'error'">
+                        <i class="fa fa-exclamation-circle" title="Needs attention"/>
+                        <div><strong>Needs attention.</strong> <field name="message" class="d-inline"/></div>
+                    </div>
+                    <div class="o_hms_fields" name="stay">
+                        <div><label for="room_type_id"/><field name="room_type_id" options="{'no_create': True}" required="site_status == 'booked'"
+                                                               readonly="state == 'cancelled'"/></div>
+                        <div><label for="check_in"/><field name="check_in" required="site_status == 'booked'" readonly="state == 'cancelled'"/></div>
+                        <div><label for="check_out"/><field name="check_out" required="site_status == 'booked'" readonly="state == 'cancelled'"/></div>
+                        <div><label for="rooms"/><field name="rooms" readonly="state == 'cancelled'"/></div>
+                        <div><label for="adults"/><field name="adults" readonly="state == 'cancelled'"/></div>
+                        <div><label for="children"/><field name="children" readonly="state == 'cancelled'"/></div>
+                    </div>
+                    <div class="o_hms_fields" name="guest">
+                        <div><label for="guest_email"/><field name="guest_email" widget="email" readonly="state == 'cancelled'"/></div>
+                        <div><label for="guest_phone"/><field name="guest_phone" widget="phone" readonly="state == 'cancelled'"/></div>
+                        <div><label for="amount"/><field name="amount" readonly="state == 'cancelled'" placeholder="Rate plan price"/></div>
+                    </div>
+                    <notebook>
+                        <page string="Requests" name="note">
+                            <field name="note" placeholder="Requests the guest sent through the site..." readonly="state == 'cancelled'"/>
+                        </page>
+                        <page string="Rooms Booked" name="rooms" invisible="not booking_id">
+                            <field name="line_ids" readonly="1">
+                                <list>
+                                    <field name="room_type_id"/>
+                                    <field name="room_id" placeholder="To assign"/>
+                                    <field name="check_in"/>
+                                    <field name="check_out"/>
+                                    <field name="currency_id" column_invisible="True"/>
+                                    <field name="price_total"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Received Data" name="payload" invisible="not payload">
+                            <field name="payload" class="o_hms_channel_sample"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="hotel_channel_reservation_view_search" model="ir.ui.view">
+        <field name="name">hotel.channel.reservation.search</field>
+        <field name="model">hotel.channel.reservation</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="external_ref" string="Reference or Guest"
+                       filter_domain="['|', ('external_ref', 'ilike', self), ('guest_name', 'ilike', self)]"/>
+                <field name="channel_id"/>
+                <field name="booking_id"/>
+                <filter name="to_resolve" string="To Resolve" domain="[('state', 'in', ('new', 'overbooked', 'error'))]"/>
+                <filter name="overbooked" string="Overbooked" domain="[('state', '=', 'overbooked')]"/>
+                <filter name="placed" string="Placed" domain="[('state', '=', 'applied')]"/>
+                <filter name="cancelled" string="Cancelled" domain="[('state', '=', 'cancelled')]"/>
+                <separator/>
+                <filter name="upcoming" string="Upcoming" domain="[('check_out', '&gt;=', context_today().strftime('%Y-%m-%d'))]"/>
+                <filter name="filter_check_in" string="Arrival" date="check_in"/>
+                <group>
+                    <filter name="group_channel" string="Site" context="{'group_by': 'channel_id'}"/>
+                    <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_hotel_channel_reservation" model="ir.actions.act_window">
+        <field name="name">Site Reservations</field>
+        <field name="res_model">hotel.channel.reservation</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No reservations from booking sites yet</p>
+            <p>Reservations arrive from a site's iCal calendar or through the reservation API, or enter one by hand with the
+                site's reference. Each becomes a booking with a free room; one that finds no room is shown as overbooked.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_hotel_channel" name="Booking Sites" parent="menu_hotel_reservations"
+              action="action_hotel_channel" sequence="60"/>
+    <menuitem id="menu_hotel_channel_reservation" name="Site Reservations" parent="menu_hotel_reservations"
+              action="action_hotel_channel_reservation" sequence="61"/>
+</odoo>

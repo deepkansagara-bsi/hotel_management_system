@@ -1,0 +1,181 @@
+// Top of the three dashboards: who and what day it is, the choice of view, and the night in figures.
+
+.o_hms_top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 14px 20px;
+
+    > div:first-child { flex: 1 1 200px; min-width: 0; }
+    h1 {
+        margin: 0;
+        font-size: 1.75rem;
+        font-weight: 600;
+        letter-spacing: -.03em;
+        line-height: 1.15;
+    }
+}
+.o_hms_eyebrow {
+    margin: 0 0 4px;
+    white-space: nowrap;
+    color: var(--hms-action);
+    font-size: .875rem;
+    font-weight: 600;
+
+    span { color: var(--hms-text-muted); font-weight: 400; &::before { content: "·"; margin: 0 7px; } }
+}
+
+// Buttons of a page or of the open room
+.o_hms_actions, .o_hms_steps, .o_hms_scaffold {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+
+    .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 38px;
+        padding: 0 15px;
+        white-space: nowrap;
+    }
+}
+
+// One choice out of a few
+.o_hms_pills {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 11px;
+    background: var(--hms-surface-sunk);
+
+    button {
+        padding: 6px 13px;
+        border: 0;
+        border-radius: 8px;
+        color: var(--hms-text-muted);
+        background: none;
+        font-size: .86rem;
+        font-weight: 600;
+        white-space: nowrap;
+        transition: color .2s, background .2s;
+
+        .fa { margin-right: 7px; }
+        &:hover { color: var(--hms-ink); }
+        &[aria-pressed=true], &[aria-current] {
+            color: var(--hms-primary);
+            background: var(--hms-surface);
+            box-shadow: var(--hms-shadow);
+        }
+    }
+}
+
+.o_hms_dashboard :is(button, a, input, summary):focus-visible {
+    outline: 2px solid var(--hms-primary);
+    outline-offset: 2px;
+}
+
+// The large card of the page, and the night beside it
+.o_hms_stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 316px;
+    gap: 16px;
+}
+.o_hms_aside {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+
+.o_hms_tonight {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 14px 18px;
+    padding: 18px 20px;
+    border-radius: var(--hms-radius);
+    color: var(--hms-on-night);
+    background: var(--hms-night-surface);
+    box-shadow: var(--hms-shadow);
+
+    header, dl { grid-column: 1 / -1; }
+    header { display: flex; align-items: center; justify-content: space-between; }
+    h2 { margin: 0; color: inherit; font-size: 1.12rem; font-weight: 600; }
+    dl { display: grid; gap: 0; margin: 0; }
+    dl > div {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 8px 0;
+        border-top: 1px solid var(--hms-night-line);
+        &:last-child { padding-bottom: 0; }
+    }
+    dt { color: var(--hms-on-night-muted); font-weight: 400; }
+    dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; text-align: end; }
+    .o_hms_trend { display: block; color: var(--hms-on-night-muted); font-weight: 400; }
+    .o_hms_trend_up .fa { color: #7fe3b1; }
+    .o_hms_trend_down .fa { color: #ffb3ae; }
+}
+.o_hms_refresh {
+    padding: 0;
+    border: 0;
+    color: var(--hms-on-night-muted);
+    background: none;
+    font-size: .8rem;
+    font-variant-numeric: tabular-nums;
+
+    .fa { margin-right: 6px; transition: transform .6s var(--hms-ease); }
+    &:hover { color: #fff; .fa { transform: rotate(180deg); } }
+}
+.o_hms_ring {
+    display: grid;
+    place-items: center;
+    width: 104px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background:
+        radial-gradient(closest-side, #211f62 80%, transparent 81.5%),
+        conic-gradient(#ffc27a, #e2647c var(--part), rgba(220, 205, 255, .18) 0);
+
+    strong { font-family: var(--hms-font-head); font-size: 1.7rem; font-weight: 600; letter-spacing: -.04em; }
+    small { color: var(--hms-gold); font-size: .6em; }
+}
+.o_hms_sold {
+    color: var(--hms-on-night-muted);
+    > b { display: block; color: #fff; font-family: var(--hms-font-head); font-size: 1.25rem; font-weight: 600; }
+}
+
+.o_hms_trend {
+    color: var(--hms-text-muted);
+    font-size: .8rem;
+    .fa { margin-right: 4px; }
+    &_up .fa { color: #12a163; }
+    &_down .fa { color: var(--hms-no-show); }
+}
+.o_hms_meter {
+    display: block;
+    height: 6px;
+    overflow: hidden;
+    border-radius: 6px;
+    background: var(--hms-surface-sunk);
+
+    i {
+        display: block;
+        height: 100%;
+        border-radius: 6px;
+        background: linear-gradient(90deg, var(--hms-primary), var(--hms-action));
+        transform-origin: left;
+        transition: transform .9s var(--hms-ease);
+    }
+}
+
+@media (max-width: 1199px) {
+    .o_hms_stage { grid-template-columns: minmax(0, 1fr); }
+    .o_hms_aside { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); align-items: start; }
+}
+@media (max-width: 575px) {
+    .o_hms_pills { width: 100%; button { flex: 1; padding: 8px 4px; .fa { display: none; } } }
+    .o_hms_actions { width: 100%; .btn { flex: 1; } }
+}

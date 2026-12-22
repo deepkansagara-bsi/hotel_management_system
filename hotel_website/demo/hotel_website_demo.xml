@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="hotel_base.rate_plan_rack" model="product.pricelist">
+        <field name="hotel_website_rate" eval="True"/>
+        <field name="hotel_website_name">Flexible</field>
+    </record>
+    <record id="hotel_base.rate_plan_website" model="product.pricelist">
+        <field name="hotel_website_rate" eval="True"/>
+        <field name="hotel_website_name">Saver</field>
+    </record>
+    <record id="hotel_base.rate_plan_corporate" model="product.pricelist">
+        <field name="hotel_website_name">Corporate</field>
+        <field name="hotel_promo_code">CORP15</field>
+    </record>
+    <record id="gallery_standard_2" model="ir.attachment">
+        <field name="name">room-standard-2.jpg</field>
+        <field name="datas" type="base64" file="hotel_website/static/demo/room-standard-2.jpg"/>
+    </record>
+    <record id="gallery_standard_3" model="ir.attachment">
+        <field name="name">room-standard-3.jpg</field>
+        <field name="datas" type="base64" file="hotel_website/static/demo/room-standard-3.jpg"/>
+    </record>
+    <record id="hotel_base.room_type_standard" model="hotel.room.type">
+        <field name="website_tagline">A queen bed, a writing desk and arched windows to the palms</field>
+        <field name="image_1920" type="base64" file="hotel_website/static/demo/room-standard-1.jpg"/>
+        <field name="website_panorama" type="base64" file="hotel_website/static/demo/pano-standard.webp"/>
+        <field name="website_gallery_ids" eval="[Command.set([ref('gallery_standard_2'), ref('gallery_standard_3')])]"/>
+    </record>
+    <record id="gallery_deluxe_2" model="ir.attachment">
+        <field name="name">room-deluxe-2.jpg</field>
+        <field name="datas" type="base64" file="hotel_website/static/demo/room-deluxe-2.jpg"/>
+    </record>
+    <record id="gallery_deluxe_3" model="ir.attachment">
+        <field name="name">room-deluxe-3.jpg</field>
+        <field name="datas" type="base64" file="hotel_website/static/demo/room-deluxe-3.jpg"/>
+    </record>
+    <record id="hotel_base.room_type_deluxe" model="hotel.room.type">
+        <field name="website_tagline">A king bed on the upper floors, with the bay in the window</field>
+        <field name="image_1920" type="base64" file="hotel_website/static/demo/room-deluxe-1.jpg"/>
+        <field name="website_panorama" type="base64" file="hotel_website/static/demo/pano-deluxe.webp"/>
+        <field name="website_gallery_ids" eval="[Command.set([ref('gallery_deluxe_2'), ref('gallery_deluxe_3')])]"/>
+    </record>
+    <record id="gallery_family_2" model="ir.attachment">
+        <field name="name">room-family-2.jpg</field>
+        <field name="datas" type="base64" file="hotel_website/static/demo/room-family-2.jpg"/>
+    </record>
+    <record id="gallery_family_3" model="ir.attachment">
+        <field name="name">room-family-3.jpg</field>
+        <field name="datas" type="base64" file="hotel_website/static/demo/room-family-3.jpg"/>
+    </record>
+    <record id="gallery_family_bath" model="ir.attachment">
+        <field name="name">room-bath.jpg</field>
+        <field name="datas" type="base64" file="hotel_website/static/demo/room-bath.jpg"/>
+    </record>
+    <record id="hotel_base.room_type_family" model="hotel.room.type">
+        <field name="website_tagline">Two twin beds, a sofa bed and room to spread out after the beach</field>
+        <field name="image_1920" type="base64" file="hotel_website/static/demo/room-family-1.jpg"/>
+        <field name="website_panorama" type="base64" file="hotel_website/static/demo/pano-family.webp"/>
+        <field name="website_gallery_ids" eval="[Command.set([ref('gallery_family_2'), ref('gallery_family_3'), ref('gallery_family_bath')])]"/>
+    </record>
+    <record id="gallery_suite_2" model="ir.attachment">
+        <field name="name">room-suite-2.jpg</field>
+        <field name="datas" type="base64" file="hotel_website/static/demo/room-suite-2.jpg"/>
+    </record>
+    <record id="gallery_suite_3" model="ir.attachment">
+        <field name="name">room-suite-3.jpg</field>
+        <field name="datas" type="base64" file="hotel_website/static/demo/room-suite-3.jpg"/>
+    </record>
+    <record id="gallery_suite_bath" model="ir.attachment">
+        <field name="name">room-bath.jpg</field>
+        <field name="datas" type="base64" file="hotel_website/static/demo/room-bath.jpg"/>
+    </record>
+    <record id="hotel_base.room_type_suite" model="hotel.room.type">
+        <field name="website_tagline">A living room, a canopy king bed and a private balcony over the bay</field>
+        <field name="image_1920" type="base64" file="hotel_website/static/demo/room-suite-1.jpg"/>
+        <field name="website_panorama" type="base64" file="hotel_website/static/demo/pano-suite.webp"/>
+        <field name="website_gallery_ids" eval="[Command.set([ref('gallery_suite_2'), ref('gallery_suite_3'), ref('gallery_suite_bath')])]"/>
+    </record>
+
+    <record id="logo" model="ir.attachment">
+        <field name="name">logo.svg</field>
+        <field name="datas" type="base64" file="hotel_website/static/demo/logo.svg"/>
+    </record>
+    <record id="favicon" model="ir.attachment">
+        <field name="name">favicon.png</field>
+        <field name="datas" type="base64" file="hotel_website/static/demo/favicon.png"/>
+    </record>
+    <function model="website" name="write">
+        <value eval="[ref('website.default_website')]"/>
+        <value model="ir.attachment" eval="{'name': 'Lantern Bay Resort', 'logo': obj().env.ref('hotel_website.logo').datas, 'favicon': obj().env.ref('hotel_website.favicon').datas}"/>
+    </function>
+    <!-- The invoice and booking PDFs print the company logo, in dark ink for white paper -->
+    <record id="logo_print" model="ir.attachment">
+        <field name="name">logo-print.svg</field>
+        <field name="datas" type="base64" file="hotel_website/static/demo/logo-print.svg"/>
+    </record>
+    <function model="res.company" name="write">
+        <value eval="[ref('base.main_company')]"/>
+        <value model="ir.attachment" eval="{'logo': obj().env.ref('hotel_website.logo_print').datas}"/>
+    </function>
+</odoo>

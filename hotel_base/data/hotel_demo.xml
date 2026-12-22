@@ -1,0 +1,805 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Amenities -->
+    <record id="amenity_wifi" model="hotel.amenity"><field name="name">Free Wi-Fi</field><field name="icon">fa-wifi</field><field name="sequence">1</field></record>
+    <record id="amenity_ac" model="hotel.amenity"><field name="name">Air Conditioning</field><field name="icon">fa-snowflake-o</field><field name="sequence">2</field></record>
+    <record id="amenity_tv" model="hotel.amenity"><field name="name">Smart TV</field><field name="icon">fa-television</field><field name="sequence">3</field></record>
+    <record id="amenity_desk" model="hotel.amenity"><field name="name">Work Desk</field><field name="icon">fa-briefcase</field><field name="sequence">4</field></record>
+    <record id="amenity_coffee" model="hotel.amenity"><field name="name">Coffee Maker</field><field name="icon">fa-coffee</field><field name="sequence">5</field></record>
+    <record id="amenity_minibar" model="hotel.amenity"><field name="name">Minibar</field><field name="icon">fa-glass</field><field name="sequence">6</field></record>
+    <record id="amenity_safe" model="hotel.amenity"><field name="name">In-room Safe</field><field name="icon">fa-lock</field><field name="sequence">7</field></record>
+    <record id="amenity_bathtub" model="hotel.amenity"><field name="name">Bathtub</field><field name="icon">fa-bath</field><field name="sequence">8</field></record>
+    <record id="amenity_balcony" model="hotel.amenity"><field name="name">Balcony</field><field name="icon">fa-sun-o</field><field name="sequence">9</field></record>
+    <record id="amenity_sea_view" model="hotel.amenity"><field name="name">Sea View</field><field name="icon">fa-sun-o</field><field name="sequence">10</field></record>
+
+    <!-- Floors -->
+    <record id="floor_1" model="hotel.floor"><field name="name">First Floor</field><field name="sequence">1</field><field name="block">Main Wing</field></record>
+    <record id="floor_2" model="hotel.floor"><field name="name">Second Floor</field><field name="sequence">2</field><field name="block">Main Wing</field></record>
+    <record id="floor_3" model="hotel.floor"><field name="name">Third Floor</field><field name="sequence">3</field><field name="block">Main Wing</field></record>
+
+    <!-- Room-night products (in a "Room Nights" category so rate plan rules can target all rooms) -->
+    <record id="product_category_room_night" model="product.category">
+        <field name="name">Room Nights</field>
+    </record>
+    <record id="product_room_standard" model="product.product">
+        <field name="name">Standard Room - Night</field>
+        <field name="type">service</field>
+        <field name="categ_id" ref="product_category_room_night"/>
+        <field name="hotel_product_type">room_night</field>
+        <field name="hotel_charge_per">night</field>
+        <field name="list_price">120</field>
+    </record>
+    <record id="product_room_deluxe" model="product.product">
+        <field name="name">Deluxe Room - Night</field>
+        <field name="type">service</field>
+        <field name="categ_id" ref="product_category_room_night"/>
+        <field name="hotel_product_type">room_night</field>
+        <field name="hotel_charge_per">night</field>
+        <field name="list_price">180</field>
+    </record>
+    <record id="product_room_suite" model="product.product">
+        <field name="name">Executive Suite - Night</field>
+        <field name="type">service</field>
+        <field name="categ_id" ref="product_category_room_night"/>
+        <field name="hotel_product_type">room_night</field>
+        <field name="hotel_charge_per">night</field>
+        <field name="list_price">320</field>
+    </record>
+    <record id="product_room_family" model="product.product">
+        <field name="name">Family Room - Night</field>
+        <field name="type">service</field>
+        <field name="categ_id" ref="product_category_room_night"/>
+        <field name="hotel_product_type">room_night</field>
+        <field name="hotel_charge_per">night</field>
+        <field name="list_price">220</field>
+    </record>
+
+    <!-- Room types -->
+    <record id="room_type_standard" model="hotel.room.type">
+        <field name="name">Standard Room</field>
+        <field name="code">STD</field>
+        <field name="sequence">1</field>
+        <field name="product_id" ref="product_room_standard"/>
+        <field name="base_adults">2</field>
+        <field name="max_adults">2</field>
+        <field name="max_children">1</field>
+        <field name="bed_type">queen</field>
+        <field name="size_sqm">22</field>
+        <field name="amenity_ids" eval="[Command.set([ref('amenity_wifi'), ref('amenity_ac'), ref('amenity_tv'), ref('amenity_desk')])]"/>
+        <field name="description" type="html"><p>A quiet room in ivory and sea-teal, with a queen bed, a rain shower, a cane armchair by the arched window and a writing desk. It suits two people and a few easy days by the beach.</p></field>
+    </record>
+    <record id="room_type_deluxe" model="hotel.room.type">
+        <field name="name">Deluxe Room</field>
+        <field name="code">DLX</field>
+        <field name="sequence">2</field>
+        <field name="product_id" ref="product_room_deluxe"/>
+        <field name="base_adults">2</field>
+        <field name="max_adults">3</field>
+        <field name="max_children">1</field>
+        <field name="bed_type">king</field>
+        <field name="size_sqm">30</field>
+        <field name="amenity_ids" eval="[Command.set([ref('amenity_wifi'), ref('amenity_ac'), ref('amenity_tv'), ref('amenity_desk'), ref('amenity_coffee'), ref('amenity_minibar'), ref('amenity_sea_view')])]"/>
+        <field name="description" type="html"><p>A spacious king room on the upper floors, in navy and brass. Make a coffee or open the minibar, sit down by the arched windows and watch the light change over the bay.</p></field>
+    </record>
+    <record id="room_type_suite" model="hotel.room.type">
+        <field name="name">Executive Suite</field>
+        <field name="code">STE</field>
+        <field name="sequence">3</field>
+        <field name="product_id" ref="product_room_suite"/>
+        <field name="base_adults">2</field>
+        <field name="max_adults">3</field>
+        <field name="max_children">2</field>
+        <field name="bed_type">king</field>
+        <field name="size_sqm">55</field>
+        <field name="cleaning_buffer_minutes">60</field>
+        <field name="amenity_ids" eval="[Command.set([ref('amenity_wifi'), ref('amenity_ac'), ref('amenity_tv'), ref('amenity_desk'), ref('amenity_coffee'), ref('amenity_minibar'), ref('amenity_safe'), ref('amenity_bathtub'), ref('amenity_balcony'), ref('amenity_sea_view')])]"/>
+        <field name="description" type="html"><p>A separate living room with an onyx bar, a king bed under a silk canopy, a deep bathtub by the window and a private balcony over the bay.</p></field>
+    </record>
+    <record id="room_type_family" model="hotel.room.type">
+        <field name="name">Family Room</field>
+        <field name="code">FAM</field>
+        <field name="sequence">4</field>
+        <field name="product_id" ref="product_room_family"/>
+        <field name="base_adults">2</field>
+        <field name="max_adults">4</field>
+        <field name="max_children">2</field>
+        <field name="bed_type">twin</field>
+        <field name="size_sqm">40</field>
+        <field name="amenity_ids" eval="[Command.set([ref('amenity_wifi'), ref('amenity_ac'), ref('amenity_tv'), ref('amenity_safe'), ref('amenity_bathtub')])]"/>
+        <field name="description" type="html"><p>Two twin beds plus a sofa bed, hand-painted tiles, a bathtub and plenty of space for a family of four to spread out after the beach.</p></field>
+    </record>
+
+    <!-- Day-use slabs (3 h, 6 h, 12 h + extra hour) for Standard and Deluxe -->
+    <function model="hotel.room.type" name="action_setup_dayuse"
+              eval="[[ref('room_type_standard'), ref('room_type_deluxe')]]"/>
+
+    <!-- Rooms: 101-107, 201-207, 301-306 -->
+    <record id="room_101" model="hotel.room"><field name="name">101</field><field name="sequence">101</field><field name="room_type_id" ref="room_type_standard"/><field name="floor_id" ref="floor_1"/></record>
+    <record id="room_102" model="hotel.room"><field name="name">102</field><field name="sequence">102</field><field name="room_type_id" ref="room_type_standard"/><field name="floor_id" ref="floor_1"/></record>
+    <record id="room_103" model="hotel.room"><field name="name">103</field><field name="sequence">103</field><field name="room_type_id" ref="room_type_standard"/><field name="floor_id" ref="floor_1"/><field name="housekeeping_state">dirty</field></record>
+    <record id="room_104" model="hotel.room"><field name="name">104</field><field name="sequence">104</field><field name="room_type_id" ref="room_type_standard"/><field name="floor_id" ref="floor_1"/></record>
+    <record id="room_105" model="hotel.room"><field name="name">105</field><field name="sequence">105</field><field name="room_type_id" ref="room_type_standard"/><field name="floor_id" ref="floor_1"/><field name="housekeeping_state">inspected</field></record>
+    <record id="room_106" model="hotel.room"><field name="name">106</field><field name="sequence">106</field><field name="room_type_id" ref="room_type_family"/><field name="floor_id" ref="floor_1"/></record>
+    <record id="room_107" model="hotel.room"><field name="name">107</field><field name="sequence">107</field><field name="room_type_id" ref="room_type_family"/><field name="floor_id" ref="floor_1"/><field name="housekeeping_state">cleaning</field></record>
+    <record id="room_201" model="hotel.room"><field name="name">201</field><field name="sequence">201</field><field name="room_type_id" ref="room_type_standard"/><field name="floor_id" ref="floor_2"/></record>
+    <record id="room_202" model="hotel.room"><field name="name">202</field><field name="sequence">202</field><field name="room_type_id" ref="room_type_standard"/><field name="floor_id" ref="floor_2"/><field name="housekeeping_state">dirty</field></record>
+    <record id="room_203" model="hotel.room"><field name="name">203</field><field name="sequence">203</field><field name="room_type_id" ref="room_type_deluxe"/><field name="floor_id" ref="floor_2"/></record>
+    <record id="room_204" model="hotel.room"><field name="name">204</field><field name="sequence">204</field><field name="room_type_id" ref="room_type_deluxe"/><field name="floor_id" ref="floor_2"/><field name="housekeeping_state">inspected</field></record>
+    <record id="room_205" model="hotel.room"><field name="name">205</field><field name="sequence">205</field><field name="room_type_id" ref="room_type_deluxe"/><field name="floor_id" ref="floor_2"/></record>
+    <record id="room_206" model="hotel.room"><field name="name">206</field><field name="sequence">206</field><field name="room_type_id" ref="room_type_family"/><field name="floor_id" ref="floor_2"/></record>
+    <record id="room_207" model="hotel.room"><field name="name">207</field><field name="sequence">207</field><field name="room_type_id" ref="room_type_family"/><field name="floor_id" ref="floor_2"/></record>
+    <record id="room_301" model="hotel.room"><field name="name">301</field><field name="sequence">301</field><field name="room_type_id" ref="room_type_deluxe"/><field name="floor_id" ref="floor_3"/></record>
+    <record id="room_302" model="hotel.room"><field name="name">302</field><field name="sequence">302</field><field name="room_type_id" ref="room_type_deluxe"/><field name="floor_id" ref="floor_3"/><field name="housekeeping_state">dirty</field></record>
+    <record id="room_303" model="hotel.room"><field name="name">303</field><field name="sequence">303</field><field name="room_type_id" ref="room_type_deluxe"/><field name="floor_id" ref="floor_3"/></record>
+    <record id="room_304" model="hotel.room"><field name="name">304</field><field name="sequence">304</field><field name="room_type_id" ref="room_type_deluxe"/><field name="floor_id" ref="floor_3"/></record>
+    <record id="room_305" model="hotel.room"><field name="name">305</field><field name="sequence">305</field><field name="room_type_id" ref="room_type_suite"/><field name="floor_id" ref="floor_3"/><field name="housekeeping_state">inspected</field></record>
+    <record id="room_306" model="hotel.room"><field name="name">306</field><field name="sequence">306</field><field name="room_type_id" ref="room_type_suite"/><field name="floor_id" ref="floor_3"/></record>
+
+    <record id="room_block_306" model="hotel.room.block">
+        <field name="room_id" ref="room_306"/>
+        <field name="date_from" eval="(DateTime.today() - timedelta(days=1)).strftime('%Y-%m-%d 08:00:00')"/>
+        <field name="date_to" eval="(DateTime.today() + timedelta(days=2)).strftime('%Y-%m-%d 18:00:00')"/>
+        <field name="reason">maintenance</field>
+        <field name="note">Bathroom renovation</field>
+    </record>
+
+    <!-- Cancellation policies -->
+    <record id="cancel_policy_flexible" model="hotel.cancel.policy">
+        <field name="name">Flexible</field>
+        <field name="free_cancel_days">2</field>
+        <field name="penalty_type">nights</field>
+        <field name="penalty_value">1</field>
+        <field name="noshow_penalty_type">nights</field>
+        <field name="noshow_penalty_value">1</field>
+        <field name="note">Free cancellation up to 48 hours before arrival. Later cancellations and no-shows are charged the first night.</field>
+    </record>
+    <record id="cancel_policy_non_refundable" model="hotel.cancel.policy">
+        <field name="name">Non-refundable</field>
+        <field name="free_cancel_days">0</field>
+        <field name="penalty_type">percent</field>
+        <field name="penalty_value">100</field>
+        <field name="noshow_penalty_type">percent</field>
+        <field name="noshow_penalty_value">100</field>
+        <field name="note">The full stay is charged at booking and cannot be refunded.</field>
+    </record>
+
+    <!-- Hotel services -->
+    <record id="product_breakfast" model="product.product">
+        <field name="name">Breakfast</field>
+        <field name="type">service</field>
+        <field name="hotel_product_type">service</field>
+        <field name="hotel_charge_per">guest_night</field>
+        <field name="hotel_website_addon" eval="True"/>
+        <field name="list_price">15</field>
+    </record>
+    <record id="product_extra_bed" model="product.product">
+        <field name="name">Extra Bed</field>
+        <field name="type">service</field>
+        <field name="hotel_product_type">service</field>
+        <field name="hotel_charge_per">night</field>
+        <field name="hotel_website_addon" eval="True"/>
+        <field name="list_price">25</field>
+    </record>
+    <record id="product_extra_adult" model="product.product">
+        <field name="name">Extra Adult</field>
+        <field name="type">service</field>
+        <field name="hotel_product_type">service</field>
+        <field name="hotel_charge_per">night</field>
+        <field name="list_price">30</field>
+    </record>
+    <record id="product_child" model="product.product">
+        <field name="name">Child</field>
+        <field name="type">service</field>
+        <field name="hotel_product_type">service</field>
+        <field name="hotel_charge_per">night</field>
+        <field name="list_price">12</field>
+    </record>
+    <record id="product_laundry" model="product.product">
+        <field name="name">Laundry</field>
+        <field name="type">service</field>
+        <field name="hotel_product_type">service</field>
+        <field name="hotel_charge_per">once</field>
+        <field name="list_price">10</field>
+    </record>
+    <record id="product_airport_pickup" model="product.product">
+        <field name="name">Airport Pickup</field>
+        <field name="type">service</field>
+        <field name="hotel_product_type">service</field>
+        <field name="hotel_charge_per">once</field>
+        <field name="hotel_website_addon" eval="True"/>
+        <field name="list_price">40</field>
+    </record>
+    <record id="product_early_checkin" model="product.product">
+        <field name="name">Early Check-in</field>
+        <field name="type">service</field>
+        <field name="hotel_product_type">service</field>
+        <field name="hotel_charge_per">once</field>
+        <field name="list_price">30</field>
+    </record>
+    <record id="product_late_checkout" model="product.product">
+        <field name="name">Late Check-out</field>
+        <field name="type">service</field>
+        <field name="hotel_product_type">service</field>
+        <field name="hotel_charge_per">once</field>
+        <field name="list_price">30</field>
+    </record>
+
+    <!-- Hotel settings -->
+
+    <!-- Rate plans -->
+    <record id="rate_plan_rack" model="product.pricelist">
+        <field name="name">Rack Rate - Room Only</field>
+        <field name="sequence">1</field>
+        <field name="hotel_is_rate_plan" eval="True"/>
+        <field name="hotel_meal_plan">ep</field>
+        <field name="hotel_cancel_policy_id" ref="cancel_policy_flexible"/>
+    </record>
+    <record id="rate_plan_rack_weekend" model="product.pricelist.item">
+        <field name="pricelist_id" ref="rate_plan_rack"/>
+        <field name="applied_on">2_product_category</field>
+        <field name="display_applied_on">2_product_category</field>
+        <field name="categ_id" ref="product_category_room_night"/>
+        <field name="compute_price">percentage</field>
+        <field name="percent_price">-20</field>
+        <field name="hotel_day_filter">weekend</field>
+    </record>
+    <record id="rate_plan_rack_peak" model="product.pricelist.item">
+        <field name="pricelist_id" ref="rate_plan_rack"/>
+        <field name="applied_on">2_product_category</field>
+        <field name="display_applied_on">2_product_category</field>
+        <field name="categ_id" ref="product_category_room_night"/>
+        <field name="compute_price">percentage</field>
+        <field name="percent_price">-35</field>
+        <field name="date_start" eval="DateTime.today().strftime('%Y-12-20 00:00:00')"/>
+        <field name="date_end" eval="(DateTime.today() + relativedelta(years=1)).strftime('%Y-01-05 23:59:59')"/>
+    </record>
+
+    <record id="rate_plan_corporate" model="product.pricelist">
+        <field name="name">Corporate - Breakfast Included</field>
+        <field name="sequence">2</field>
+        <field name="hotel_is_rate_plan" eval="True"/>
+        <field name="hotel_meal_plan">cp</field>
+        <field name="hotel_included_product_ids" eval="[Command.set([ref('product_breakfast')])]"/>
+        <field name="hotel_cancel_policy_id" ref="cancel_policy_flexible"/>
+    </record>
+    <record id="rate_plan_corporate_rooms" model="product.pricelist.item">
+        <field name="pricelist_id" ref="rate_plan_corporate"/>
+        <field name="applied_on">2_product_category</field>
+        <field name="display_applied_on">2_product_category</field>
+        <field name="categ_id" ref="product_category_room_night"/>
+        <field name="compute_price">formula</field>
+        <field name="base">pricelist</field>
+        <field name="base_pricelist_id" ref="rate_plan_rack"/>
+        <field name="price_discount">15</field>
+    </record>
+
+    <record id="rate_plan_website" model="product.pricelist">
+        <field name="name">Website BAR - Breakfast Included</field>
+        <field name="sequence">3</field>
+        <field name="hotel_is_rate_plan" eval="True"/>
+        <field name="hotel_meal_plan">cp</field>
+        <field name="hotel_included_product_ids" eval="[Command.set([ref('product_breakfast')])]"/>
+        <field name="hotel_cancel_policy_id" ref="cancel_policy_non_refundable"/>
+    </record>
+    <record id="rate_plan_website_weekday" model="product.pricelist.item">
+        <field name="pricelist_id" ref="rate_plan_website"/>
+        <field name="applied_on">2_product_category</field>
+        <field name="display_applied_on">2_product_category</field>
+        <field name="categ_id" ref="product_category_room_night"/>
+        <field name="compute_price">formula</field>
+        <field name="base">pricelist</field>
+        <field name="base_pricelist_id" ref="rate_plan_rack"/>
+        <field name="price_discount">10</field>
+    </record>
+
+    <!-- Guests -->
+    <record id="guest_arjun" model="res.partner">
+        <field name="name">Arjun Mehta</field>
+        <field name="email">arjun.mehta@example.com</field>
+        <field name="phone">+91 98200 11223</field>
+        <field name="city">Mumbai</field>
+        <field name="country_id" ref="base.in"/>
+        <field name="hotel_id_type">national_id</field>
+        <field name="hotel_id_number">XXXX-XXXX-4821</field>
+        <field name="hotel_nationality_id" ref="base.in"/>
+        <field name="hotel_birthdate">1982-04-17</field>
+        <field name="hotel_is_vip" eval="True"/>
+        <field name="hotel_preferences">High floor, king bed, sparkling water on arrival.</field>
+    </record>
+    <record id="guest_sophie" model="res.partner">
+        <field name="name">Sophie Laurent</field>
+        <field name="email">sophie.laurent@example.com</field>
+        <field name="phone">+33 6 12 34 56 78</field>
+        <field name="city">Lyon</field>
+        <field name="country_id" ref="base.fr"/>
+        <field name="hotel_id_type">passport</field>
+        <field name="hotel_id_number">21FR84593</field>
+        <field name="hotel_nationality_id" ref="base.fr"/>
+        <field name="hotel_birthdate">1990-09-03</field>
+        <field name="hotel_passport_number">21FR84593</field>
+        <field name="hotel_visa_number">IN-EV-7731052</field>
+        <field name="hotel_visa_expiry" eval="(DateTime.today() + relativedelta(months=3)).strftime('%Y-%m-%d')"/>
+        <field name="hotel_preferences">Vegetarian breakfast, quiet room away from the lift.</field>
+    </record>
+    <record id="guest_rahul" model="res.partner">
+        <field name="name">Rahul Verma</field>
+        <field name="email">rahul.verma@example.com</field>
+        <field name="phone">+91 99100 45678</field>
+        <field name="city">Delhi</field>
+        <field name="country_id" ref="base.in"/>
+        <field name="hotel_id_type">driving_license</field>
+        <field name="hotel_id_number">DL-0420110149646</field>
+        <field name="hotel_nationality_id" ref="base.in"/>
+        <field name="hotel_birthdate">1988-12-01</field>
+    </record>
+    <record id="guest_priya" model="res.partner">
+        <field name="name">Priya Nair</field>
+        <field name="email">priya.nair@example.com</field>
+        <field name="phone">+91 94470 88990</field>
+        <field name="city">Kochi</field>
+        <field name="country_id" ref="base.in"/>
+        <field name="hotel_id_type">voter_id</field>
+        <field name="hotel_id_number">KRL1234567</field>
+        <field name="hotel_nationality_id" ref="base.in"/>
+        <field name="hotel_birthdate">1995-06-22</field>
+        <field name="hotel_preferences">Extra pillows, twin beds.</field>
+    </record>
+    <record id="guest_vikram" model="res.partner">
+        <field name="name">Vikram Singh</field>
+        <field name="email">vikram.singh@example.com</field>
+        <field name="phone">+91 98290 33445</field>
+        <field name="city">Jaipur</field>
+        <field name="country_id" ref="base.in"/>
+        <field name="hotel_id_type">passport</field>
+        <field name="hotel_id_number">Z4417820</field>
+        <field name="hotel_nationality_id" ref="base.in"/>
+        <field name="hotel_passport_number">Z4417820</field>
+        <field name="hotel_birthdate">1978-02-11</field>
+    </record>
+
+    <!-- The demo hotel runs on India time: booking times below are local to the admin -->
+    <record id="base.user_admin" model="res.users">
+        <field name="tz">Asia/Kolkata</field>
+    </record>
+
+    <!-- Corporate client and more guests (the foreign guests fill the Form-C register) -->
+    <record id="partner_bluepeak" model="res.partner">
+        <field name="name">Bluepeak Technologies Pvt. Ltd.</field>
+        <field name="is_company" eval="True"/>
+        <field name="email">travel@bluepeak.example.com</field>
+        <field name="city">Bengaluru</field>
+        <field name="country_id" ref="base.in"/>
+    </record>
+    <record id="guest_meera" model="res.partner">
+        <field name="name">Meera Iyer</field>
+        <field name="email">meera.iyer@example.com</field>
+        <field name="phone">+91 98450 12001</field>
+        <field name="city">Bengaluru</field>
+        <field name="country_id" ref="base.in"/>
+        <field name="hotel_id_type">national_id</field>
+        <field name="hotel_id_number">XXXX-XXXX-7310</field>
+        <field name="hotel_nationality_id" ref="base.in"/>
+    </record>
+    <record id="guest_ananya" model="res.partner">
+        <field name="name">Ananya Rao</field>
+        <field name="email">ananya.rao@example.com</field>
+        <field name="phone">+91 99860 22002</field>
+        <field name="city">Hyderabad</field>
+        <field name="country_id" ref="base.in"/>
+        <field name="hotel_id_type">driving_license</field>
+        <field name="hotel_id_number">TS-0920180034521</field>
+        <field name="hotel_nationality_id" ref="base.in"/>
+    </record>
+    <record id="guest_rohan" model="res.partner">
+        <field name="name">Rohan Kapoor</field>
+        <field name="email">rohan.kapoor@example.com</field>
+        <field name="phone">+91 98110 33003</field>
+        <field name="city">Gurugram</field>
+        <field name="country_id" ref="base.in"/>
+        <field name="hotel_id_type">national_id</field>
+        <field name="hotel_id_number">XXXX-XXXX-5528</field>
+        <field name="hotel_nationality_id" ref="base.in"/>
+    </record>
+    <record id="guest_fatima" model="res.partner">
+        <field name="name">Fatima Khan</field>
+        <field name="email">fatima.khan@example.com</field>
+        <field name="phone">+91 98330 44004</field>
+        <field name="city">Pune</field>
+        <field name="country_id" ref="base.in"/>
+        <field name="hotel_id_type">voter_id</field>
+        <field name="hotel_id_number">MH-PNE-4471209</field>
+        <field name="hotel_nationality_id" ref="base.in"/>
+    </record>
+    <record id="guest_neha" model="res.partner">
+        <field name="name">Neha Gupta</field>
+        <field name="email">neha.gupta@example.com</field>
+        <field name="phone">+91 97170 55005</field>
+        <field name="city">Noida</field>
+        <field name="country_id" ref="base.in"/>
+        <field name="hotel_id_type">national_id</field>
+        <field name="hotel_id_number">XXXX-XXXX-9047</field>
+        <field name="hotel_nationality_id" ref="base.in"/>
+    </record>
+    <record id="guest_daniel" model="res.partner">
+        <field name="name">Daniel Brooks</field>
+        <field name="email">daniel.brooks@example.com</field>
+        <field name="phone">+44 7700 900123</field>
+        <field name="city">Manchester</field>
+        <field name="country_id" ref="base.uk"/>
+        <field name="hotel_id_type">passport</field>
+        <field name="hotel_id_number">548213790</field>
+        <field name="hotel_nationality_id" ref="base.uk"/>
+        <field name="hotel_passport_number">548213790</field>
+        <field name="hotel_visa_number">IN-EV-8842117</field>
+        <field name="hotel_visa_expiry" eval="(DateTime.today() + relativedelta(months=2)).strftime('%Y-%m-%d')"/>
+    </record>
+    <record id="guest_kenji" model="res.partner">
+        <field name="name">Kenji Tanaka</field>
+        <field name="email">kenji.tanaka@example.com</field>
+        <field name="phone">+81 90 1234 5678</field>
+        <field name="city">Osaka</field>
+        <field name="country_id" ref="base.jp"/>
+        <field name="hotel_id_type">passport</field>
+        <field name="hotel_id_number">TR4417025</field>
+        <field name="hotel_nationality_id" ref="base.jp"/>
+        <field name="hotel_passport_number">TR4417025</field>
+        <field name="hotel_visa_number">IN-EV-9013376</field>
+        <field name="hotel_visa_expiry" eval="(DateTime.today() + relativedelta(months=2)).strftime('%Y-%m-%d')"/>
+    </record>
+    <record id="guest_lucas" model="res.partner">
+        <field name="name">Lucas Silva</field>
+        <field name="email">lucas.silva@example.com</field>
+        <field name="phone">+55 11 91234 5678</field>
+        <field name="city">Sao Paulo</field>
+        <field name="country_id" ref="base.br"/>
+        <field name="hotel_id_type">passport</field>
+        <field name="hotel_id_number">FX392817</field>
+        <field name="hotel_nationality_id" ref="base.br"/>
+        <field name="hotel_passport_number">FX392817</field>
+        <field name="hotel_visa_number">IN-EV-6650481</field>
+        <field name="hotel_visa_expiry" eval="(DateTime.today() + relativedelta(months=2)).strftime('%Y-%m-%d')"/>
+    </record>
+
+    <!-- Bookings from three weeks ago to two weeks ahead, taken through the real booking actions -->
+    <record id="demo_booking_h1" model="hotel.booking">
+        <field name="partner_id" ref="guest_sophie"/>
+        <field name="pricelist_id" ref="rate_plan_website"/>
+        <field name="source">website</field>
+        <field name="line_ids" model="hotel.booking.line" eval="[
+            Command.create({'room_type_id': ref('room_type_deluxe'), 'room_id': ref('room_204'), 'check_in': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=-20)).date(), 14.0), 'check_out': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=-17)).date(), 12.0), 'adults': 2, 'children': 0}),
+        ]"/>
+    </record>
+    <record id="demo_booking_h2" model="hotel.booking">
+        <field name="partner_id" ref="guest_rahul"/>
+        <field name="pricelist_id" ref="rate_plan_rack"/>
+        <field name="source">phone</field>
+        <field name="line_ids" model="hotel.booking.line" eval="[
+            Command.create({'room_type_id': ref('room_type_standard'), 'room_id': ref('room_101'), 'check_in': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=-18)).date(), 14.0), 'check_out': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=-16)).date(), 12.0), 'adults': 1, 'children': 0}),
+        ]"/>
+    </record>
+    <record id="demo_booking_h3" model="hotel.booking">
+        <field name="partner_id" ref="guest_meera"/>
+        <field name="pricelist_id" ref="rate_plan_corporate"/>
+        <field name="source">corporate</field>
+        <field name="bill_to_partner_id" ref="partner_bluepeak"/>
+        <field name="line_ids" model="hotel.booking.line" eval="[
+            Command.create({'room_type_id': ref('room_type_standard'), 'room_id': ref('room_102'), 'check_in': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=-15)).date(), 14.0), 'check_out': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=-12)).date(), 12.0), 'adults': 1, 'children': 0}),
+        ]"/>
+    </record>
+    <record id="demo_booking_h4" model="hotel.booking">
+        <field name="partner_id" ref="guest_ananya"/>
+        <field name="pricelist_id" ref="rate_plan_rack"/>
+        <field name="source">email</field>
+        <field name="line_ids" model="hotel.booking.line" eval="[
+            Command.create({'room_type_id': ref('room_type_family'), 'room_id': ref('room_106'), 'check_in': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=-14)).date(), 14.0), 'check_out': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=-10)).date(), 12.0), 'adults': 2, 'children': 2}),
+        ]"/>
+    </record>
+    <record id="demo_booking_h5" model="hotel.booking">
+        <field name="partner_id" ref="guest_priya"/>
+        <field name="pricelist_id" ref="rate_plan_rack"/>
+        <field name="source">phone</field>
+        <field name="line_ids" model="hotel.booking.line" eval="[
+            Command.create({'room_type_id': ref('room_type_suite'), 'room_id': ref('room_305'), 'check_in': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=-10)).date(), 14.0), 'check_out': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=-8)).date(), 12.0), 'adults': 2, 'children': 0}),
+        ]"/>
+    </record>
+    <record id="demo_booking_h6" model="hotel.booking">
+        <field name="partner_id" ref="guest_daniel"/>
+        <field name="pricelist_id" ref="rate_plan_website"/>
+        <field name="source">website</field>
+        <field name="line_ids" model="hotel.booking.line" eval="[
+            Command.create({'room_type_id': ref('room_type_deluxe'), 'room_id': ref('room_301'), 'check_in': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=-9)).date(), 14.0), 'check_out': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=-6)).date(), 12.0), 'adults': 2, 'children': 0}),
+        ]"/>
+    </record>
+    <record id="demo_booking_h7" model="hotel.booking">
+        <field name="partner_id" ref="guest_kenji"/>
+        <field name="pricelist_id" ref="rate_plan_rack"/>
+        <field name="source">walk_in</field>
+        <field name="line_ids" model="hotel.booking.line" eval="[
+            Command.create({'room_type_id': ref('room_type_standard'), 'room_id': ref('room_103'), 'check_in': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=-7)).date(), 14.0), 'check_out': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=-4)).date(), 12.0), 'adults': 1, 'children': 0}),
+        ]"/>
+    </record>
+    <record id="demo_booking_h8" model="hotel.booking">
+        <field name="partner_id" ref="guest_vikram"/>
+        <field name="pricelist_id" ref="rate_plan_corporate"/>
+        <field name="source">corporate</field>
+        <field name="bill_to_partner_id" ref="partner_bluepeak"/>
+        <field name="line_ids" model="hotel.booking.line" eval="[
+            Command.create({'room_type_id': ref('room_type_deluxe'), 'room_id': ref('room_302'), 'check_in': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=-5)).date(), 14.0), 'check_out': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=-2)).date(), 12.0), 'adults': 1, 'children': 0}),
+        ]"/>
+    </record>
+    <record id="demo_booking_c1" model="hotel.booking">
+        <field name="partner_id" ref="guest_arjun"/>
+        <field name="pricelist_id" ref="rate_plan_rack"/>
+        <field name="source">phone</field>
+        <field name="special_requests">Anniversary stay: arrange a cake on the last evening.</field>
+        <field name="line_ids" model="hotel.booking.line" eval="[
+            Command.create({'room_type_id': ref('room_type_deluxe'), 'room_id': ref('room_301'), 'check_in': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=-2)).date(), 14.0), 'check_out': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=2)).date(), 12.0), 'adults': 2, 'children': 0}),
+        ]"/>
+    </record>
+    <record id="demo_booking_c2" model="hotel.booking">
+        <field name="partner_id" ref="guest_rohan"/>
+        <field name="pricelist_id" ref="rate_plan_corporate"/>
+        <field name="source">corporate</field>
+        <field name="bill_to_partner_id" ref="partner_bluepeak"/>
+        <field name="line_ids" model="hotel.booking.line" eval="[
+            Command.create({'room_type_id': ref('room_type_standard'), 'room_id': ref('room_201'), 'check_in': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=-1)).date(), 14.0), 'check_out': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=3)).date(), 12.0), 'adults': 1, 'children': 0}),
+        ]"/>
+    </record>
+    <record id="demo_booking_c3" model="hotel.booking">
+        <field name="partner_id" ref="guest_priya"/>
+        <field name="pricelist_id" ref="rate_plan_rack"/>
+        <field name="source">phone</field>
+        <field name="line_ids" model="hotel.booking.line" eval="[
+            Command.create({'room_type_id': ref('room_type_family'), 'room_id': ref('room_206'), 'check_in': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=-3)).date(), 14.0), 'check_out': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=0)).date(), 12.0), 'adults': 2, 'children': 1}),
+        ]"/>
+    </record>
+    <record id="demo_booking_c4" model="hotel.booking">
+        <field name="partner_id" ref="guest_lucas"/>
+        <field name="pricelist_id" ref="rate_plan_website"/>
+        <field name="source">website</field>
+        <field name="special_requests">Late flight: asked for a late check-out.</field>
+        <field name="line_ids" model="hotel.booking.line" eval="[
+            Command.create({'room_type_id': ref('room_type_standard'), 'room_id': ref('room_105'), 'check_in': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=-1)).date(), 14.0), 'check_out': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=0)).date(), 12.0), 'adults': 1, 'children': 0}),
+        ]"/>
+    </record>
+    <record id="demo_booking_c5" model="hotel.booking">
+        <field name="partner_id" ref="guest_fatima"/>
+        <field name="pricelist_id" ref="rate_plan_rack"/>
+        <field name="source">email</field>
+        <field name="line_ids" model="hotel.booking.line" eval="[
+            Command.create({'room_type_id': ref('room_type_deluxe'), 'room_id': ref('room_205'), 'check_in': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=-4)).date(), 14.0), 'check_out': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=1)).date(), 12.0), 'adults': 2, 'children': 0}),
+        ]"/>
+    </record>
+    <record id="demo_booking_c6" model="hotel.booking">
+        <field name="partner_id" ref="guest_neha"/>
+        <field name="pricelist_id" ref="rate_plan_rack"/>
+        <field name="source">walk_in</field>
+        <field name="special_requests">Day use before an evening train.</field>
+        <field name="line_ids" model="hotel.booking.line" eval="[
+            Command.create({'stay_type': 'day_use', 'room_type_id': ref('room_type_standard'), 'room_id': ref('room_202'), 'check_in': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=0)).date(), 10.0), 'adults': 1}),
+        ]"/>
+    </record>
+    <record id="demo_booking_a1" model="hotel.booking">
+        <field name="partner_id" ref="guest_sophie"/>
+        <field name="pricelist_id" ref="rate_plan_website"/>
+        <field name="source">website</field>
+        <field name="special_requests">Repeat guest: quiet room away from the lift.</field>
+        <field name="line_ids" model="hotel.booking.line" eval="[
+            Command.create({'room_type_id': ref('room_type_deluxe'), 'room_id': ref('room_302'), 'check_in': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=0)).date(), 14.0), 'check_out': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=3)).date(), 12.0), 'adults': 2, 'children': 0}),
+        ]"/>
+    </record>
+    <record id="demo_booking_a2" model="hotel.booking">
+        <field name="partner_id" ref="guest_meera"/>
+        <field name="pricelist_id" ref="rate_plan_corporate"/>
+        <field name="source">corporate</field>
+        <field name="bill_to_partner_id" ref="partner_bluepeak"/>
+        <field name="special_requests">Bluepeak sales team offsite.</field>
+        <field name="line_ids" model="hotel.booking.line" eval="[
+            Command.create({'room_type_id': ref('room_type_standard'), 'room_id': ref('room_103'), 'check_in': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=0)).date(), 14.0), 'check_out': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=2)).date(), 12.0), 'adults': 1, 'children': 0}),
+            Command.create({'room_type_id': ref('room_type_standard'), 'room_id': ref('room_104'), 'check_in': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=0)).date(), 14.0), 'check_out': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=2)).date(), 12.0), 'adults': 1, 'children': 0}),
+        ]"/>
+    </record>
+    <record id="demo_booking_a3" model="hotel.booking">
+        <field name="partner_id" ref="guest_ananya"/>
+        <field name="pricelist_id" ref="rate_plan_rack"/>
+        <field name="source">phone</field>
+        <field name="special_requests">Travelling with two children; needs a cot.</field>
+        <field name="line_ids" model="hotel.booking.line" eval="[
+            Command.create({'room_type_id': ref('room_type_family'), 'room_id': ref('room_107'), 'check_in': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=0)).date(), 14.0), 'check_out': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=2)).date(), 12.0), 'adults': 2, 'children': 2}),
+        ]"/>
+    </record>
+    <record id="demo_booking_f1" model="hotel.booking">
+        <field name="partner_id" ref="guest_vikram"/>
+        <field name="pricelist_id" ref="rate_plan_rack"/>
+        <field name="source">phone</field>
+        <field name="line_ids" model="hotel.booking.line" eval="[
+            Command.create({'room_type_id': ref('room_type_suite'), 'room_id': ref('room_305'), 'check_in': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=3)).date(), 14.0), 'check_out': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=6)).date(), 12.0), 'adults': 2, 'children': 0}),
+        ]"/>
+    </record>
+    <record id="demo_booking_f2" model="hotel.booking">
+        <field name="partner_id" ref="guest_lucas"/>
+        <field name="pricelist_id" ref="rate_plan_rack"/>
+        <field name="source">email</field>
+        <field name="special_requests">Waiting for the guest to confirm flight dates.</field>
+        <field name="hold_expiry" model="hotel.booking.line" eval="obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=2)).date(), 18.0)"/>
+        <field name="line_ids" model="hotel.booking.line" eval="[
+            Command.create({'room_type_id': ref('room_type_standard'), 'room_id': ref('room_101'), 'check_in': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=5)).date(), 14.0), 'check_out': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=7)).date(), 12.0), 'adults': 1, 'children': 0}),
+        ]"/>
+    </record>
+    <record id="demo_booking_f3" model="hotel.booking">
+        <field name="partner_id" ref="guest_rahul"/>
+        <field name="pricelist_id" ref="rate_plan_rack"/>
+        <field name="source">phone</field>
+        <field name="line_ids" model="hotel.booking.line" eval="[
+            Command.create({'stay_type': 'day_use', 'room_type_id': ref('room_type_standard'), 'room_id': ref('room_202'), 'check_in': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=1)).date(), 10.0), 'adults': 1}),
+        ]"/>
+    </record>
+    <record id="demo_booking_f4" model="hotel.booking">
+        <field name="partner_id" ref="guest_daniel"/>
+        <field name="pricelist_id" ref="rate_plan_website"/>
+        <field name="source">website</field>
+        <field name="line_ids" model="hotel.booking.line" eval="[
+            Command.create({'room_type_id': ref('room_type_deluxe'), 'room_id': ref('room_303'), 'check_in': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=7)).date(), 14.0), 'check_out': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=10)).date(), 12.0), 'adults': 2, 'children': 0}),
+        ]"/>
+    </record>
+    <record id="demo_booking_n1" model="hotel.booking">
+        <field name="partner_id" ref="guest_kenji"/>
+        <field name="pricelist_id" ref="rate_plan_rack"/>
+        <field name="source">phone</field>
+        <field name="line_ids" model="hotel.booking.line" eval="[
+            Command.create({'room_type_id': ref('room_type_standard'), 'room_id': ref('room_102'), 'check_in': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=-1)).date(), 14.0), 'check_out': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=1)).date(), 12.0), 'adults': 1, 'children': 0}),
+        ]"/>
+    </record>
+    <record id="demo_booking_x1" model="hotel.booking">
+        <field name="partner_id" ref="guest_neha"/>
+        <field name="pricelist_id" ref="rate_plan_rack"/>
+        <field name="source">phone</field>
+        <field name="line_ids" model="hotel.booking.line" eval="[
+            Command.create({'room_type_id': ref('room_type_deluxe'), 'room_id': ref('room_304'), 'check_in': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=10)).date(), 14.0), 'check_out': obj().with_user(ref('base.user_admin'))._hotel_datetime((DateTime.today() + timedelta(days=12)).date(), 12.0), 'adults': 2, 'children': 0}),
+        ]"/>
+    </record>
+
+    <!-- Past and current stays: check in -->
+    <function model="hotel.booking" name="action_check_in" eval="[[ref('demo_booking_h1'), ref('demo_booking_h2'), ref('demo_booking_h3'), ref('demo_booking_h4'), ref('demo_booking_h5'), ref('demo_booking_h6'), ref('demo_booking_h7'), ref('demo_booking_h8'), ref('demo_booking_c1'), ref('demo_booking_c2'), ref('demo_booking_c3'), ref('demo_booking_c4'), ref('demo_booking_c5'), ref('demo_booking_c6')]]"/>
+    <!-- Past stays: check out (posts the stay), settle the balance, finish the check-out -->
+    <function model="hotel.booking" name="action_check_out" eval="[[ref('demo_booking_h1')]]"/>
+    <function model="hotel.booking" name="_hotel_register_payment"
+              eval="[[ref('demo_booking_h1')], obj(ref('demo_booking_h1')).amount_due, obj(ref('demo_booking_h1')).env['account.journal'].browse(ref('account.1_bank'))]"/>
+    <function model="hotel.booking" name="action_check_out" eval="[[ref('demo_booking_h1')]]"/>
+    <function model="hotel.booking" name="action_check_out" eval="[[ref('demo_booking_h2')]]"/>
+    <function model="hotel.booking" name="_hotel_register_payment"
+              eval="[[ref('demo_booking_h2')], obj(ref('demo_booking_h2')).amount_due, obj(ref('demo_booking_h2')).env['account.journal'].browse(ref('account.1_bank'))]"/>
+    <function model="hotel.booking" name="action_check_out" eval="[[ref('demo_booking_h2')]]"/>
+    <function model="hotel.booking" name="action_check_out" eval="[[ref('demo_booking_h3')]]"/>
+    <function model="hotel.booking" name="action_check_out" eval="[[ref('demo_booking_h4')]]"/>
+    <function model="hotel.booking" name="_hotel_register_payment"
+              eval="[[ref('demo_booking_h4')], obj(ref('demo_booking_h4')).amount_due, obj(ref('demo_booking_h4')).env['account.journal'].browse(ref('account.1_bank'))]"/>
+    <function model="hotel.booking" name="action_check_out" eval="[[ref('demo_booking_h4')]]"/>
+    <function model="hotel.booking" name="action_check_out" eval="[[ref('demo_booking_h5')]]"/>
+    <function model="hotel.booking" name="_hotel_register_payment"
+              eval="[[ref('demo_booking_h5')], obj(ref('demo_booking_h5')).amount_due, obj(ref('demo_booking_h5')).env['account.journal'].browse(ref('account.1_bank'))]"/>
+    <function model="hotel.booking" name="action_check_out" eval="[[ref('demo_booking_h5')]]"/>
+    <function model="hotel.booking" name="action_check_out" eval="[[ref('demo_booking_h6')]]"/>
+    <function model="hotel.booking" name="_hotel_register_payment"
+              eval="[[ref('demo_booking_h6')], obj(ref('demo_booking_h6')).amount_due, obj(ref('demo_booking_h6')).env['account.journal'].browse(ref('account.1_bank'))]"/>
+    <function model="hotel.booking" name="action_check_out" eval="[[ref('demo_booking_h6')]]"/>
+    <function model="hotel.booking" name="action_check_out" eval="[[ref('demo_booking_h7')]]"/>
+    <function model="hotel.booking" name="_hotel_register_payment"
+              eval="[[ref('demo_booking_h7')], obj(ref('demo_booking_h7')).amount_due, obj(ref('demo_booking_h7')).env['account.journal'].browse(ref('account.1_bank'))]"/>
+    <function model="hotel.booking" name="action_check_out" eval="[[ref('demo_booking_h7')]]"/>
+    <function model="hotel.booking" name="action_check_out" eval="[[ref('demo_booking_h8')]]"/>
+    <!-- Rooms from past stays were cleaned since -->
+    <function model="hotel.room" name="write"
+              eval="[[ref('room_101'), ref('room_102'), ref('room_106'), ref('room_301')], {'housekeeping_state': 'clean'}]"/>
+    <function model="hotel.room" name="write"
+              eval="[[ref('room_204'), ref('room_305')], {'housekeeping_state': 'inspected'}]"/>
+
+    <!-- Arrivals, future stays, the no-show and the cancellation are confirmed; f2 stays tentative -->
+    <function model="hotel.booking" name="action_confirm" eval="[[ref('demo_booking_a1'), ref('demo_booking_a2'), ref('demo_booking_a3'), ref('demo_booking_f1'), ref('demo_booking_f3'), ref('demo_booking_f4'), ref('demo_booking_n1'), ref('demo_booking_x1')]]"/>
+    <!-- Deposits -->
+    <function model="hotel.booking" name="_hotel_register_payment"
+              eval="[[ref('demo_booking_c5')], 200.0, obj(ref('demo_booking_c5')).env['account.journal'].browse(ref('account.1_bank'))]"/>
+    <function model="hotel.booking" name="_hotel_register_payment"
+              eval="[[ref('demo_booking_a1')], 300.0, obj(ref('demo_booking_a1')).env['account.journal'].browse(ref('account.1_bank'))]"/>
+    <!-- Last night's audit: posts in-house nights and marks n1 as a no-show -->
+    <function model="hotel.booking" name="_hotel_night_audit" eval="[(DateTime.today() - timedelta(days=1)).date()]"/>
+    <function model="hotel.booking" name="action_cancel" eval="[[ref('demo_booking_x1')]]"/>
+
+    <!-- Company charges are set last so replaying past check-outs adds no late check-out fees -->
+    <record id="base.main_company" model="res.company">
+        <field name="name">Lantern Bay Resort</field>
+        <field name="city">South Goa</field>
+        <field name="state_id" ref="base.state_in_ga"/>
+        <field name="country_id" ref="base.in"/>
+        <field name="phone">+91 832 000 0000</field>
+        <field name="email">stay@lanternbay.example</field>
+        <field name="hotel_weekend_days">fri_sat</field>
+        <field name="hotel_cancel_policy_id" ref="cancel_policy_flexible"/>
+        <field name="hotel_early_checkin_product_id" ref="product_early_checkin"/>
+        <field name="hotel_late_checkout_product_id" ref="product_late_checkout"/>
+        <field name="hotel_wifi_name">LanternBay-Guest</field>
+        <field name="hotel_wifi_password">bay-at-dusk</field>
+        <field name="hotel_dining_hours">Restaurant: breakfast 7:00 - 10:30, lunch 12:30 - 15:00, dinner 19:00 - 23:00
+Bar: 17:00 - 00:30</field>
+        <field name="hotel_directions">Ask your taxi for Lantern Bay Resort, South Goa. Call the front desk if you need help finding us.</field>
+        <field name="hotel_house_rules">Check-in from 14:00, check-out until 12:00.
+Quiet hours from 22:00 to 7:00.
+No smoking in rooms or indoors.
+Every adult shows a photo ID at arrival.
+Guests are responsible for damage to the room and its contents.</field>
+    </record>
+    <!-- Demand pricing, stay rules and the member rate -->
+    <record id="rate_step_rack_busy" model="hotel.rate.step">
+        <field name="pricelist_id" ref="rate_plan_rack"/>
+        <field name="threshold">70</field>
+        <field name="adjustment">10</field>
+    </record>
+    <record id="rate_step_rack_full" model="hotel.rate.step">
+        <field name="pricelist_id" ref="rate_plan_rack"/>
+        <field name="threshold">90</field>
+        <field name="adjustment">20</field>
+    </record>
+    <record id="rate_step_website_busy" model="hotel.rate.step">
+        <field name="pricelist_id" ref="rate_plan_website"/>
+        <field name="threshold">70</field>
+        <field name="adjustment">10</field>
+    </record>
+    <record id="rate_step_website_suite" model="hotel.rate.step">
+        <field name="pricelist_id" ref="rate_plan_website"/>
+        <field name="room_type_id" ref="room_type_suite"/>
+        <field name="threshold">50</field>
+        <field name="adjustment">15</field>
+    </record>
+    <record id="rate_step_website_last_minute" model="hotel.rate.step">
+        <field name="pricelist_id" ref="rate_plan_website"/>
+        <field name="kind">last_minute</field>
+        <field name="threshold">2</field>
+        <field name="adjustment">-10</field>
+    </record>
+    <record id="rate_step_website_early" model="hotel.rate.step">
+        <field name="pricelist_id" ref="rate_plan_website"/>
+        <field name="kind">early_bird</field>
+        <field name="threshold">45</field>
+        <field name="adjustment">-8</field>
+    </record>
+
+    <record id="stay_rule_new_year" model="hotel.stay.rule">
+        <field name="room_type_id" ref="room_type_suite"/>
+        <field name="date_from" eval="DateTime.today().strftime('%Y-12-29')"/>
+        <field name="date_to" eval="DateTime.today().strftime('%Y-12-31')"/>
+        <field name="min_stay">3</field>
+    </record>
+    <record id="stay_rule_new_year_deluxe" model="hotel.stay.rule">
+        <field name="room_type_id" ref="room_type_deluxe"/>
+        <field name="date_from" eval="DateTime.today().strftime('%Y-12-29')"/>
+        <field name="date_to" eval="DateTime.today().strftime('%Y-12-31')"/>
+        <field name="min_stay">2</field>
+    </record>
+    <record id="stay_rule_new_year_eve" model="hotel.stay.rule">
+        <field name="room_type_id" ref="room_type_standard"/>
+        <field name="date_from" eval="DateTime.today().strftime('%Y-12-31')"/>
+        <field name="date_to" eval="DateTime.today().strftime('%Y-12-31')"/>
+        <field name="closed_arrival" eval="True"/>
+    </record>
+
+    <record id="rate_plan_member" model="product.pricelist">
+        <field name="name">Member Rate - Breakfast Included</field>
+        <field name="sequence">4</field>
+        <field name="hotel_is_rate_plan" eval="True"/>
+        <field name="hotel_meal_plan">cp</field>
+        <field name="hotel_included_product_ids" eval="[Command.set([ref('product_breakfast')])]"/>
+        <field name="hotel_cancel_policy_id" ref="cancel_policy_flexible"/>
+    </record>
+    <record id="rate_plan_member_rooms" model="product.pricelist.item">
+        <field name="pricelist_id" ref="rate_plan_member"/>
+        <field name="applied_on">2_product_category</field>
+        <field name="display_applied_on">2_product_category</field>
+        <field name="categ_id" ref="product_category_room_night"/>
+        <field name="compute_price">formula</field>
+        <field name="base">pricelist</field>
+        <field name="base_pricelist_id" ref="rate_plan_rack"/>
+        <field name="price_discount">12</field>
+    </record>
+    <function model="hotel.loyalty.tier" name="write"
+              eval="[[ref('loyalty_tier_silver'), ref('loyalty_tier_gold')], {'pricelist_id': ref('rate_plan_member')}]"/>
+</odoo>

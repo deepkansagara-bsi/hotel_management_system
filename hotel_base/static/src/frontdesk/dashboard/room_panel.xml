@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="hotel_base.RoomPanel">
+        <aside class="o_hms_panel" aria-label="Room details">
+            <t t-set="room" t-value="props.room"/>
+            <t t-set="desk" t-value="props.desk"/>
+            <header>
+                <button class="o_hms_close" aria-label="Close" t-on-click="() => props.onClose()"><i class="fa fa-times"/></button>
+                <t t-if="room">
+                    <p class="o_hms_eyebrow"><t t-esc="props.floorName"/></p>
+                    <h2><small>Room</small> <t t-esc="room.name"/></h2>
+                    <p class="o_hms_place" t-esc="props.roomType?.name"/>
+                    <div class="o_hms_panel_states">
+                        <span t-foreach="states" t-as="state" t-key="state_index" class="o_hms_plate" t-attf-class="o_hms_tone_{{state.tone}}" t-esc="state.label"/>
+                    </div>
+                </t>
+                <t t-else="">
+                    <p class="o_hms_eyebrow">No room yet</p>
+                    <h2 t-esc="props.bookings[0].guest"/>
+                </t>
+            </header>
+
+            <section t-foreach="props.bookings" t-as="booking" t-key="booking.id" class="o_hms_panel_stay">
+                <p t-if="!booking_first" class="o_hms_next">Next guest today</p>
+                <div class="o_hms_guest">
+                    <span class="o_hms_avatar" aria-hidden="true" t-esc="booking.guest[0]"/>
+                    <div>
+                        <b><t t-esc="booking.guest"/><i t-if="booking.vip" class="fa fa-star" title="VIP"/><span t-if="booking.tier" class="o_hms_tier_chip"><i class="fa fa-diamond"/><t t-esc="booking.tier"/></span></b>
+                        <span><t t-esc="booking.name"/> · <t t-esc="booking.source"/></span>
+                        <a t-if="booking.phone" t-att-href="'tel:' + booking.phone"><i class="fa fa-phone"/><t t-esc="booking.phone"/></a>
+                    </div>
+                </div>
+                <div class="o_hms_stay_dates">
+                    <span t-esc="stay(booking)"/><span t-esc="guests(booking)"/>
+                    <i class="o_hms_nights" aria-hidden="true"><i t-foreach="nights(booking)" t-as="slept" t-key="slept_index" t-att-class="{ o_hms_slept: slept }"/></i>
+                </div>
+                <p t-if="otherRooms(booking).length" class="o_hms_note"><i class="fa fa-bed"/>Also in room <t t-esc="otherRooms(booking).join(', ')"/></p>
+                <p t-if="booking.requests" class="o_hms_note"><i class="fa fa-comment-o"/><t t-esc="booking.requests"/></p>
+                <p t-if="booking.benefits" class="o_hms_note o_hms_benefit"><i class="fa fa-gift"/><t t-esc="booking.benefits"/></p>
+                <p t-if="booking.bill_to" class="o_hms_note"><i class="fa fa-building-o"/>Room charges are billed to <t t-esc="booking.bill_to"/></p>
+                <dl class="o_hms_balance">
+                    <div t-if="booking.amount_paid"><dt>Paid</dt><dd t-esc="money(booking.amount_paid)"/></div>
+                    <div t-att-class="{ o_hms_owing: booking.amount_due > 0 }">
+                        <dt t-esc="booking.amount_due > 0 ? 'Due now' : booking.amount_due &lt; 0 ? 'Credit' : 'Balance'"/>
+                        <dd t-esc="money(Math.abs(booking.amount_due))"/>
+                    </div>
+                    <div><dt>To pay for the whole stay</dt><dd t-esc="money(booking.amount_to_pay)"/></div>
+                </dl>
+
+                <t t-if="booking.state === 'confirmed'">
+                    <p t-if="booking.online_checkin" class="o_hms_note o_hms_ok"><i class="fa fa-check-circle"/>Checked in online: ID and signed registration card received. Check-in prints the signed card.</p>
+                    <p t-if="booking.arrival_time" class="o_hms_note"><i class="fa fa-clock-o"/>Arriving <t t-esc="booking.arrival_time"/></p>
+                    <p t-if="booking.id_missing" class="o_hms_note o_hms_warn"><i class="fa fa-id-card-o"/>No ID on file. It is needed before check-in.</p>
+                    <p t-if="needsCleaning" class="o_hms_note o_hms_warn"><i class="fa fa-paint-brush"/>The room is not clean yet.</p>
+                    <div class="o_hms_steps">
+                        <button t-if="booking.id_missing" class="btn btn-primary" t-on-click="() => desk.editGuest(booking)"><i class="fa fa-id-card-o"/>Add guest ID</button>
+                        <button t-elif="!booking.lines.every((line) => line.room_id)" class="btn btn-primary" t-att-disabled="desk.state.busy" t-on-click="() => desk.assignRooms(booking)"><i class="fa fa-key"/>Assign a room</button>
+                        <button t-else="" class="btn btn-primary o_hms_checkin" t-att-disabled="desk.state.busy" t-on-click="() => desk.checkIn(booking)"><i class="fa fa-sign-in"/>Check in</button>
+                        <button class="btn btn-secondary" t-if="booking.amount_to_pay > 0" t-on-click="() => desk.pay(booking)"><i class="fa fa-money"/>Take payment</button>
+                        <button class="btn btn-secondary" t-if="room" t-on-click="() => desk.moveRoom(line(booking))"><i class="fa fa-exchange"/>Change room</button>
+                        <button class="btn btn-secondary" t-on-click="() => desk.openBooking(booking)"><i class="fa fa-file-text-o"/>Open booking</button>
+                    </div>
+                </t>
+                <t t-else="">
+                    <div class="o_hms_steps">
+                        <button t-if="booking.amount_due > 0 and !isLeaving(booking)" class="btn btn-primary o_hms_pay" t-on-click="() => desk.pay(booking)"><i class="fa fa-money"/>Take payment</button>
+                        <button t-attf-class="btn btn-{{isLeaving(booking) ? 'primary' : 'secondary'}} o_hms_checkout" t-att-disabled="desk.state.busy" t-on-click="() => desk.checkOut(booking)"><i class="fa fa-sign-out"/>Check out</button>
+                        <button t-if="booking.amount_to_pay > 0 and (isLeaving(booking) or booking.amount_due &lt;= 0)" class="btn btn-secondary o_hms_pay" t-on-click="() => desk.pay(booking)"><i class="fa fa-money"/>Take payment</button>
+                        <button class="btn btn-secondary" t-on-click="() => desk.changeStay(line(booking))"><i class="fa fa-calendar"/>Change dates</button>
+                        <button class="btn btn-secondary" t-on-click="() => desk.moveRoom(line(booking))"><i class="fa fa-exchange"/>Change room</button>
+                        <button class="btn btn-secondary" t-on-click="() => desk.addService(booking)"><i class="fa fa-cutlery"/>Add service</button>
+                        <button class="btn btn-secondary" t-on-click="() => desk.openBooking(booking)"><i class="fa fa-file-text-o"/>Open booking</button>
+                    </div>
+                </t>
+            </section>
+
+            <section t-if="room">
+                <p t-if="room.occupancy === 'vacant' and props.roomType" class="o_hms_rate">
+                    <b t-esc="money(props.roomType.price)"/>tonight, taxes included
+                </p>
+                <p t-foreach="room.facts" t-as="fact" t-key="fact_index" class="o_hms_note"><i class="fa" t-att-class="fact.icon"/><t t-esc="fact.text"/></p>
+                <div class="o_hms_steps">
+                    <button t-if="room.occupancy === 'vacant'" t-attf-class="btn btn-{{needsCleaning ? 'secondary' : 'primary'}}" t-on-click="() => desk.walkIn(room)"><i class="fa fa-user-plus"/>Walk-in to this room</button>
+                    <button t-if="needsCleaning" t-attf-class="btn btn-{{room.occupancy === 'vacant' ? 'primary' : 'secondary'}}" t-att-disabled="desk.state.busy" t-on-click="() => desk.markClean(room)"><i class="fa fa-check"/>Mark clean</button>
+                    <button class="btn btn-secondary" t-on-click="() => desk.openRoom(room)"><i class="fa fa-cog"/>Room details</button>
+                </div>
+            </section>
+        </aside>
+    </t>
+</templates>

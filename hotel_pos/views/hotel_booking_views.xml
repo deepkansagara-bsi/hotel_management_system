@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Needs the booking form view of hotel_base (Reservations & billing area). -->
+    <record id="hotel_booking_view_form_inherit_hotel_pos" model="ir.ui.view">
+        <field name="name">hotel.booking.form.hotel.pos</field>
+        <field name="model">hotel.booking</field>
+        <field name="inherit_id" ref="hotel_base.hotel_booking_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_view_pos_orders" type="object" class="oe_stat_button" icon="fa-cutlery"
+                        groups="point_of_sale.group_pos_user">
+                    <div class="o_stat_info">
+                        <span class="o_stat_value"><field name="pos_charge_amount" widget="monetary"/></span>
+                        <span class="o_stat_text">POS Charges</span>
+                    </div>
+                </button>
+            </xpath>
+        </field>
+    </record>
+</odoo>

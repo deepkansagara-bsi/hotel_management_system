@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="hotel_housekeeping.MyRooms">
+        <div class="o_action o_hkp">
+            <header class="o_hkp_hero">
+                <div class="o_hkp_hello">
+                    <span class="o_hkp_eyebrow" t-esc="today"/>
+                    <h1>My rooms today</h1>
+                    <span class="o_hkp_name" t-esc="state.data.name"/>
+                    <button type="button" class="o_hkp_refresh" aria-label="Refresh" t-on-click="load"><i class="fa fa-refresh"/></button>
+                </div>
+                <div class="o_hkp_progress" t-att-aria-label="progress.done + ' of ' + progress.total + ' rooms cleaned'">
+                    <strong><t t-esc="progress.done"/> <small>of <t t-esc="progress.total"/></small></strong>
+                    <span>rooms cleaned</span>
+                    <div class="o_hkp_bar" aria-hidden="true"><i t-attf-style="width: {{ progress.share }}%"/></div>
+                </div>
+                <nav t-if="state.data.is_supervisor" class="o_hkp_tabs" role="tablist">
+                    <button type="button" role="tab" t-att-aria-selected="state.tab === 'mine'"
+                            t-att-class="{ active: state.tab === 'mine' }" t-on-click="() => this.state.tab = 'mine'">
+                        <i class="fa fa-bed"/>My rooms <span t-esc="state.data.open.length"/>
+                    </button>
+                    <button type="button" role="tab" t-att-aria-selected="state.tab === 'inspect'"
+                            t-att-class="{ active: state.tab === 'inspect' }" t-on-click="() => this.state.tab = 'inspect'">
+                        <i class="fa fa-star"/>Inspect <span t-esc="state.data.inspect.length"/>
+                    </button>
+                </nav>
+            </header>
+
+            <div t-if="state.offline" class="o_hkp_banner o_hkp_offline" role="status">
+                <i class="fa fa-wifi"/>
+                <span t-if="hasPending">No connection. <t t-esc="state.pending"/> change(s) wait on this phone and are sent as soon as the signal is back.</span>
+                <span t-else="">No connection. What you see may be out of date.</span>
+                <button type="button" class="btn" t-on-click="() => this.flush().then(() => this.load())">Try now</button>
+            </div>
+            <div t-elif="hasPending" class="o_hkp_banner" role="status"><i class="fa fa-refresh fa-spin"/>Saving…</div>
+            <div t-if="state.error" class="o_hkp_banner o_hkp_error" role="alert">
+                <i class="fa fa-exclamation-triangle"/><span t-esc="state.error"/>
+                <button type="button" class="btn" t-on-click="() => this.state.error = ''">OK</button>
+            </div>
+
+            <main class="o_hkp_main">
+                <t t-if="state.tab === 'mine'">
+                    <section t-foreach="sections" t-as="section" t-key="section.key" t-attf-class="o_hkp_section o_hkp_g_{{ section.key }}">
+                        <h2>
+                            <i t-attf-class="fa {{ section.icon }}"/>
+                            <span t-esc="section.title"/>
+                            <small t-esc="section.cards.length"/>
+                        </h2>
+                        <p class="o_hkp_hint" t-esc="section.hint"/>
+                        <div class="o_hkp_list">
+                            <t t-foreach="section.cards" t-as="card" t-key="card.id">
+                                <t t-call="hotel_housekeeping.MyRoomCard"/>
+                            </t>
+                        </div>
+                    </section>
+
+                    <div t-if="!state.data.open.length" class="o_hkp_empty">
+                        <i class="fa fa-smile-o"/>
+                        <strong t-if="state.data.finished.length">All your rooms are done</strong>
+                        <strong t-else="">Nothing to clean right now</strong>
+                        <p>New rooms appear here as guests check out. The screen refreshes by itself; tap the arrows at the top to look again.</p>
+                    </div>
+
+                    <section t-if="state.data.finished.length" class="o_hkp_section o_hkp_finished">
+                        <h2><i class="fa fa-check-circle"/><span>Finished today</span><small t-esc="state.data.finished.length"/></h2>
+                        <div class="o_hkp_list">
+                            <article t-foreach="state.data.finished" t-as="card" t-key="card.id" class="o_hkp_done">
+                                <strong t-esc="card.room"/>
+                                <span><t t-esc="card.type"/> · <t t-esc="card.minutes"/> min</span>
+                                <em t-if="card.state === 'inspected'"><i class="fa fa-star"/>Inspected</em>
+                                <em t-else=""><i class="fa fa-check"/>Waiting for inspection</em>
+                            </article>
+                        </div>
+                    </section>
+                </t>
+
+                <t t-else="">
+                    <section class="o_hkp_section">
+                        <h2><i class="fa fa-star"/><span>Waiting for inspection</span><small t-esc="state.data.inspect.length"/></h2>
+                        <p class="o_hkp_hint">Cleaned rooms, arrivals first. Inspect a room to hand it over as ready.</p>
+                        <div class="o_hkp_list">
+                            <t t-foreach="state.data.inspect" t-as="card" t-key="card.id">
+                                <t t-call="hotel_housekeeping.MyRoomCard"/>
+                            </t>
+                        </div>
+                    </section>
+                    <div t-if="!state.data.inspect.length" class="o_hkp_empty">
+                        <i class="fa fa-check-circle-o"/>
+                        <strong>Nothing to inspect</strong>
+                        <p>Rooms appear here as soon as a housekeeper marks them done.</p>
+                    </div>
+                </t>
+            </main>
+
+            <div t-if="state.issue" class="o_hkp_sheet_backdrop" t-on-click.self="closeIssue">
+                <form class="o_hkp_sheet" role="dialog" aria-modal="true" t-on-submit.prevent="sendIssue">
+                    <header>
+                        <div>
+                            <small>Report an issue</small>
+                            <h3>Room <t t-esc="state.issue.card.room"/></h3>
+                        </div>
+                        <button type="button" class="o_hkp_close" aria-label="Close" t-on-click="closeIssue"><i class="fa fa-times"/></button>
+                    </header>
+                    <label class="o_hkp_camera">
+                        <input type="file" accept="image/*" capture="environment" multiple="multiple" t-on-change="onPhotos"/>
+                        <i class="fa fa-camera"/>
+                        <span t-if="state.issue.busy">Preparing photo…</span>
+                        <span t-else="">Take a photo</span>
+                    </label>
+                    <div t-if="state.issue.photos.length" class="o_hkp_photos">
+                        <div t-foreach="state.issue.photos" t-as="photo" t-key="photo_index">
+                            <img t-att-src="photo.url" alt="Photo of the issue"/>
+                            <button type="button" aria-label="Remove photo" t-on-click="() => this.removePhoto(photo_index)"><i class="fa fa-times"/></button>
+                        </div>
+                    </div>
+                    <div class="o_hkp_presets">
+                        <button t-foreach="presets" t-as="preset" t-key="preset_index" type="button" t-on-click="() => this.addPreset(preset)" t-esc="preset"/>
+                    </div>
+                    <textarea class="form-control" rows="3" placeholder="What is wrong? (optional)" aria-label="What is wrong?" t-model="state.issue.text"/>
+                    <label class="o_hkp_check">
+                        <input type="checkbox" t-model="state.issue.block"/>
+                        <span>Guests cannot use this room until it is fixed</span>
+                    </label>
+                    <button type="submit" class="o_hkp_primary" t-att-disabled="state.issue.busy">
+                        <i class="fa fa-wrench"/>Send to maintenance
+                    </button>
+                </form>
+            </div>
+        </div>
+    </t>
+
+    <t t-name="hotel_housekeeping.MyRoomCard">
+        <article t-attf-class="o_hkp_card o_hkp_g_{{ card.group }} o_hkp_{{ card.state }} {{ card.id === nextId ? 'o_hkp_next' : '' }} {{ card.dnd ? 'o_hkp_dnd' : '' }}">
+            <div class="o_hkp_head">
+                <div class="o_hkp_room"><small>Room</small><strong t-esc="card.room"/></div>
+                <div class="o_hkp_what">
+                    <div class="o_hkp_task"><t t-esc="card.type"/></div>
+                    <div class="o_hkp_sub"><t t-esc="card.floor"/> · <t t-esc="card.room_type"/></div>
+                </div>
+                <span t-if="card.priority === 2" class="o_hkp_pri o_hkp_urgent"><i class="fa fa-bolt"/>Urgent</span>
+                <span t-elif="card.priority === 1" class="o_hkp_pri"><i class="fa fa-star"/>High</span>
+            </div>
+
+            <div class="o_hkp_guest">
+                <span t-if="card.leaving" class="o_hkp_tag o_hkp_t_leaving"><i class="fa fa-sign-out"/>Leaving <t t-esc="time(card.leave)"/></span>
+                <span t-elif="card.in_house" class="o_hkp_tag o_hkp_t_house"><i class="fa fa-user"/>In house until <t t-esc="day(card.leave)"/></span>
+                <span t-elif="!card.arrive" class="o_hkp_tag o_hkp_t_vacant"><i class="fa fa-key"/>Empty</span>
+                <span t-if="card.arrive" class="o_hkp_tag o_hkp_t_arriving"><i class="fa fa-suitcase"/>Arriving <t t-esc="time(card.arrive)"/></span>
+                <span t-if="card.dnd" class="o_hkp_tag o_hkp_t_dnd"><i class="fa fa-ban"/>Do not disturb</span>
+                <span t-if="card.issue_count" class="o_hkp_tag o_hkp_t_issue"><i class="fa fa-exclamation-triangle"/><t t-esc="card.issue_count"/> open issue(s)</span>
+            </div>
+
+            <p t-if="card.note" class="o_hkp_note"><i class="fa fa-sticky-note-o"/><t t-esc="card.note"/></p>
+
+            <t t-if="state.tab === 'mine'">
+                <button t-if="card.checklist.length" type="button" class="o_hkp_checktoggle" t-att-aria-expanded="isOpen(card)"
+                        t-on-click="() => this.toggleChecklist(card)">
+                    <span>Checklist <strong><t t-esc="done(card)"/>/<t t-esc="card.checklist.length"/></strong></span>
+                    <span class="o_hkp_bar" aria-hidden="true"><i t-attf-style="width: {{ checklistShare(card) }}%"/></span>
+                    <i t-attf-class="fa {{ isOpen(card) ? 'fa-chevron-up' : 'fa-chevron-down' }}"/>
+                </button>
+                <ul t-if="isOpen(card)" class="o_hkp_checklist">
+                    <li t-foreach="card.checklist" t-as="item" t-key="item.id">
+                        <button type="button" role="checkbox" t-att-aria-checked="item.done"
+                                t-att-class="{ done: item.done }" t-on-click="() => this.tick(card, item)">
+                            <i t-attf-class="fa {{ item.done ? 'fa-check-square' : 'fa-square-o' }}"/>
+                            <span t-esc="item.name"/>
+                        </button>
+                    </li>
+                </ul>
+
+                <button t-if="card.state === 'in_progress'" type="button" class="o_hkp_primary" t-on-click="() => this.finish(card)">
+                    <i class="fa fa-check"/>Done
+                </button>
+                <button t-elif="card.dnd" type="button" class="o_hkp_primary" disabled="disabled">
+                    <i class="fa fa-ban"/>Do not disturb
+                </button>
+                <button t-else="" type="button" class="o_hkp_primary" t-on-click="() => this.start(card)">
+                    <i class="fa fa-play"/>Start
+                </button>
+
+                <div class="o_hkp_second">
+                    <button type="button" t-on-click="() => this.openIssue(card)"><i class="fa fa-camera"/>Report issue</button>
+                    <button t-if="card.in_house and !card.leaving" type="button" t-att-aria-pressed="card.dnd"
+                            t-att-class="{ active: card.dnd }" t-on-click="() => this.toggleDnd(card)">
+                        <i class="fa fa-ban"/>Do not disturb
+                    </button>
+                </div>
+            </t>
+            <t t-else="">
+                <p class="o_hkp_cleaned">
+                    <i class="fa fa-user-o"/>
+                    <t t-if="card.task_type === 'inspection'">Inspection requested</t>
+                    <t t-else=""><t t-esc="card.user_name or 'Nobody'"/> cleaned it in <t t-esc="card.minutes"/> min</t>
+                    · <t t-esc="done(card)"/>/<t t-esc="card.checklist.length"/> checked
+                </p>
+                <button type="button" class="o_hkp_primary" t-on-click="() => this.inspect(card)"><i class="fa fa-star"/>Inspect: room is ready</button>
+                <div class="o_hkp_second">
+                    <button type="button" t-on-click="() => this.openIssue(card)"><i class="fa fa-camera"/>Report issue</button>
+                </div>
+            </t>
+        </article>
+    </t>
+</templates>

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Booking sites, without any outside account: they read the feeds; reservations come by API, iCal or by hand -->
+    <record id="channel_booking_com" model="hotel.channel">
+        <field name="name">Booking.com</field>
+        <field name="site">booking_com</field>
+        <field name="sequence">1</field>
+        <field name="commission_percent">18</field>
+        <field name="pricelist_id" ref="rate_plan_rack"/>
+        <field name="room_line_ids" eval="[
+            Command.create({'room_type_id': ref('room_type_standard'), 'site_room_code': 'BDC-STD', 'rule': 'hold_back', 'rule_rooms': 2}),
+            Command.create({'room_type_id': ref('room_type_deluxe'), 'site_room_code': 'BDC-DLX', 'rule': 'hold_back', 'rule_rooms': 1}),
+            Command.create({'room_type_id': ref('room_type_family'), 'site_room_code': 'BDC-FAM'}),
+        ]"/>
+    </record>
+    <record id="channel_makemytrip" model="hotel.channel">
+        <field name="name">MakeMyTrip</field>
+        <field name="site">makemytrip</field>
+        <field name="sequence">2</field>
+        <field name="commission_percent">20</field>
+        <field name="pricelist_id" ref="rate_plan_rack"/>
+        <field name="room_line_ids" eval="[
+            Command.create({'room_type_id': ref('room_type_standard'), 'rule': 'allotment', 'rule_rooms': 3}),
+            Command.create({'room_type_id': ref('room_type_deluxe'), 'rule': 'allotment', 'rule_rooms': 2}),
+        ]"/>
+    </record>
+    <record id="channel_airbnb" model="hotel.channel">
+        <field name="name">Airbnb</field>
+        <field name="site">airbnb</field>
+        <field name="sequence">3</field>
+        <field name="commission_percent">15</field>
+        <field name="room_line_ids" eval="[Command.create({'room_type_id': ref('room_type_suite'), 'rule': 'allotment', 'rule_rooms': 1})]"/>
+    </record>
+    <function model="hotel.channel" name="action_go_live" eval="[[ref('channel_booking_com'), ref('channel_makemytrip')]]"/>
+</odoo>

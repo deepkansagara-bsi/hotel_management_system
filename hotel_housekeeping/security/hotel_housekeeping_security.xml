@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="group_hotel_housekeeper" model="res.groups">
+        <field name="name">Housekeeper</field>
+        <field name="sequence">5</field>
+        <field name="privilege_id" ref="hotel_base.res_groups_privilege_hotel"/>
+        <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+    </record>
+    <!-- Hierarchy Housekeeper < Receptionist < Manager: front desk supervises and inspects. -->
+    <record id="hotel_base.group_hotel_receptionist" model="res.groups">
+        <field name="implied_ids" eval="[(4, ref('group_hotel_housekeeper'))]"/>
+    </record>
+    <!-- Housekeepers open the Hotel app; sections whose models they cannot read stay hidden. -->
+    <record id="hotel_base.menu_hotel_root" model="ir.ui.menu">
+        <field name="group_ids" eval="[(4, ref('group_hotel_housekeeper'))]"/>
+    </record>
+
+    <!-- The Maintenance app is for equipment managers and hotel managers; staff report issues from the Hotel app. -->
+    <record id="maintenance.menu_maintenance_title" model="ir.ui.menu">
+        <field name="group_ids" eval="[(6, 0, [ref('maintenance.group_equipment_manager'), ref('hotel_base.group_hotel_manager')])]"/>
+    </record>
+
+    <record id="housekeeping_task_company_rule" model="ir.rule">
+        <field name="name">Housekeeping task: multi-company</field>
+        <field name="model_id" ref="model_hotel_housekeeping_task"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="housekeeping_task_own_rule" model="ir.rule">
+        <field name="name">Housekeeping task: own and unassigned tasks</field>
+        <field name="model_id" ref="model_hotel_housekeeping_task"/>
+        <field name="domain_force">[('user_id', 'in', [user.id, False])]</field>
+        <field name="groups" eval="[(4, ref('group_hotel_housekeeper'))]"/>
+    </record>
+    <record id="housekeeping_task_all_rule" model="ir.rule">
+        <field name="name">Housekeeping task: supervisors see all</field>
+        <field name="model_id" ref="model_hotel_housekeeping_task"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('hotel_base.group_hotel_receptionist'))]"/>
+    </record>
+    <record id="housekeeping_checklist_own_rule" model="ir.rule">
+        <field name="name">Housekeeping checklist: own and unassigned tasks</field>
+        <field name="model_id" ref="model_hotel_housekeeping_checklist_item"/>
+        <field name="domain_force">[('task_id.user_id', 'in', [user.id, False])]</field>
+        <field name="groups" eval="[(4, ref('group_hotel_housekeeper'))]"/>
+    </record>
+    <record id="housekeeping_checklist_all_rule" model="ir.rule">
+        <field name="name">Housekeeping checklist: supervisors see all</field>
+        <field name="model_id" ref="model_hotel_housekeeping_checklist_item"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('hotel_base.group_hotel_receptionist'))]"/>
+    </record>
+</odoo>

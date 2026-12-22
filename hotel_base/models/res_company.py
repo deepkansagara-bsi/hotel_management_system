@@ -1,0 +1,80 @@
+from odoo import api, fields, models
+from odoo.exceptions import ValidationError
+from odoo.tools import email_normalize, email_split
+
+
+class ResCompany(models.Model):
+    _inherit = 'res.company'
+
+    hotel_checkin_time = fields.Float(string="Check-in Time", default=14.0)
+    hotel_checkout_time = fields.Float(string="Check-out Time", default=12.0)
+    hotel_weekend_days = fields.Selection([
+        ('fri_sat', 'Friday & Saturday nights'),
+        ('sat_sun', 'Saturday & Sunday nights'),
+        ('fri_sun', 'Friday, Saturday & Sunday nights'),
+    ], string="Weekend Nights", default='fri_sat')
+    hotel_dayuse_grace_minutes = fields.Integer(string="Day-use No-show Grace (min)", default=30)
+    hotel_cancel_policy_id = fields.Many2one('hotel.cancel.policy', string="Default Cancellation Policy")
+    hotel_early_checkin_product_id = fields.Many2one('product.product', string="Early Check-in Charge")
+    hotel_late_checkout_product_id = fields.Many2one('product.product', string="Late Check-out Charge")
+    hotel_last_audit_date = fields.Date(string="Last Night Audit")
+    hotel_online_checkin_days = fields.Integer(
+        string="Online Check-in Opens", default=3,
+        help="Days before arrival when guests can check in online; the pre-arrival message goes out then.")
+    hotel_house_rules = fields.Text(string="House Rules", translate=True)
+    hotel_directions = fields.Text(string="Directions", translate=True)
+    hotel_wifi_name = fields.Char(string="Wi-Fi Network")
+    hotel_wifi_password = fields.Char(string="Wi-Fi Password")
+    hotel_dining_hours = fields.Text(string="Restaurant Hours", translate=True)
+    hotel_msg_confirmation = fields.Boolean(string="Booking Confirmation", default=True)
+    hotel_msg_prearrival = fields.Boolean(string="Pre-arrival Message", default=True)
+    hotel_msg_welcome = fields.Boolean(string="Welcome Message", default=True)
+    hotel_msg_thankyou = fields.Boolean(string="Thank-you Message", default=True)
+    hotel_msg_cancellation = fields.Boolean(string="Cancellation Note", default=True)
+
+    hotel_owner_report_enabled = fields.Boolean(string="Daily Owner Report")
+    hotel_owner_report_time = fields.Float(string="Owner Report Time", default=7.0)
+    hotel_owner_report_user_ids = fields.Many2many(
+        'res.users', 'hotel_owner_report_user_rel', 'company_id', 'user_id', string="Owner Report Users",
+        domain=[('share', '=', False)])
+    hotel_owner_report_emails = fields.Char(
+        string="Owner Report Emails", help="Other addresses, separated by commas.")
+    hotel_owner_report_last_date = fields.Date(string="Owner Report Last Sent", readonly=True, copy=False)
+
+    def write(self, vals):
+        # Hotel managers keep their hotel's settings without being Odoo administrators: only hotel fields.
+        if vals and all(name.startswith('hotel_') for name in vals) and not self.env.is_admin() \
+                and self.env.user.has_group('hotel_base.group_hotel_manager'):
+            self = self.sudo()
+        return super().write(vals)
+
+    @api.model
+    def action_hotel_settings(self):
+        """Hotel Settings menu: the form of the hotel the user works in."""
+        return {
+            'type': 'ir.actions.act_window', 'name': self.env._("Hotel Settings"), 'res_model': self._name,
+            'res_id': self.env.company.id, 'views': [(self.env.ref('hotel_base.hotel_settings_view_form').id, 'form')],
+        }
+
+    def action_hotel_owner_report_preview(self):
+        return self.env['hotel.owner.report'].action_preview()
+
+    def action_hotel_owner_report_send(self):
+        return self.env['hotel.owner.report'].action_send_now()
+
+    @api.constrains('hotel_owner_report_emails')
+    def _check_hotel_owner_report_emails(self):
+        for company in self.filtered('hotel_owner_report_emails'):
+            text = company.hotel_owner_report_emails
+            if len(email_split(text)) != len([part for part in text.replace(';', ',').split(',') if part.strip()]):
+                raise ValidationError(self.env._("Owner report emails must be valid addresses separated by commas."))
+
+    def _hotel_owner_report_recipients(self):
+        """Distinct, formatted addresses of the chosen users and the extra emails."""
+        self.ensure_one()
+        found = {}
+        for address in self.hotel_owner_report_user_ids.mapped('email_formatted') + email_split(
+                (self.hotel_owner_report_emails or '').replace(';', ',')):
+            if address and (key := email_normalize(address)):
+                found.setdefault(key, address)
+        return list(found.values())

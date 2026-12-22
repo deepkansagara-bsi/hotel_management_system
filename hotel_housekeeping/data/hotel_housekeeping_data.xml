@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="ir_cron_housekeeping_daily" model="ir.cron">
+        <field name="name">Housekeeping: daily stay-over tasks</field>
+        <field name="model_id" ref="model_hotel_housekeeping_task"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_daily_tasks()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="nextcall" eval="(DateTime.now() + timedelta(days=1)).strftime('%Y-%m-%d 02:00:00')"/>
+    </record>
+
+    <!-- checkout checklist template -->
+    <record id="checklist_checkout_1" model="hotel.housekeeping.checklist.item">
+        <field name="task_type">checkout</field>
+        <field name="sequence">10</field>
+        <field name="name">Strip beds and remake with fresh linen</field>
+    </record>
+    <record id="checklist_checkout_2" model="hotel.housekeeping.checklist.item">
+        <field name="task_type">checkout</field>
+        <field name="sequence">20</field>
+        <field name="name">Replace towels and bathroom amenities</field>
+    </record>
+    <record id="checklist_checkout_3" model="hotel.housekeeping.checklist.item">
+        <field name="task_type">checkout</field>
+        <field name="sequence">30</field>
+        <field name="name">Clean and disinfect bathroom</field>
+    </record>
+    <record id="checklist_checkout_4" model="hotel.housekeeping.checklist.item">
+        <field name="task_type">checkout</field>
+        <field name="sequence">40</field>
+        <field name="name">Dust surfaces and furniture</field>
+    </record>
+    <record id="checklist_checkout_5" model="hotel.housekeeping.checklist.item">
+        <field name="task_type">checkout</field>
+        <field name="sequence">50</field>
+        <field name="name">Vacuum and mop floors</field>
+    </record>
+    <record id="checklist_checkout_6" model="hotel.housekeeping.checklist.item">
+        <field name="task_type">checkout</field>
+        <field name="sequence">60</field>
+        <field name="name">Empty bins</field>
+    </record>
+    <record id="checklist_checkout_7" model="hotel.housekeeping.checklist.item">
+        <field name="task_type">checkout</field>
+        <field name="sequence">70</field>
+        <field name="name">Restock minibar and tea tray</field>
+    </record>
+    <record id="checklist_checkout_8" model="hotel.housekeeping.checklist.item">
+        <field name="task_type">checkout</field>
+        <field name="sequence">80</field>
+        <field name="name">Check lights, AC and TV remote</field>
+    </record>
+    <!-- stayover checklist template -->
+    <record id="checklist_stayover_1" model="hotel.housekeeping.checklist.item">
+        <field name="task_type">stayover</field>
+        <field name="sequence">10</field>
+        <field name="name">Make beds</field>
+    </record>
+    <record id="checklist_stayover_2" model="hotel.housekeeping.checklist.item">
+        <field name="task_type">stayover</field>
+        <field name="sequence">20</field>
+        <field name="name">Replace used towels</field>
+    </record>
+    <record id="checklist_stayover_3" model="hotel.housekeeping.checklist.item">
+        <field name="task_type">stayover</field>
+        <field name="sequence">30</field>
+        <field name="name">Tidy bathroom</field>
+    </record>
+    <record id="checklist_stayover_4" model="hotel.housekeeping.checklist.item">
+        <field name="task_type">stayover</field>
+        <field name="sequence">40</field>
+        <field name="name">Empty bins</field>
+    </record>
+    <record id="checklist_stayover_5" model="hotel.housekeeping.checklist.item">
+        <field name="task_type">stayover</field>
+        <field name="sequence">50</field>
+        <field name="name">Refill water and amenities</field>
+    </record>
+    <!-- deep checklist template -->
+    <record id="checklist_deep_1" model="hotel.housekeeping.checklist.item">
+        <field name="task_type">deep</field>
+        <field name="sequence">10</field>
+        <field name="name">Turn and vacuum mattress</field>
+    </record>
+    <record id="checklist_deep_2" model="hotel.housekeeping.checklist.item">
+        <field name="task_type">deep</field>
+        <field name="sequence">20</field>
+        <field name="name">Wash curtains and cushion covers</field>
+    </record>
+    <record id="checklist_deep_3" model="hotel.housekeeping.checklist.item">
+        <field name="task_type">deep</field>
+        <field name="sequence">30</field>
+        <field name="name">Clean behind and under furniture</field>
+    </record>
+    <record id="checklist_deep_4" model="hotel.housekeeping.checklist.item">
+        <field name="task_type">deep</field>
+        <field name="sequence">40</field>
+        <field name="name">Descale shower, taps and toilet</field>
+    </record>
+    <record id="checklist_deep_5" model="hotel.housekeeping.checklist.item">
+        <field name="task_type">deep</field>
+        <field name="sequence">50</field>
+        <field name="name">Clean windows and balcony</field>
+    </record>
+    <record id="checklist_deep_6" model="hotel.housekeeping.checklist.item">
+        <field name="task_type">deep</field>
+        <field name="sequence">60</field>
+        <field name="name">Clean AC filter and vents</field>
+    </record>
+    <!-- inspection checklist template -->
+    <record id="checklist_inspection_1" model="hotel.housekeeping.checklist.item">
+        <field name="task_type">inspection</field>
+        <field name="sequence">10</field>
+        <field name="name">Bed made and linen spotless</field>
+    </record>
+    <record id="checklist_inspection_2" model="hotel.housekeeping.checklist.item">
+        <field name="task_type">inspection</field>
+        <field name="sequence">20</field>
+        <field name="name">Bathroom clean and stocked</field>
+    </record>
+    <record id="checklist_inspection_3" model="hotel.housekeeping.checklist.item">
+        <field name="task_type">inspection</field>
+        <field name="sequence">30</field>
+        <field name="name">Floor and surfaces dust-free</field>
+    </record>
+    <record id="checklist_inspection_4" model="hotel.housekeeping.checklist.item">
+        <field name="task_type">inspection</field>
+        <field name="sequence">40</field>
+        <field name="name">Amenities and minibar complete</field>
+    </record>
+    <record id="checklist_inspection_5" model="hotel.housekeeping.checklist.item">
+        <field name="task_type">inspection</field>
+        <field name="sequence">50</field>
+        <field name="name">Lights, AC and TV working</field>
+    </record>
+</odoo>

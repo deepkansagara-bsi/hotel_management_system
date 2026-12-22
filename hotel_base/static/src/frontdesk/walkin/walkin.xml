@@ -1,0 +1,286 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="hotel_base.WalkIn">
+        <div class="o_action o_hms_walkin">
+            <Layout display="{ controlPanel: {} }">
+                <t t-set="options" t-value="state.options"/>
+                <div class="o_hms_page o_hms_wi">
+                    <div class="o_hms_wi_steps">
+                        <!-- 1. Guest -->
+                        <section class="o_hms_card o_hms_wi_step o_hms_wi_row" t-att-class="{ o_done: state.guest or state.newGuest?.name }">
+                            <h2 class="o_hms_card_title"><span class="o_hms_wi_num">1</span>Guest</h2>
+                            <div class="o_hms_wi_step_body">
+                                <div t-if="state.guest" class="o_hms_wi_guest">
+                                    <span class="o_hms_wi_avatar" t-esc="state.guest.name[0]"/>
+                                    <div class="flex-grow-1 min-w-0">
+                                        <div class="fw-bold">
+                                            <t t-esc="state.guest.name"/>
+                                            <span t-if="state.guest.hotel_is_vip" class="o_hms_chip o_hms_tone_tentative ms-2"><i class="fa fa-star"/>VIP</span>
+                                        </div>
+                                        <div class="o_hms_muted small">
+                                            <t t-esc="guestDetails"/>
+                                        </div>
+                                        <t t-set="member" t-value="options.guest"/>
+                                        <div t-if="member" class="o_hms_wi_member">
+                                            <span t-if="member.tier" class="o_hms_tier_chip"><i class="fa fa-diamond"/><t t-esc="member.tier"/></span>
+                                            <span class="o_hms_muted small"><t t-esc="member.nights"/> nights · <t t-esc="member.stays"/> stays with us</span>
+                                        </div>
+                                        <div t-if="member and member.benefits" class="o_hms_wi_benefits small"><i class="fa fa-gift me-1"/><t t-esc="member.benefits"/></div>
+                                        <div t-if="member and member.member_rate" class="o_hms_muted small"><i class="fa fa-tag me-1"/>Member rate: <t t-esc="member.member_rate"/></div>
+                                        <div t-if="state.guest.hotel_is_blacklisted" class="alert alert-danger py-1 px-2 mt-2 mb-0 small">
+                                            <i class="fa fa-ban me-1"/>Blacklisted: <t t-esc="state.guest.hotel_blacklist_reason"/>
+                                        </div>
+                                    </div>
+                                    <button class="btn btn-link" t-on-click="clearGuest">Change</button>
+                                </div>
+                                <div t-elif="state.newGuest" class="o_hms_wi_form">
+                                    <label class="o_hms_wi_field">
+                                        <span>Full name</span>
+                                        <input class="o_input o_hms_wi_name" t-model="state.newGuest.name" t-ref="autofocus"/>
+                                    </label>
+                                    <label class="o_hms_wi_field">
+                                        <span>Phone</span>
+                                        <input class="o_input" type="tel" t-model="state.newGuest.phone"/>
+                                    </label>
+                                    <label class="o_hms_wi_field">
+                                        <span>Email</span>
+                                        <input class="o_input" type="email" t-model="state.newGuest.email"/>
+                                    </label>
+                                    <label class="o_hms_wi_field">
+                                        <span>ID type</span>
+                                        <select class="o_input" t-model="state.newGuest.hotel_id_type">
+                                            <option value="">-</option>
+                                            <option t-foreach="options.id_types" t-as="idType" t-key="idType[0]" t-att-value="idType[0]" t-esc="idType[1]"/>
+                                        </select>
+                                    </label>
+                                    <label class="o_hms_wi_field">
+                                        <span>ID number</span>
+                                        <input class="o_input" t-model="state.newGuest.hotel_id_number"/>
+                                    </label>
+                                    <div class="o_hms_wi_field">
+                                        <span>Nationality</span>
+                                        <RecordSelector resModel="'res.country'" resId="state.newGuest.hotel_nationality_id"
+                                                        update="(id) => this.state.newGuest.hotel_nationality_id = id" placeholder.translate="Country"/>
+                                    </div>
+                                    <button class="btn btn-link px-0 text-start" t-on-click="clearGuest"><i class="fa fa-search me-1"/>Search existing guests instead</button>
+                                </div>
+                                <div t-else="" class="o_hms_wi_search">
+                                    <i class="fa fa-search"/>
+                                    <AutoComplete sources="guestSources" placeholder.translate="Search guest by name, phone, email or ID number…"
+                                                  autofocus="true" inputDebounceDelay="200" class="'flex-grow-1'">
+                                        <t t-set-slot="guestOption" t-slot-scope="option">
+                                            <div t-if="option.data.create" class="text-primary fw-semibold">
+                                                <i class="fa fa-user-plus me-2"/><t t-esc="option.label"/>
+                                            </div>
+                                            <div t-else="" class="d-flex align-items-center gap-2">
+                                                <span class="fw-semibold" t-esc="option.label"/>
+                                                <i t-if="option.data.hotel_is_vip" class="fa fa-star text-warning"/>
+                                                <i t-if="option.data.hotel_is_blacklisted" class="fa fa-ban text-danger"/>
+                                                <small class="o_hms_muted ms-auto" t-esc="option.data.phone or option.data.email or ''"/>
+                                            </div>
+                                        </t>
+                                    </AutoComplete>
+                                    <button class="btn btn-secondary text-nowrap" t-on-click="() => this.newGuest()"><i class="fa fa-user-plus me-1"/>New guest</button>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- 2. Stay -->
+                        <section class="o_hms_card o_hms_wi_step o_hms_wi_row o_done">
+                            <h2 class="o_hms_card_title"><span class="o_hms_wi_num">2</span>Stay</h2>
+                            <div class="o_hms_wi_step_body o_hms_wi_stay">
+                                <div class="btn-group" role="group" aria-label="Stay type">
+                                    <button class="btn btn-secondary" t-att-class="{ active: state.stayType === 'night' }" t-on-click="() => this.setStayType('night')">
+                                        <i class="fa fa-moon-o me-1"/>Night stay
+                                    </button>
+                                    <button class="btn btn-secondary o_hms_wi_dayuse" t-att-class="{ active: state.stayType === 'day_use' }" t-on-click="() => this.setStayType('day_use')">
+                                        <i class="fa fa-sun-o me-1"/>Day use
+                                    </button>
+                                </div>
+                                <t t-if="state.stayType === 'night'">
+                                    <div class="o_hms_wi_field">
+                                        <span>Nights</span>
+                                        <t t-call="hotel_base.WalkInStepper"><t t-set="field" t-value="'nights'"/><t t-set="min" t-value="1"/></t>
+                                    </div>
+                                    <div class="o_hms_wi_field">
+                                        <span>Departure</span>
+                                        <DateTimeInput value="checkOut" type="'date'" minDate="checkIn.plus({ days: 1 }).startOf('day')" onChange.bind="onDepartureChange"/>
+                                    </div>
+                                </t>
+                                <div t-else="" class="o_hms_wi_field">
+                                    <span>Duration</span>
+                                    <div t-if="options.slab_hours.length" class="btn-group" role="group">
+                                        <button t-foreach="options.slab_hours" t-as="hours" t-key="hours" class="btn btn-secondary"
+                                                t-att-class="{ active: state.hours === hours }" t-on-click="() => this.update({ hours })">
+                                            <t t-esc="hours"/> h
+                                        </button>
+                                    </div>
+                                    <span t-else="" class="o_hms_muted">No day-use slabs configured</span>
+                                </div>
+                                <div class="o_hms_wi_field">
+                                    <span>Adults</span>
+                                    <t t-call="hotel_base.WalkInStepper"><t t-set="field" t-value="'adults'"/><t t-set="min" t-value="1"/></t>
+                                </div>
+                                <div class="o_hms_wi_field">
+                                    <span>Children</span>
+                                    <t t-call="hotel_base.WalkInStepper"><t t-set="field" t-value="'children'"/><t t-set="min" t-value="0"/></t>
+                                </div>
+                                <label t-if="options.pricelists.length > 1" class="o_hms_wi_field">
+                                    <span>Rate plan</span>
+                                    <select class="o_input" t-on-change="onPricelistChange">
+                                        <option t-foreach="options.pricelists" t-as="pricelist" t-key="pricelist.id" t-att-value="pricelist.id"
+                                                t-att-selected="pricelist.id === state.pricelistId" t-esc="pricelist.name"/>
+                                    </select>
+                                </label>
+                                <div class="o_hms_wi_staytime o_hms_muted">
+                                    <i class="fa fa-clock-o me-1"/>
+                                    <t t-esc="checkIn.toFormat('ccc d LLL, HH:mm')"/> → <t t-esc="checkOut.toFormat('ccc d LLL, HH:mm')"/>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- 3. Room -->
+                        <section class="o_hms_card o_hms_wi_step" t-att-class="{ o_done: state.roomId }">
+                            <h2 class="o_hms_card_title"><span class="o_hms_wi_num">3</span>Room<small class="o_hms_muted">Price for <t t-esc="stayLabel"/>, before taxes</small></h2>
+                            <div class="o_hms_wi_step_body">
+                                <div t-if="!options.room_types.length" class="o_hms_empty">
+                                    <i class="fa fa-bed"/>No room type can be sold for this stay
+                                </div>
+                                <div class="o_hms_wi_types">
+                                    <article t-foreach="options.room_types" t-as="type" t-key="type.id" class="o_hms_wi_type"
+                                             t-att-class="{ o_selected: selectedType?.id === type.id, o_unavailable: !type.fits or !type.rooms.length or isClosed(type) }">
+                                        <button type="button" class="o_hms_photo_band" t-att-disabled="!type.fits or !type.rooms.length or isClosed(type)"
+                                                title="Take the first room that is ready" t-on-click="() => this.pickRoom(type)">
+                                            <img t-if="type.has_image" t-attf-src="/web/image/hotel.room.type/{{ type.id }}/image_512" alt=""/>
+                                            <strong class="text-truncate" t-esc="type.name"/>
+                                            <small>
+                                                <i class="fa fa-user me-1"/><t t-esc="type.max_adults"/> adults
+                                                <t t-if="type.max_children"> · <i class="fa fa-child me-1"/><t t-esc="type.max_children"/> <t t-esc="type.max_children == 1 ? 'child' : 'children'"/></t>
+                                                · <t t-esc="type.rooms.length"/> free
+                                            </small>
+                                            <span class="o_hms_wi_price" t-esc="format(type.quote)"/>
+                                        </button>
+                                        <div t-if="type.rule" class="o_hms_wi_note o_hms_wi_rule" role="note">
+                                            <i class="fa fa-calendar-times-o me-1"/><t t-esc="type.rule"/>
+                                            <t t-if="options.can_override"> As a manager, you can still sell it.</t>
+                                        </div>
+                                        <div t-if="!type.fits" class="o_hms_wi_note">Too many guests for this room type</div>
+                                        <div t-elif="!type.rooms.length" class="o_hms_wi_note">Sold out</div>
+                                        <div t-elif="!isClosed(type)" class="o_hms_wi_rooms">
+                                            <button t-foreach="type.rooms" t-as="room" t-key="room.id" class="o_hms_wi_room"
+                                                    t-att-class="{ o_selected: state.roomId === room.id }"
+                                                    t-att-title="room.floor" t-on-click="() => this.state.roomId = room.id">
+                                                <span class="fw-bold" t-esc="room.name"/>
+                                                <i t-attf-class="fa {{ housekeepingStates[room.housekeeping].icon }} o_hms_tone_{{ room.housekeeping }}"
+                                                   t-att-title="housekeepingStates[room.housekeeping].label"/>
+                                                <small t-if="['dirty', 'cleaning'].includes(room.housekeeping)" class="o_hms_tone_dirty" t-esc="housekeepingStates[room.housekeeping].label"/>
+                                            </button>
+                                        </div>
+                                    </article>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- 4. Add-ons -->
+                        <section t-if="options.services.length" class="o_hms_card o_hms_wi_step o_done">
+                            <h2 class="o_hms_card_title"><span class="o_hms_wi_num">4</span>Add-ons</h2>
+                            <div class="o_hms_wi_step_body o_hms_wi_addons">
+                                <div t-foreach="options.services" t-as="service" t-key="service.id" class="o_hms_wi_addon"
+                                     t-att-class="{ o_selected: state.services[service.id] }">
+                                    <div class="flex-grow-1 min-w-0">
+                                        <div class="fw-semibold text-truncate" t-esc="service.name"/>
+                                        <small class="o_hms_muted"><t t-esc="format(service.price)"/> · <t t-esc="service.charge_label"/></small>
+                                    </div>
+                                    <div class="o_hms_stepper">
+                                        <button class="btn btn-light" aria-label="Less" t-on-click="() => this.setServiceQty(service.id, (state.services[service.id] || 0) - 1)">−</button>
+                                        <span t-esc="state.services[service.id] || 0"/>
+                                        <button class="btn btn-light" aria-label="More" t-on-click="() => this.setServiceQty(service.id, (state.services[service.id] || 0) + 1)">+</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- 5. Payment -->
+                        <section class="o_hms_card o_hms_wi_step o_hms_wi_row" t-att-class="{ o_done: !payAmount or state.journalId }">
+                            <h2 class="o_hms_card_title"><span class="o_hms_wi_num" t-esc="options.services.length ? 5 : 4"/>Payment</h2>
+                            <div class="o_hms_wi_step_body o_hms_wi_payment">
+                                <label class="o_hms_wi_field">
+                                    <span>Amount received</span>
+                                    <input class="o_input o_hms_wi_amount" type="number" min="0" step="any" t-att-value="payAmount.toFixed(2)"
+                                           t-on-change="onAmountChange"/>
+                                </label>
+                                <div class="o_hms_wi_field">
+                                    <span>Method</span>
+                                    <div class="btn-group flex-wrap" role="group">
+                                        <button t-foreach="options.journals" t-as="journal" t-key="journal.id" class="btn btn-secondary"
+                                                t-att-class="{ active: state.journalId === journal.id }" t-on-click="() => this.state.journalId = journal.id">
+                                            <i t-att-class="journal.type === 'cash' ? 'fa fa-money me-1' : 'fa fa-credit-card me-1'"/><t t-esc="journal.name"/>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="o_hms_wi_field">
+                                    <span>&#160;</span>
+                                    <div class="d-flex gap-2">
+                                        <button class="btn btn-link px-0" t-on-click="() => this.state.amount = null">Full amount</button>
+                                        <button class="btn btn-link px-0" t-on-click="() => this.state.amount = 0">Pay later</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+
+                    <!-- Summary -->
+                    <aside class="o_hms_card o_hms_wi_summary">
+                        <h2 class="o_hms_card_title">Summary</h2>
+                        <dl>
+                            <dt>Guest</dt>
+                            <dd t-esc="state.guest?.name or state.newGuest?.name or '—'"/>
+                            <dt>Stay</dt>
+                            <dd><t t-esc="stayLabel"/> · <t t-esc="state.adults"/> ad.<t t-if="state.children"> + <t t-esc="state.children"/> ch.</t></dd>
+                            <dt>Room</dt>
+                            <dd><t t-if="selectedRoom"><t t-esc="selectedRoom.name"/> · <t t-esc="selectedType.name"/></t><t t-else="">—</t></dd>
+                        </dl>
+                        <table class="o_hms_wi_lines">
+                            <tr t-if="selectedType">
+                                <td>Room charge</td>
+                                <td class="text-end" t-esc="format(selectedType.quote)"/>
+                            </tr>
+                            <tr t-foreach="addonLines" t-as="line" t-key="line.id">
+                                <td><t t-esc="line.name"/> × <t t-esc="line.qty * line.multiplier"/></td>
+                                <td class="text-end" t-esc="format(line.total)"/>
+                            </tr>
+                            <tr t-if="taxes">
+                                <td>Taxes</td>
+                                <td class="text-end" t-esc="format(taxes)"/>
+                            </tr>
+                            <tr class="o_hms_wi_total">
+                                <td>Estimated total</td>
+                                <td class="text-end" t-esc="format(total)"/>
+                            </tr>
+                            <tr>
+                                <td>Paid now</td>
+                                <td class="text-end" t-esc="format(payAmount)"/>
+                            </tr>
+                        </table>
+                        <p t-if="selectedType?.rule" class="o_hms_wi_override small"><i class="fa fa-unlock-alt me-1"/>Stay rule overridden by a manager</p>
+                        <div class="o_hms_wi_confirm">
+                            <button class="btn btn-primary btn-lg w-100 o_hms_wi_submit" t-att-disabled="missing.length or state.saving" t-on-click="confirm">
+                                <i t-att-class="state.saving ? 'fa fa-circle-o-notch fa-spin me-2' : 'fa fa-check me-2'"/>Confirm &amp; Check in
+                            </button>
+                            <small t-if="missing.length" class="o_hms_muted d-block text-center mt-2">Still needed: <t t-esc="missing.join(', ')"/></small>
+                            <small t-else="" class="o_hms_muted d-block text-center mt-2"><kbd>Ctrl</kbd> + <kbd>Enter</kbd></small>
+                        </div>
+                    </aside>
+                </div>
+            </Layout>
+        </div>
+    </t>
+
+    <t t-name="hotel_base.WalkInStepper">
+        <div class="o_hms_stepper">
+            <button class="btn btn-light" aria-label="Less" t-att-disabled="state[field] &lt;= min" t-on-click="() => this.step(field, -1, min)">−</button>
+            <span t-esc="state[field]"/>
+            <button class="btn btn-light" aria-label="More" t-on-click="() => this.step(field, 1, min)">+</button>
+        </div>
+    </t>
+</templates>

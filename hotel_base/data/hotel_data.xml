@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="seq_hotel_booking" model="ir.sequence">
+        <field name="name">Hotel Booking</field>
+        <field name="code">hotel.booking</field>
+        <field name="prefix">BK/%(year)s/</field>
+        <field name="padding">5</field>
+        <field name="company_id" eval="False"/>
+    </record>
+
+    <record id="product_hotel_penalty" model="product.product">
+        <field name="name">Cancellation / No-show Charge</field>
+        <field name="type">service</field>
+        <field name="hotel_product_type">service</field>
+        <field name="sale_ok" eval="False"/>
+        <field name="list_price">0.0</field>
+        <field name="taxes_id" eval="[Command.clear()]"/>
+        <field name="invoice_policy">order</field>
+    </record>
+
+    <record id="ir_cron_hotel_night_audit" model="ir.cron">
+        <field name="name">Hotel: Night Audit</field>
+        <field name="model_id" ref="model_hotel_booking"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_night_audit()</field>
+        <field name="user_id" ref="base.user_root"/>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+    </record>
+
+    <record id="ir_cron_hotel_hourly" model="ir.cron">
+        <field name="name">Hotel: Release Holds and Day-use No-shows</field>
+        <field name="model_id" ref="model_hotel_booking"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_hourly()</field>
+        <field name="user_id" ref="base.user_root"/>
+        <field name="interval_number">1</field>
+        <field name="interval_type">hours</field>
+    </record>
+
+    <!-- Guest loyalty: the highest tier reached by nights stayed (or spend, when set) applies -->
+    <record id="loyalty_tier_member" model="hotel.loyalty.tier">
+        <field name="name">Member</field>
+        <field name="sequence">1</field>
+        <field name="color">0</field>
+        <field name="company_id" eval="False"/>
+    </record>
+    <record id="loyalty_tier_silver" model="hotel.loyalty.tier">
+        <field name="name">Silver</field>
+        <field name="sequence">2</field>
+        <field name="min_nights">5</field>
+        <field name="color">7</field>
+        <field name="company_id" eval="False"/>
+        <field name="benefits">Welcome drink on arrival. Late check-out until 2 pm when the room is free.</field>
+    </record>
+    <record id="loyalty_tier_gold" model="hotel.loyalty.tier">
+        <field name="name">Gold</field>
+        <field name="sequence">3</field>
+        <field name="min_nights">10</field>
+        <field name="color">3</field>
+        <field name="company_id" eval="False"/>
+        <field name="benefits">Room upgrade when one is free on arrival. Welcome drink. Late check-out until 4 pm.</field>
+    </record>
+
+</odoo>

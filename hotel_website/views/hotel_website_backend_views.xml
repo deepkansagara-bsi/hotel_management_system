@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="hotel_room_type_view_form" model="ir.ui.view">
+        <field name="name">hotel.room.type.form.website</field>
+        <field name="model">hotel.room.type</field>
+        <field name="inherit_id" ref="hotel_base.hotel_room_type_view_form"/>
+        <field name="arch" type="xml">
+            <page name="description" position="attributes">
+                <attribute name="string">Website</attribute>
+            </page>
+            <field name="description" position="before">
+                <field name="website_tagline" placeholder="One line, e.g. A king bed and the bay below"/>
+            </field>
+            <field name="description" position="after">
+                <group string="Photos">
+                    <field name="website_gallery_ids" widget="many2many_binary"/>
+                    <field name="website_panorama" widget="image" options="{'size': [0, 120]}"/>
+                </group>
+            </field>
+        </field>
+    </record>
+
+    <record id="hotel_rate_plan_view_form" model="ir.ui.view">
+        <field name="name">product.pricelist.hotel.rate.plan.form.website</field>
+        <field name="model">product.pricelist</field>
+        <field name="inherit_id" ref="hotel_base.hotel_rate_plan_view_form"/>
+        <field name="arch" type="xml">
+            <field name="hotel_cancel_policy_id" position="after">
+                <field name="hotel_website_rate"/>
+                <field name="hotel_website_name" placeholder="e.g. Flexible"
+                       invisible="not hotel_website_rate and not hotel_promo_code"/>
+                <field name="hotel_promo_code" placeholder="e.g. SPRING"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="hotel_booking_view_form" model="ir.ui.view">
+        <field name="name">hotel.booking.form.website</field>
+        <field name="model">hotel.booking</field>
+        <field name="inherit_id" ref="hotel_base.hotel_booking_view_form"/>
+        <field name="arch" type="xml">
+            <field name="special_requests" position="before">
+                <field name="website_addon_summary" invisible="not website_addon_summary"/>
+            </field>
+        </field>
+    </record>
+</odoo>

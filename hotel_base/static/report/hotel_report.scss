@@ -1,0 +1,135 @@
+// The one design of every printed document. wkhtmltopdf renders it: tables instead of flex gaps, no CSS
+// variables, TTF fonts that Odoo ships. Little ink (ivory tints, navy and brass rules) so it prints in black and white.
+$hms-navy: #0e1440;
+$hms-ink: #16123a;
+$hms-muted: #5c567c;
+$hms-brass: #b5893f;
+$hms-ivory: #fbf7ef;
+$hms-line: #e9e0cf;
+$hms-head: 'Montserrat', 'Lato', Arial, sans-serif;
+
+.o_hms_doc, .o_hms_article {
+    color: $hms-ink;
+    font-family: 'Lato', Arial, sans-serif;
+}
+
+.o_hms_head {
+    width: 100%;
+    margin-bottom: 0;
+
+    &, tbody, tr, td { border: 0 !important; }
+    & { border-bottom: 2px solid $hms-navy !important; }
+
+    td { padding: 0 0 8px; vertical-align: bottom; }
+    img { max-width: 260px; max-height: 62px; }
+    .o_hms_hotel { text-align: right; font-size: 11px; line-height: 1.5; color: $hms-muted; }
+    .o_hms_name { font-family: $hms-head; font-size: 19px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: $hms-navy; }
+    p { margin: 0; }
+}
+.o_hms_rule {
+    height: 4px;
+    margin-bottom: 14px;
+    border-bottom: 1px solid $hms-brass;
+}
+
+.o_hms_article {
+    h2 {
+        margin: 0 0 14px;
+        font-family: $hms-head;
+        font-size: 23px;
+        font-weight: 700;
+        color: $hms-navy;
+
+        &:after {
+            content: '';
+            display: block;
+            width: 44px;
+            margin-top: 6px;
+            border-top: 3px solid $hms-brass;
+        }
+        small { font-size: 15px; color: $hms-muted !important; }
+    }
+    .text-center h2:after { margin-left: auto; margin-right: auto; }
+    // The till's sales details paints its section heads grey: the hotel's ivory and brass instead.
+    .bg-secondary {
+        border-bottom: 2px solid $hms-brass;
+        background-color: $hms-ivory !important;
+        color: $hms-navy !important;
+    }
+    h3, h4, h5 { font-family: $hms-head; font-weight: 700; color: $hms-navy; }
+    h5 { margin-top: 18px; font-size: 14px; }
+    strong { color: $hms-navy; }
+    .address { font-size: 13px; }
+
+    // The title block: dates, references, guest and room.
+    #informations {
+        margin: 0 0 16px !important;
+        padding: 8px 0;
+        border: 1px solid $hms-line;
+        border-left: 3px solid $hms-brass;
+        background-color: $hms-ivory;
+
+        > div { padding-right: 8px !important; padding-left: 9px !important; }
+        strong {
+            display: block;
+            font-size: 9.5px;
+            letter-spacing: .09em;
+            text-transform: uppercase;
+            color: $hms-muted;
+        }
+    }
+
+    table.table {
+        color: $hms-ink;
+
+        thead th {
+            padding: 6px 6px;
+            border: 0;
+            border-bottom: 2px solid $hms-brass !important;
+            background-color: $hms-ivory !important;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: .07em;
+            text-transform: uppercase;
+            vertical-align: bottom;
+            color: $hms-navy !important;
+        }
+        td, tbody th {
+            padding: 5px 6px;
+            border: 0;
+            border-bottom: 1px solid $hms-line;
+        }
+        tr { page-break-inside: avoid; }
+    }
+    // One table style: horizontal rules only, no side borders.
+    table.table:not(.table-bordered) {
+        &, thead, tbody, tfoot, tr, th, td { border-right: 0 !important; border-left: 0 !important; }
+    }
+    table.table-bordered {
+        td, th { border: 1px solid $hms-line !important; }
+        th { background-color: $hms-ivory; color: $hms-navy; }
+    }
+
+    // Totals: the sum in navy rules on ivory, never a dark block.
+    table.table tr.o_total td {
+        border-top: 2px solid $hms-navy !important;
+        border-bottom: 2px solid $hms-navy !important;
+        background-color: $hms-ivory !important;
+        font-size: 14px;
+        font-weight: 700;
+        color: $hms-navy;
+    }
+    #total, .o_total_table { page-break-inside: avoid; }
+}
+
+.o_hms_footer {
+    padding-top: 6px;
+    border-top: 1px solid $hms-brass;
+    text-align: center;
+    font-size: 10px;
+    line-height: 1.5;
+    color: $hms-muted;
+
+    p { margin: 0; }
+    .o_hms_thanks { font-family: $hms-head; font-size: 11px; font-weight: 700; color: $hms-navy; }
+}

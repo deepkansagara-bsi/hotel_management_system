@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="hotel_base.Trend">
+        <span t-if="trend" class="o_hms_trend" t-att-class="'o_hms_trend_' + trend.tone" t-att-title="trend.label">
+            <i class="fa" t-att-class="trend.icon"/><b t-esc="trend.text"/> <span t-esc="trend.label"/>
+        </span>
+    </t>
+
+    <t t-name="hotel_base.HotelHero">
+        <header class="o_hms_top">
+            <div>
+                <p class="o_hms_eyebrow"><t t-esc="greeting"/><span t-esc="today"/></p>
+                <h1 t-esc="props.house.hotel"/>
+            </div>
+            <nav t-if="views.length" class="o_hms_pills" aria-label="Dashboards">
+                <button t-foreach="views" t-as="view" t-key="view.key" t-att-aria-current="view.key === props.view ? 'page' : false"
+                        t-on-click="() => this.open(view)"><i class="fa" t-att-class="view.icon"/><t t-esc="view.label"/></button>
+            </nav>
+            <div class="o_hms_actions"><t t-slot="actions"/></div>
+        </header>
+        <t t-slot="figures"/>
+        <div class="o_hms_stage">
+            <t t-slot="default"/>
+            <aside class="o_hms_aside">
+                <section class="o_hms_tonight">
+                    <header>
+                        <h2>Tonight</h2>
+                        <button class="o_hms_refresh" title="Refresh now" t-on-click="() => props.onRefresh()"><i class="fa fa-refresh"/><t t-esc="props.updatedAt"/></button>
+                    </header>
+                    <div class="o_hms_ring" t-attf-style="--part: {{props.house.occupancy}}%">
+                        <strong><t t-esc="props.house.occupancy"/><small>%</small></strong>
+                    </div>
+                    <div class="o_hms_sold">
+                        <b><t t-esc="props.house.sold"/> of <t t-esc="props.house.available"/></b>rooms sold
+                        <t t-call="hotel_base.Trend"><t t-set="trend" t-value="occupancyTrend"/></t>
+                    </div>
+                    <dl>
+                        <div t-foreach="facts" t-as="fact" t-key="fact_index">
+                            <dt t-esc="fact.label"/>
+                            <dd><t t-esc="fact.value"/><t t-call="hotel_base.Trend"><t t-set="trend" t-value="fact.trend"/></t></dd>
+                        </div>
+                    </dl>
+                </section>
+                <t t-slot="aside"/>
+            </aside>
+        </div>
+    </t>
+</templates>

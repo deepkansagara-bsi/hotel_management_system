@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_groups_privilege_hotel" model="res.groups.privilege">
+        <field name="name">Hotel</field>
+        <field name="category_id" ref="base.module_category_services"/>
+    </record>
+
+    <!-- Rate plans are pricelists: activate the pricelist feature (same as the Sales setting) -->
+    <record id="base.group_user" model="res.groups">
+        <field name="implied_ids" eval="[(4, ref('product.group_product_pricelist'))]"/>
+    </record>
+
+    <record id="group_hotel_receptionist" model="res.groups">
+        <field name="name">Receptionist</field>
+        <field name="sequence">10</field>
+        <field name="privilege_id" ref="res_groups_privilege_hotel"/>
+        <field name="implied_ids" eval="[(4, ref('sales_team.group_sale_salesman_all_leads')), (4, ref('base.group_partner_manager')), (3, ref('account.group_account_invoice'))]"/>
+    </record>
+
+    <record id="group_hotel_manager" model="res.groups">
+        <field name="name">Manager</field>
+        <field name="sequence">20</field>
+        <field name="privilege_id" ref="res_groups_privilege_hotel"/>
+        <field name="implied_ids" eval="[(4, ref('group_hotel_receptionist')), (4, ref('product.group_product_manager')), (4, ref('account.group_account_invoice'))]"/>
+        <field name="user_ids" eval="[(4, ref('base.user_root')), (4, ref('base.user_admin'))]"/>
+    </record>
+
+    <record id="hotel_booking_company_rule" model="ir.rule">
+        <field name="name">Hotel booking: multi-company</field>
+        <field name="model_id" ref="model_hotel_booking"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="hotel_booking_line_company_rule" model="ir.rule">
+        <field name="name">Hotel booking line: multi-company</field>
+        <field name="model_id" ref="model_hotel_booking_line"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="hotel_room_company_rule" model="ir.rule">
+        <field name="name">Hotel room: multi-company</field>
+        <field name="model_id" ref="model_hotel_room"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="hotel_room_block_company_rule" model="ir.rule">
+        <field name="name">Out-of-order block: multi-company</field>
+        <field name="model_id" ref="model_hotel_room_block"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="hotel_room_type_company_rule" model="ir.rule">
+        <field name="name">Hotel room type: multi-company</field>
+        <field name="model_id" ref="model_hotel_room_type"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="hotel_rate_step_company_rule" model="ir.rule">
+        <field name="name">Demand price step: multi-company</field>
+        <field name="model_id" ref="model_hotel_rate_step"/>
+        <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="hotel_stay_rule_company_rule" model="ir.rule">
+        <field name="name">Stay rule: multi-company</field>
+        <field name="model_id" ref="model_hotel_stay_rule"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="hotel_loyalty_tier_company_rule" model="ir.rule">
+        <field name="name">Loyalty tier: multi-company</field>
+        <field name="model_id" ref="model_hotel_loyalty_tier"/>
+        <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="hotel_channel_company_rule" model="ir.rule">
+        <field name="name">Booking site: multi-company</field>
+        <field name="model_id" ref="model_hotel_channel"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="hotel_channel_room_company_rule" model="ir.rule">
+        <field name="name">Booking site room type: multi-company</field>
+        <field name="model_id" ref="model_hotel_channel_room"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="hotel_channel_reservation_company_rule" model="ir.rule">
+        <field name="name">Booking site reservation: multi-company</field>
+        <field name="model_id" ref="model_hotel_channel_reservation"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="hotel_channel_log_company_rule" model="ir.rule">
+        <field name="name">Booking site sync log: multi-company</field>
+        <field name="model_id" ref="model_hotel_channel_log"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+</odoo>

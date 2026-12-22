@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="template" xml:space="preserve">
+    <t t-name="hotel_pos.ControlButtons" t-inherit="point_of_sale.ControlButtons" t-inherit-mode="extension">
+        <xpath expr="//SelectPartnerButton" position="after">
+            <button t-if="pos.hotelChargeToRoom and !props.showRemainingButtons" t-att-class="buttonClass"
+                    class="o_hotel_pos_room_button text-truncate" t-on-click="() => pos.selectHotelRoom()">
+                <i class="fa fa-bed me-1" aria-hidden="true"/>
+                <t t-if="currentOrder?.hotel_room_id">Room <t t-esc="currentOrder.hotel_room_id.name"/></t>
+                <t t-else="">Room</t>
+            </button>
+        </xpath>
+    </t>
+
+    <t t-name="hotel_pos.ReceiptHeader" t-inherit="point_of_sale.ReceiptHeader" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('pos-receipt-contact')]" position="inside">
+            <div t-if="order.hotel_room_id" class="o_hotel_pos_receipt_room fw-bold fs-4 mt-1">
+                Room <t t-esc="order.hotel_room_id.name"/>
+            </div>
+        </xpath>
+    </t>
+
+    <t t-name="hotel_pos.ReceiptHotelName" t-inherit="point_of_sale.ReceiptHeader" t-inherit-mode="extension">
+        <xpath expr="//img[hasclass('pos-receipt-logo')]" position="after">
+            <div class="o_hotel_receipt_name text-center">
+                <t t-esc="order.company.name"/>
+                <div t-if="order.company.city" class="o_hotel_receipt_place" t-esc="order.company.city"/>
+            </div>
+        </xpath>
+    </t>
+
+    <!-- Till receipt (screen, 80 mm, email): a slip to sign for a room charge, and the hotel's thank-you -->
+    <t t-name="hotel_pos.OrderReceipt" t-inherit="point_of_sale.OrderReceipt" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('before-footer')]" position="before">
+            <t t-set="roomLines" t-value="paymentLines.filter((line) => line.payment_method_id.hotel_charge_to_room)"/>
+            <div t-if="order.hotel_room_id and roomLines.length" class="o_hotel_room_slip">
+                <div class="o_hotel_room_slip_title">Charged to room <t t-esc="order.hotel_room_id.name"/></div>
+                <div t-if="order.partner_id" t-esc="order.partner_id.name"/>
+                <div class="d-flex justify-content-between fw-bold">
+                    <span>On your room bill</span>
+                    <span class="font-monospace" t-esc="formatCurrency(roomLines.reduce((total, line) => total + line.getAmount(), 0))"/>
+                </div>
+                <div class="o_hotel_room_slip_sign">Guest signature</div>
+            </div>
+        </xpath>
+        <xpath expr="//div[hasclass('pos-config-name')]/following-sibling::div" position="replace">
+            <!-- no stray commas when the hotel has no street or postcode -->
+            <div t-esc="[company.street, company.city, company.state_id?.code, company.zip].filter((part) => part).join(', ')"/>
+        </xpath>
+        <xpath expr="//div[hasclass('footer-powered-by')]" position="replace">
+            <div class="o_hotel_receipt_thanks text-center">Thank you for choosing <t t-esc="order.company.name"/></div>
+        </xpath>
+    </t>
+
+    <!-- Receipt date as on the hotel's documents, and the lone order number says what it is -->
+    <t t-name="hotel_pos.ReceiptDates" t-inherit="point_of_sale.ReceiptHeader" t-inherit-mode="extension">
+        <xpath expr="//div[@id='order-date']" position="attributes">
+            <attribute name="t-out">order.date_order.toFormat('ccc d LLL y, HH:mm')</attribute>
+        </xpath>
+        <xpath expr="//span[hasclass('tracking-number')]" position="before">
+            <span class="fs-3 me-1">Order</span>
+        </xpath>
+    </t>
+
+    <!-- Start and idle screens: "Back office", and a date without stray commas -->
+    <t t-name="hotel_pos.LoginScreen" t-inherit="point_of_sale.LoginScreen" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('timer-date')]" position="attributes">
+            <attribute name="t-esc">hotelDate</attribute>
+        </xpath>
+    </t>
+    <t t-name="hotel_pos.SaverScreen" t-inherit="point_of_sale.SaverScreen" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('timer-date')]" position="attributes">
+            <attribute name="t-esc">hotelDate</attribute>
+        </xpath>
+    </t>
+    <t t-name="hotel_pos.Navbar" t-inherit="point_of_sale.Navbar" t-inherit-mode="extension">
+        <xpath expr="//DropdownItem[contains(text(), 'Backend')]" position="replace">
+            <DropdownItem onSelected="() => pos.closePos()">Back office</DropdownItem>
+        </xpath>
+    </t>
+
+    <!-- Kitchen and bar ticket: the room in large letters -->
+    <t t-name="hotel_pos.OrderChangeReceipt" t-inherit="point_of_sale.OrderChangeReceipt" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('receipt-header')]" position="inside">
+            <div t-if="data.hotel_room" class="o_hotel_ticket_room">Room <t t-esc="data.hotel_room"/></div>
+        </xpath>
+    </t>
+</templates>

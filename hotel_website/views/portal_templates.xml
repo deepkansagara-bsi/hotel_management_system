@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="portal_my_home" inherit_id="portal.portal_my_home" name="Hotel: bookings on the account page">
+        <xpath expr="//div[@id='portal_alert_category']" position="before">
+            <div class="o_portal_category row g-2 mt-3">
+                <t t-call="portal.portal_docs_entry">
+                    <t t-set="title">Your bookings</t>
+                    <t t-set="text">See, pay or cancel your hotel bookings</t>
+                    <t t-set="url" t-value="'/my/bookings'"/>
+                    <t t-set="icon" t-value="'/hotel_website/static/src/img/portal-bookings.svg'"/>
+                    <t t-set="placeholder_count" t-value="'hotel_booking_count'"/>
+                </t>
+            </div>
+        </xpath>
+    </template>
+
+    <template id="booking_row">
+        <article class="hw-sheet hw-stay">
+            <t t-set="b" t-value="booking._hotel_tz()"/>
+            <t t-set="line" t-value="b.line_ids[:1]"/>
+            <img t-if="line.room_type_id.image_128" t-att-src="'/web/image/hotel.room.type/%s/image_512' % line.room_type_id.id" t-att-alt="line.room_type_id.name" loading="lazy"/><span t-else=""/>
+            <div>
+                <h3 t-out="', '.join(b.line_ids.room_type_id.mapped('name'))"/>
+                <t t-call="hotel_website.booking_dates"/>
+                <p class="mt-2"><t t-call="hotel_website.status_tag"/> <span class="ms-2 hw-num" t-out="booking.name"/></p>
+            </div>
+            <a class="hw-link" t-att-href="booking.access_url">Open<span class="visually-hidden"> <t t-out="booking.name"/></span></a>
+        </article>
+    </template>
+
+    <template id="my_bookings" name="Hotel: my bookings">
+        <t t-call="website.layout">
+            <t t-set="additional_title">My bookings</t>
+            <div id="wrap" class="hw hw--book">
+                <div class="hw-wrap--narrow">
+                    <header class="hw-page-head"><h1>My bookings</h1></header>
+                    <div t-if="not upcoming and not past" class="hw-sheet"><h2>No bookings yet</h2><p>When you book a room, it will be here with your bill and confirmation.</p><div class="hw-actions"><a class="btn btn-primary" href="/rooms">See the rooms</a><a class="hw-link" href="/my-booking?other=1">I booked without signing in</a></div></div>
+                    <t t-if="upcoming"><h2 class="visually-hidden">Upcoming</h2><t t-foreach="upcoming" t-as="booking" t-call="hotel_website.booking_row"/></t>
+                    <t t-if="past"><h2 class="h3 mt-5 mb-3">Past</h2><t t-foreach="past" t-as="booking" t-call="hotel_website.booking_row"/></t>
+                    <p t-if="upcoming or past" class="mt-4"><a class="hw-link" href="/my-booking?other=1">Find a booking made without signing in</a></p>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    <template id="my_booking" name="Hotel: one booking">
+        <t t-call="website.layout">
+            <t t-set="additional_title" t-value="booking.name"/>
+            <div id="wrap" class="hw hw--book hw-has-bar">
+                <div class="hw-wrap">
+                    <t t-set="query" t-value="'?access_token=%s' % token"/>
+                    <a t-if="not request.env.user._is_public()" class="hw-link hw-back mb-3" href="/my/bookings">All my bookings</a>
+                    <div class="hw-flow">
+                        <div class="hw-sheet">
+                            <p class="mb-2"><t t-call="hotel_website.status_tag"/></p>
+                            <h1>Booking <t t-out="booking.name"/></h1>
+                            <p class="hw-lead"><t t-out="booking.partner_id.name"/></p>
+                            <div t-if="cancelled" class="hw-note hw-note--ok" role="status"><t t-call="hotel_website.icon" icon.f="check"/><p>Your booking is cancelled.<t t-if="booking.amount_guest_due &lt; 0"> We will refund <t t-out="booking._hotel_money(-booking.amount_guest_due)"/> to the card or account you paid with.</t><t t-elif="booking.amount_guest_due > 0"> <t t-out="booking._hotel_money(booking.amount_guest_due)"/> is still due under the cancellation terms. The hotel will contact you.</t></p></div>
+                            <t t-if="booking.state == 'confirmed'">
+                                <t t-set="ready" t-value="hotel_company.hotel_checkin_time"/>
+                                <div t-if="booking.online_checkin_date" class="hw-note hw-note--ok" role="status"><t t-call="hotel_website.icon" icon.f="check"/><div><p><strong>You are checked in online.</strong></p><p>At the desk we only hand you your key. Your room is ready from <t t-out="'%02d:%02d' % (int(ready), round(ready % 1 * 60))"/>.</p></div></div>
+                                <div t-elif="checkin_open" class="hw-note hw-checkin-cta"><t t-call="hotel_website.icon" icon.f="card"/><div><p><strong>Check in online and skip the queue.</strong></p><p>Give your details and ID and sign the registration card now; at the desk we only hand you your key.</p><a class="btn btn-outline-primary mt-3" t-attf-href="/my/bookings/{{booking.id}}/checkin{{query}}">Check in online</a></div></div>
+                                <p t-else="" class="hw-muted">Online check-in opens <t t-out="hotel_company.hotel_online_checkin_days"/> days before you arrive. We will email you the link.</p>
+                            </t>
+                            <div class="hw-actions mt-3 mb-4">
+                                <a t-if="booking.state in ('draft', 'confirmed', 'checked_in') and to_pay" class="btn btn-primary" t-attf-href="/book/{{booking.id}}/pay{{query}}">Pay <t t-out="booking._hotel_money(to_pay)"/></a>
+                                <a t-if="booking.state in ('confirmed', 'checked_in')" class="hw-link" t-attf-href="/my/bookings/{{booking.id}}/confirmation.pdf{{query}}">Download confirmation</a>
+                                <a t-if="booking.state == 'checked_out'" class="hw-link" t-attf-href="/my/bookings/{{booking.id}}/bill.pdf{{query}}">Download bill</a>
+                                <a t-if="booking.state == 'checked_out' and not booking.review_date" class="hw-link" t-attf-href="/my/bookings/{{booking.id}}/review{{query}}">Review my stay</a>
+                                <a t-foreach="invoices.filtered(lambda move: move.partner_id == booking.partner_id)" t-as="invoice" class="hw-link" t-attf-href="/my/bookings/{{booking.id}}/invoice.pdf{{query}}&amp;invoice_id={{invoice.id}}">Download invoice <t t-out="invoice.name"/></a>
+                            </div>
+                            <t t-if="booking.deposit_payment_ids">
+                                <h2 class="h3 mt-5">Payments</h2>
+                                <table class="hw-table mb-5"><thead><tr><th scope="col">Date</th><th scope="col">Method</th><th scope="col">Amount</th></tr></thead><tbody>
+                                    <tr t-foreach="booking.deposit_payment_ids.filtered(lambda p: p.state in ('in_process', 'paid'))" t-as="payment"><td><span t-field="payment.date" t-options="{'widget': 'date', 'format': 'EEE d MMM y'}"/></td><td t-out="payment.payment_transaction_id.payment_method_id.name or payment.journal_id.name"/><td><t t-if="payment.payment_type == 'outbound'">Refund </t><t t-out="booking._hotel_money(payment.amount)"/></td></tr>
+                                </tbody></table>
+                            </t>
+                            <t t-if="booking.state in ('confirmed', 'draft')">
+                                <h2 class="h3 mt-5">Change your plans</h2>
+                                <p>To change your dates, contact the hotel<t t-if="hotel_company.phone"> on <a t-attf-href="tel:{{hotel_company.phone}}" t-out="hotel_company.phone"/></t><t t-if="hotel_company.email"> or at <a t-attf-href="mailto:{{hotel_company.email}}" t-out="hotel_company.email"/></t>.</p>
+                                <button t-if="can_cancel" type="button" class="btn btn-outline-danger mb-4" data-bs-toggle="modal" data-bs-target="#hw_cancel">Cancel this booking</button>
+                            </t>
+                        </div>
+                        <t t-call="hotel_website.summary" total="booking._hotel_money(to_pay if to_pay > 0 else booking.amount_paid)"><t t-call="hotel_website.booking_summary_body"/></t>
+                    </div>
+                </div>
+                <div t-if="can_cancel" class="modal fade" id="hw_cancel" tabindex="-1" aria-labelledby="hw_cancel_title" aria-hidden="true">
+                    <div class="modal-dialog modal-dialog-centered"><form class="modal-content p-4" method="post" t-attf-action="/my/bookings/{{booking.id}}/cancel">
+                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/><input type="hidden" name="access_token" t-att-value="token"/><input type="hidden" name="charge" t-att-value="'%.2f' % preview['charge']"/>
+                        <h2 class="h3" id="hw_cancel_title">Cancel this booking?</h2>
+                        <dl class="hw-dl mb-4">
+                            <dt>Cancellation charge</dt><dd class="hw-num"><t t-if="preview['charge']"><strong t-out="booking._hotel_money(preview['charge'])"/>, tax included</t><strong t-else="">None</strong></dd>
+                            <dt>You have paid</dt><dd class="hw-num" t-out="booking._hotel_money(booking.amount_paid)"/>
+                            <dt t-if="preview['refund']">We refund</dt><dd t-if="preview['refund']" class="hw-num" t-out="booking._hotel_money(preview['refund'])"/>
+                            <dt t-if="preview['due']">You still owe</dt><dd t-if="preview['due']" class="hw-num" t-out="booking._hotel_money(preview['due'])"/>
+                        </dl>
+                        <div class="hw-actions mt-0"><button type="submit" class="btn btn-danger">Cancel booking<t t-if="preview['charge']"> for <t t-out="booking._hotel_money(preview['charge'])"/></t></button><button type="button" class="hw-link" data-bs-dismiss="modal">Keep my booking</button></div>
+                    </form></div>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    <template id="find_booking" name="Hotel: find my booking">
+        <t t-call="website.layout">
+            <t t-set="additional_title">Find my booking</t>
+            <div id="wrap" class="hw hw--book">
+                <div class="hw-wrap--narrow">
+                    <header class="hw-page-head"><h1>Find my booking</h1><p>Use the reference in your confirmation email.</p></header>
+                    <form class="hw-sheet hw-form" method="post" action="/my-booking">
+                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                        <div t-if="error" class="hw-note hw-note--bad" role="alert"><t t-call="hotel_website.icon" icon.f="info"/><p>We can't find a booking with this reference and email. Check both, or call the hotel.</p></div>
+                        <div class="hw-two">
+                            <div class="hw-field"><label for="f_ref">Booking reference</label><input id="f_ref" class="form-control" name="reference" required="required" autocomplete="off" t-att-value="reference"/></div>
+                            <div class="hw-field"><label for="f_email">Email used for the booking</label><input id="f_email" type="email" class="form-control" name="email" required="required" autocomplete="email" t-att-value="email"/></div>
+                        </div>
+                        <div class="hw-actions mt-2"><button type="submit" class="btn btn-primary">Find booking</button><a t-if="request.env.user._is_public()" class="hw-link" href="/web/login?redirect=/my/bookings">Sign in to see all my bookings</a></div>
+                    </form>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    <!-- Confirmation PDF: the extras, taxes and payments the guest saw on the website -->
+    <template id="report_booking_confirmation" inherit_id="hotel_base.report_hotel_booking_confirmation_document">
+        <xpath expr="//tr[hasclass('o_total')]/.." position="replace">
+            <table class="table table-sm">
+                <tr t-foreach="doc._website_stay_rows()" t-as="row"><td t-out="row[0]"/><td class="text-end" t-out="doc._hotel_money(row[1])"/></tr>
+                <tr t-if="doc.amount_paid"><td>Paid</td><td class="text-end">−<t t-out="doc._hotel_money(doc.amount_paid)"/></td></tr>
+                <tr class="o_total fw-bold"><td><t t-if="doc.amount_paid">Still to pay</t><t t-else="">Total</t><t t-if="doc._website_has_tax()">, taxes included</t></td><td class="text-end" t-out="doc._hotel_money(doc._hotel_amount_to_pay())"/></tr>
+            </table>
+        </xpath>
+    </template>
+</odoo>

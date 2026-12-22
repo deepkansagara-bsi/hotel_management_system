@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="template" xml:space="preserve">
+    <t t-name="hotel_pos.HotelRoomDialog">
+        <Dialog bodyClass="'o_hotel_pos_rooms p-0'" contentClass="'h-100'">
+            <t t-set-slot="header">
+                <span class="modal-title fs-4 text-nowrap">Charge to Room</span>
+                <Input tModel="[state, 'query']" class="'ms-auto'" isSmall="ui.isSmall"
+                       placeholder.translate="Room or guest name..."
+                       icon="{type: 'fa', value: 'fa-search'}" autofocus="true"/>
+            </t>
+            <div class="list-group list-group-flush">
+                <button t-foreach="filteredRows" t-as="row" t-key="row.booking_id + '-' + row.room_id"
+                        class="o_hotel_pos_room_row list-group-item list-group-item-action d-flex align-items-center gap-3 px-3 py-3"
+                        t-att-class="{'active': row.room_id === props.roomId, 'opacity-75': row.blacklisted}"
+                        t-on-click="() => this.select(row)">
+                    <span class="o_hotel_pos_room_number fs-3 fw-bold" t-esc="row.room"/>
+                    <span class="d-flex flex-column flex-grow-1 text-start overflow-hidden">
+                        <span class="fs-5 fw-bold text-truncate">
+                            <t t-esc="row.guest"/>
+                            <span t-if="row.vip" class="badge rounded-pill text-bg-warning ms-2">VIP</span>
+                            <span t-if="row.blacklisted" class="badge rounded-pill text-bg-danger ms-2">Blacklisted</span>
+                        </span>
+                        <span class="text-muted"><t t-esc="row.booking"/> · <t t-esc="stay(row)"/></span>
+                    </span>
+                    <i class="oi oi-chevron-right text-muted"/>
+                </button>
+            </div>
+            <div t-if="!filteredRows.length" class="text-center text-muted py-5 px-3">
+                <i class="fa fa-bed fa-3x"/>
+                <p class="mt-3 mb-1 fs-5" t-if="state.query">No checked-in guest matches "<t t-esc="state.query"/>".</p>
+                <p class="mt-3 mb-1 fs-5" t-else="">No guest is checked in right now.</p>
+                <p>Only checked-in guests can charge to their room.</p>
+            </div>
+            <t t-set-slot="footer">
+                <div class="d-flex gap-2 w-100">
+                    <button t-if="props.roomId" class="btn btn-secondary btn-lg lh-lg flex-fill" t-on-click="() => this.confirm(null)">Remove Room</button>
+                    <button class="btn btn-secondary btn-lg lh-lg flex-fill" t-on-click="props.close">Discard</button>
+                </div>
+            </t>
+        </Dialog>
+    </t>
+</templates>

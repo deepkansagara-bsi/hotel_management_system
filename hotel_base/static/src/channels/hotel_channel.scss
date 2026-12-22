@@ -1,0 +1,199 @@
+// Booking sites: cards, banners and feed addresses. Colours only through the --hms-* tokens.
+
+.o_hms_channel_mark {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    color: var(--hms-gold);
+    background: rgba(14, 20, 64, .6);
+    box-shadow: inset 0 0 0 1.5px var(--hms-brass), 0 10px 24px -12px rgba(0, 0, 0, .7);
+    font-family: var(--hms-font-head);
+    font-size: 1.35rem;
+    font-weight: 600;
+    text-transform: uppercase;
+
+    &.o_hms_channel_mark_lg {
+        width: 72px;
+        height: 72px;
+        border-radius: 22px;
+        font-size: 2rem;
+    }
+}
+
+// Card: night band with the site, its figures, and what needs the front desk
+.o_hms_channel_band {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px;
+    color: var(--hms-on-night);
+    background: var(--hms-night-surface);
+    box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--hms-brass) 60%, transparent);
+
+    .o_hms_chip {
+        margin-inline-start: auto;
+        background: color-mix(in srgb, var(--hms-tone) 18%, #fff); // light, to read on the night
+    }
+}
+.o_hms_channel_title {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+
+    .o_hms_channel_name {
+        overflow: hidden;
+        color: #fff;
+        font-family: var(--hms-font-head);
+        font-size: 1.15rem;
+        font-weight: 600;
+        letter-spacing: -.01em;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    > .o_field_widget:last-child {
+        color: var(--hms-on-night-muted);
+        font-size: .8rem;
+    }
+}
+.o_hms_channel_figures {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 12px 14px;
+
+    > * {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+        color: var(--hms-ink);
+
+        & + * {
+            padding-inline-start: 12px;
+            border-inline-start: 1px solid var(--hms-border);
+        }
+    }
+    span {
+        color: var(--hms-text-muted);
+        font-size: .76rem;
+    }
+    strong {
+        overflow: hidden;
+        font-family: var(--hms-font-head);
+        font-size: 1.15rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    a:hover strong {
+        color: var(--hms-coral-ink);
+    }
+}
+.o_hms_channel_alarm {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 14px;
+    color: #fff !important;
+    background: var(--hms-no-show);
+    font-size: .85rem;
+    font-weight: 600;
+
+    .fa {
+        animation: o_hms_channel_blink 1.2s var(--hms-ease) infinite alternate;
+    }
+}
+.o_hms_channel_error {
+    margin: 0 14px 10px;
+    padding: 6px 10px;
+    border-radius: var(--hms-radius-sm);
+    color: var(--hms-coral-ink);
+    background: color-mix(in srgb, var(--hms-no-show) 9%, var(--hms-surface));
+    font-size: .8rem;
+}
+@keyframes o_hms_channel_blink {
+    to { opacity: .35; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .o_hms_channel_alarm .fa {
+        animation: none;
+    }
+}
+
+// Form: banners that carry a status colour, and the feed addresses
+.o_hms_channel_banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 12px;
+    padding: 12px 16px;
+    border-radius: var(--hms-radius-sm);
+    color: var(--hms-ink);
+    background: color-mix(in srgb, var(--hms-tone) 9%, var(--hms-surface));
+    box-shadow: inset 3px 0 var(--hms-tone);
+
+    > .fa {
+        margin-top: 3px;
+        color: color-mix(in srgb, var(--hms-tone) 70%, var(--hms-ink));
+        font-size: 1.1rem;
+    }
+    > div {
+        flex: 1;
+    }
+    .btn {
+        flex: none;
+    }
+}
+.o_hms_channel_feed {
+    margin-bottom: 22px;
+
+    h3 {
+        margin-bottom: 2px;
+        color: var(--hms-ink);
+        font-family: var(--hms-font-head);
+        font-size: 1.05rem;
+        font-weight: 600;
+    }
+    .o_field_CopyClipboardChar {
+        max-width: 760px;
+    }
+}
+.o_hms_feeds {
+    display: grid;
+    gap: 6px;
+}
+.o_hms_feed_row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 14px;
+    padding: 8px 12px;
+    border-radius: var(--hms-radius-sm);
+    background: var(--hms-surface-muted);
+
+    > a {
+        flex: 0 0 160px;
+        font-weight: 600;
+    }
+    > span {
+        display: flex;
+        flex: 1;
+        flex-wrap: wrap;
+        gap: 4px 10px;
+        font-variant-numeric: tabular-nums;
+    }
+}
+.o_hms_channel_sample {
+    max-width: 760px;
+    margin-top: 10px;
+    padding: 12px 14px;
+    border-radius: var(--hms-radius-sm);
+    color: var(--hms-on-night);
+    background: var(--hms-night);
+    font-family: var(--hms-font-mono);
+    font-size: .8rem;
+    white-space: pre-wrap;
+}

@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="maintenance_request_view_form" model="ir.ui.view">
+        <field name="name">maintenance.request.form.hotel</field>
+        <field name="model">maintenance.request</field>
+        <field name="inherit_id" ref="maintenance.hr_equipment_request_view_form"/>
+        <field name="arch" type="xml">
+            <field name="equipment_id" position="before">
+                <field name="hotel_room_id" options="{'no_create': True}"/>
+                <field name="hotel_block_room" invisible="not hotel_room_id" widget="boolean_toggle"/>
+            </field>
+            <xpath expr="//sheet/div[1]" position="after">
+                <div class="alert alert-warning" role="alert" invisible="not hotel_block_warning or done or archive">
+                    <strong>Guests are affected.</strong> <field name="hotel_block_warning" class="d-inline"/>
+                    <div class="mt-1"><field name="hotel_block_confirmed" class="d-inline me-2"/>
+                        <label for="hotel_block_confirmed" class="d-inline"/></div>
+                </div>
+                <div invisible="not hotel_block_room or done or archive or not hotel_room_id">
+                    <span class="badge text-bg-dark float-end"><i class="fa fa-ban me-1"/>Room out of order</span>
+                </div>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="maintenance_request_view_list" model="ir.ui.view">
+        <field name="name">maintenance.request.list.hotel</field>
+        <field name="model">maintenance.request</field>
+        <field name="inherit_id" ref="maintenance.hr_equipment_request_view_tree"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="hotel_room_id" optional="show"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="maintenance_request_view_kanban" model="ir.ui.view">
+        <field name="name">maintenance.request.kanban.hotel</field>
+        <field name="model">maintenance.request</field>
+        <field name="inherit_id" ref="maintenance.hr_equipment_request_view_kanban"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <span t-if="record.hotel_room_id.raw_value" class="fw-bold"><i class="fa fa-key me-1" title="Room"/>Room <field name="hotel_room_id"/></span>
+            </field>
+        </field>
+    </record>
+
+    <record id="maintenance_request_view_search" model="ir.ui.view">
+        <field name="name">maintenance.request.search.hotel</field>
+        <field name="model">maintenance.request</field>
+        <field name="inherit_id" ref="maintenance.hr_equipment_request_view_search"/>
+        <field name="arch" type="xml">
+            <field name="equipment_id" position="before">
+                <field name="hotel_room_id"/>
+            </field>
+            <filter name="unscheduled" position="after">
+                <separator/>
+                <filter string="Rooms Out of Order" name="hotel_blocking"
+                        domain="[('stage_id.done', '=', False), ('archive', '=', False), ('hotel_block_room', '=', True)]"/>
+            </filter>
+            <filter name="stages" position="after">
+                <filter string="Room" name="group_hotel_room" context="{'group_by': 'hotel_room_id'}"/>
+            </filter>
+        </field>
+    </record>
+
+    <record id="hotel_maintenance_request_action" model="ir.actions.act_window">
+        <field name="name">Room Issues</field>
+        <field name="res_model">maintenance.request</field>
+        <field name="view_mode">kanban,list,form,calendar</field>
+        <field name="domain">[('hotel_room_id', '!=', False)]</field>
+        <field name="context">{'search_default_active': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Every room is in good order</p>
+            <p>Problems reported from the housekeeping board or a cleaning task appear here until they are fixed.</p>
+        </field>
+    </record>
+
+    <record id="hotel_room_view_form_inherit_housekeeping" model="ir.ui.view">
+        <field name="name">hotel.room.form.inherit.housekeeping</field>
+        <field name="model">hotel.room</field>
+        <field name="inherit_id" ref="hotel_base.hotel_room_view_form"/>
+        <field name="arch" type="xml">
+            <div name="button_box" position="inside">
+                <button name="action_view_maintenance_requests" type="object" class="oe_stat_button" icon="fa-wrench">
+                    <field name="maintenance_request_count" widget="statinfo" string="Open Issues"/>
+                </button>
+            </div>
+        </field>
+    </record>
+</odoo>

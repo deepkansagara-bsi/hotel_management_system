@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Contact and company forms: a neutral example address -->
+    <record id="view_partner_address_form" model="ir.ui.view">
+        <field name="name">view.partner.address.form.hotel.brand</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_address_form"/>
+        <field name="arch" type="xml">
+            <field name="website" position="attributes">
+                <attribute name="placeholder">e.g. https://www.example.com</attribute>
+            </field>
+        </field>
+    </record>
+    <record id="view_partner_form" model="ir.ui.view">
+        <field name="name">view.partner.form.hotel.brand</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <field name="website" position="attributes">
+                <attribute name="placeholder">e.g. https://www.example.com</attribute>
+            </field>
+        </field>
+    </record>
+    <record id="view_company_form" model="ir.ui.view">
+        <field name="name">view.company.form.hotel.brand</field>
+        <field name="model">res.company</field>
+        <field name="inherit_id" ref="base.view_company_form"/>
+        <field name="arch" type="xml">
+            <field name="website" position="attributes">
+                <attribute name="placeholder">e.g. https://www.example.com</attribute>
+            </field>
+        </field>
+    </record>
+
+    <!-- General Settings keeps every switch; only the wording and the vendor's own services change -->
+    <record id="res_config_settings_view_form" model="ir.ui.view">
+        <field name="name">res.config.settings.form.hotel.brand</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="base_setup.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <setting id="partner_autocomplete" position="attributes">
+                <attribute name="title">When you add a company to your contacts, its data and logo are filled in for you.</attribute>
+            </setting>
+            <xpath expr="//field[@name='web_app_name']" position="attributes">
+                <attribute name="placeholder">The company's name</attribute>
+            </xpath>
+            <xpath expr="//field[@name='web_app_name']/.." position="attributes">
+                <attribute name="help">This name is used for the application when it is installed through the browser.</attribute>
+            </xpath>
+            <xpath expr="//setting[@id='allow_import']/preceding-sibling::setting[1]" position="attributes">
+                <attribute name="help">API keys let outside tools sign in when multi-factor authentication is enabled.</attribute>
+            </xpath>
+        </field>
+    </record>
+    <record id="res_config_settings_iap" model="ir.ui.view">
+        <field name="name">res.config.settings.form.hotel.brand.iap</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="iap.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <setting id="iap_credits_setting" position="attributes">
+                <attribute name="string">Paid Service Credits</attribute>
+            </setting>
+        </field>
+    </record>
+
+    <!-- Apps: the hotel's icon set, and no links to the vendor's shop or site -->
+    <record id="module_view_kanban" model="ir.ui.view">
+        <field name="name">ir.module.module.kanban.hotel.brand</field>
+        <field name="model">ir.module.module</field>
+        <field name="inherit_id" ref="base.module_view_kanban"/>
+        <field name="arch" type="xml">
+            <field name="icon" position="attributes">
+                <attribute name="name">hotel_icon</attribute>
+            </field>
+            <xpath expr="//a[@t-att-href='record.website.raw_value'][@role='menuitem']" position="attributes">
+                <attribute name="t-if">record.website.raw_value and !record.website.raw_value.includes('odoo.com')</attribute>
+            </xpath>
+            <xpath expr="//a[@t-att-href='record.website.raw_value'][@role='button']" position="attributes">
+                <attribute name="invisible">not website or 'odoo.com' in website</attribute>
+            </xpath>
+            <xpath expr="//a[contains(@href, 'odoo.com/pricing')]" position="replace"/>
+        </field>
+    </record>
+    <record id="module_form" model="ir.ui.view">
+        <field name="name">ir.module.module.form.hotel.brand</field>
+        <field name="model">ir.module.module</field>
+        <field name="inherit_id" ref="base.module_form"/>
+        <field name="arch" type="xml">
+            <field name="icon_image" position="replace">
+                <field name="hotel_icon" widget="image_url" class="oe_avatar"/>
+            </field>
+            <field name="website" position="attributes">
+                <attribute name="invisible">not website or 'odoo.com' in website</attribute>
+            </field>
+            <xpath expr="//a[contains(@href, 'odoo.com/pricing')]" position="replace"/>
+        </field>
+    </record>
+</odoo>

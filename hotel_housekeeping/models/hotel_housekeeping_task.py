@@ -1,0 +1,306 @@
+from datetime import timedelta
+
+from markupsafe import Markup
+
+from odoo import Command, api, fields, models
+from odoo.exceptions import AccessError, UserError
+from odoo.tools import html2plaintext, plaintext2html
+
+TASK_TYPES = [
+    ('checkout', 'Checkout Clean'), ('stayover', 'Stay-over'),
+    ('deep', 'Deep Clean'), ('inspection', 'Inspection'),
+]
+TASK_STATES = [('todo', 'To Do'), ('in_progress', 'In Progress'), ('done', 'Done'), ('inspected', 'Inspected')]
+PRIORITIES = [('0', 'Normal'), ('1', 'High'), ('2', 'Urgent')]
+# Room housekeeping state set by each task state (inspection tasks only set "inspected").
+ROOM_STATES = {'in_progress': 'cleaning', 'done': 'clean', 'inspected': 'inspected'}
+
+
+class HotelHousekeepingTask(models.Model):
+    _name = 'hotel.housekeeping.task'
+    _description = 'Housekeeping Task'
+    _inherit = ['mail.thread', 'mail.activity.mixin']
+    _order = 'scheduled_date desc, priority desc, id desc'
+    _rec_names_search = ['room_id']
+
+    room_id = fields.Many2one('hotel.room', required=True, index=True, ondelete='cascade', tracking=True)
+    floor_id = fields.Many2one(related='room_id.floor_id', store=True)
+    room_type_id = fields.Many2one(related='room_id.room_type_id')
+    company_id = fields.Many2one(related='room_id.company_id', store=True)
+    task_type = fields.Selection(TASK_TYPES, string="Type", required=True, default='checkout', tracking=True)
+    user_id = fields.Many2one(
+        'res.users', string="Assigned To", index=True, tracking=True,
+        domain="[('share', '=', False), ('company_ids', 'in', company_id)]")
+    priority = fields.Selection(PRIORITIES, default='0', tracking=True)
+    state = fields.Selection(
+        TASK_STATES, default='todo', required=True, index=True, tracking=True, copy=False, group_expand=True)
+    scheduled_date = fields.Date(default=fields.Date.context_today, required=True, index=True)
+    date_start = fields.Datetime(string="Started", readonly=True, copy=False)
+    date_end = fields.Datetime(string="Finished", readonly=True, copy=False)
+    duration = fields.Float(compute='_compute_duration', store=True, help="Cleaning time in hours.")
+    checklist_ids = fields.One2many('hotel.housekeeping.checklist.item', 'task_id', string="Checklist", copy=True)
+    checklist_progress = fields.Integer(compute='_compute_checklist_progress')
+    note = fields.Html(string="Notes")
+    photo_ids = fields.Many2many('ir.attachment', string="Photos")
+
+    @api.depends('room_id.name', 'task_type')
+    def _compute_display_name(self):
+        types = dict(self._fields['task_type']._description_selection(self.env))
+        for task in self:
+            task.display_name = f"{task.room_id.name or ''} · {types.get(task.task_type, '')}"
+
+    @api.depends('date_start', 'date_end')
+    def _compute_duration(self):
+        for task in self:
+            done = task.date_start and task.date_end
+            task.duration = (task.date_end - task.date_start).total_seconds() / 3600 if done else 0.0
+
+    @api.depends('checklist_ids.is_done')
+    def _compute_checklist_progress(self):
+        for task in self:
+            items = task.checklist_ids
+            task.checklist_progress = 100 * len(items.filtered('is_done')) // len(items) if items else 0
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        tasks = super().create(vals_list)
+        templates = self.env['hotel.housekeeping.checklist.item'].sudo().search([('task_id', '=', False)])
+        for task in tasks.filtered(lambda t: not t.checklist_ids):
+            task.checklist_ids = [
+                Command.create({'name': item.name, 'sequence': item.sequence})
+                for item in templates if item.task_type == task.task_type
+            ]
+        tasks._raise_arrival_priority()
+        return tasks
+
+    def write(self, vals):
+        if vals.get('state') == 'inspected' and not self.env.user.has_group('hotel_base.group_hotel_receptionist'):
+            raise AccessError(self.env._("Only a supervisor can mark a room as inspected."))
+        res = super().write(vals)
+        if room_state := ROOM_STATES.get(vals.get('state')):
+            tasks = self if room_state == 'inspected' else self.filtered(lambda t: t.task_type != 'inspection')
+            # Housekeepers may not edit rooms; their task drives the room status.
+            tasks.room_id.sudo().housekeeping_state = room_state
+        return res
+
+    def _raise_arrival_priority(self):
+        arriving = self.room_id._get_arriving_today()
+        self.filtered(lambda t: t.room_id in arriving and t.priority != '2').priority = '2'
+
+    # ------------------------------------------------------------------
+    # Actions (form buttons and housekeeping board)
+    # ------------------------------------------------------------------
+    def action_start(self):
+        self.write({'state': 'in_progress', 'date_start': fields.Datetime.now(), 'date_end': False})
+        self.filtered(lambda t: not t.user_id).user_id = self.env.user
+
+    def action_done(self):
+        self.write({'state': 'done', 'date_end': fields.Datetime.now()})
+
+    def action_inspect(self):
+        if stale := self.filtered(lambda task: task._has_newer_task()):
+            raise UserError(self.env._(
+                "Room %s has a newer task. Inspect the room when that one is done.", stale[0].room_id.name))
+        self.state = 'inspected'
+
+    def _has_newer_task(self):
+        """A task of the same room was created after this one: the room's state follows that one."""
+        self.ensure_one()
+        return bool(self.sudo().search_count([('room_id', '=', self.room_id.id), ('id', '>', self.id)], limit=1))
+
+    def _create_issue_request(self, description=None, photos=None, block_room=False, confirm_block=False):
+        """Maintenance request for the room of this task; ``photos`` (default: the task photos) are copied onto it."""
+        self.ensure_one()
+        request = self.env['maintenance.request'].create({
+            'name': self.env._("Room %s: issue found during housekeeping", self.room_id.name),
+            'hotel_room_id': self.room_id.id,
+            'description': description or self.note,
+            'hotel_block_room': block_room,
+            'hotel_block_confirmed': confirm_block,
+        })
+        (self.photo_ids if photos is None else photos).copy({'res_model': request._name, 'res_id': request.id})
+        self.message_post(body=Markup("%s %s") % (self.env._("Issue reported:"), request._get_html_link()))
+        return request
+
+    def action_report_issue(self):
+        """Create a maintenance request for the room, prefilled with the task notes and photos."""
+        request = self._create_issue_request()
+        return {
+            'type': 'ir.actions.act_window',
+            'res_model': request._name,
+            'res_id': request.id,
+            'views': [(False, 'form')],
+        }
+
+    def action_report_issue_photos(self, description, photos, block_room=False, confirm_block=False):
+        """Phone screen: report an issue with the photos taken in the room. ``photos`` is a list of {name, datas}."""
+        self.ensure_one()
+        self.check_access('write')
+        attachments = self.env['ir.attachment'].create([{
+            'name': photo['name'], 'datas': photo['datas'], 'res_model': self._name, 'res_id': self.id,
+        } for photo in photos])
+        self.photo_ids = [Command.link(a.id) for a in attachments]
+        request = self._create_issue_request(plaintext2html(description or ''), attachments, block_room, confirm_block)
+        return request.id
+
+    def action_block_warning(self):
+        """Phone screen: who is hit when the room of this task is blocked (empty text when nobody)."""
+        self.ensure_one()
+        return self.room_id._hotel_stay_warning()
+
+    def action_toggle_dnd(self):
+        """Phone screen: the do-not-disturb sign on the door of the room, kept on the stay of the guest in house."""
+        self.ensure_one()
+        self.check_access('write')
+        # sudo: housekeepers may flag the sign without access to bookings
+        line = self.env['hotel.booking.line'].sudo().search(
+            [('room_id', '=', self.room_id.id), ('state', '=', 'checked_in')], limit=1)
+        if not line:
+            raise UserError(self.env._("Nobody is staying in room %s.", self.room_id.name))
+        line.do_not_disturb = not line.do_not_disturb
+        return line.do_not_disturb
+
+    @api.model
+    def _cron_daily_tasks(self):
+        """Stay-over cleaning for occupied rooms, and arrival-day priority for open tasks."""
+        occupied = self.env['hotel.room'].search([]).filtered(lambda r: r.occupancy_state == 'occupied')
+        open_tasks = self.search([('state', 'in', ('todo', 'in_progress'))])
+        rooms = occupied - open_tasks.room_id
+        rooms.housekeeping_state = 'dirty'
+        self.create([{'room_id': room.id, 'task_type': 'stayover'} for room in rooms])
+        open_tasks._raise_arrival_priority()
+
+    @api.model
+    def get_my_rooms_data(self):
+        """Phone screen: the user's open rooms in working order (arrivals, departures, stay-overs), the rooms finished
+        today, and for supervisors the rooms waiting for inspection."""
+        user = self.env.user
+        today = fields.Date.context_today(self)
+        day_start = self.env['hotel.booking.line']._hotel_datetime(today, 0)
+        mine = [('user_id', 'in', (user.id, False))]
+        open_tasks = self.search(mine + [('state', 'in', ('todo', 'in_progress')), ('task_type', '!=', 'inspection'),
+                                         ('scheduled_date', '<=', today)])
+        finished = self.search([('user_id', '=', user.id), ('state', 'in', ('done', 'inspected')),
+                                ('date_end', '>=', day_start)], order='date_end desc')
+        is_supervisor = user.has_group('hotel_base.group_hotel_receptionist')
+        to_inspect = self.search([
+            '|', ('state', '=', 'done'), '&', ('task_type', '=', 'inspection'), ('state', 'in', ('todo', 'in_progress')),
+        ]).filtered(lambda task: not task._has_newer_task()) if is_supervisor else self.browse()
+        cards = self._my_room_cards(open_tasks | finished | to_inspect, today)
+
+        rank = {'arriving': 0, 'leaving': 1, 'stayover': 2, 'other': 3}
+        open_tasks = open_tasks.sorted(lambda t: (
+            rank[cards[t.id]['group']], cards[t.id]['dnd'], t.state != 'in_progress', -int(t.priority),
+            t.floor_id.sequence, t.room_id.sequence, t.room_id.name))
+        to_inspect = to_inspect.sorted(lambda t: (
+            not cards[t.id]['arrive'], -int(t.priority), t.floor_id.sequence, t.room_id.sequence, t.room_id.name))
+        return {
+            'name': user.name,
+            'is_supervisor': is_supervisor,
+            'today': fields.Date.to_string(today),
+            'open': [cards[task.id] for task in open_tasks],
+            'finished': [cards[task.id] for task in finished],
+            'inspect': [cards[task.id] for task in to_inspect],
+        }
+
+    def _my_room_cards(self, tasks, today):
+        """Phone screen card of each task by task id: the task, its checklist and what the room's guests do today."""
+        types = dict(self._fields['task_type']._description_selection(self.env))
+        Line = self.env['hotel.booking.line'].sudo()
+        stays = Line.search([
+            ('room_id', 'in', tasks.room_id.ids), '|', ('state', '=', 'checked_in'), '&', ('state', '=', 'confirmed'),
+            ('check_in', '>=', Line._hotel_datetime(today, 0)),
+            ('check_in', '<', Line._hotel_datetime(today + timedelta(days=1), 0)),
+        ])
+        cards = {}
+        for task in tasks:
+            room_stays = stays.filtered(lambda s: s.room_id == task.room_id)
+            current = room_stays.filtered(lambda s: s.state == 'checked_in')[:1]
+            arriving = room_stays.filtered(lambda s: s.state == 'confirmed')[:1]
+            leaving = bool(current) and current._hotel_local_date(current.check_out) <= today
+            if arriving:
+                group = 'arriving'
+            elif task.task_type == 'checkout' or leaving:
+                group = 'leaving'
+            elif task.task_type == 'stayover' or current:
+                group = 'stayover'
+            else:
+                group = 'other'
+            cards[task.id] = {
+                'id': task.id,
+                'room': task.room_id.name,
+                'room_type': task.room_type_id.name,
+                'floor': task.floor_id.name or self.env._("No floor"),
+                'task_type': task.task_type,
+                'type': types[task.task_type],
+                'state': task.state,
+                'priority': int(task.priority),
+                'group': group,
+                'arrive': fields.Datetime.to_string(arriving.check_in) if arriving else False,
+                'in_house': bool(current),
+                'leaving': leaving,
+                'leave': fields.Datetime.to_string(current.check_out) if current else False,
+                'dnd': bool(current.do_not_disturb) and not leaving,
+                'note': html2plaintext(task.note or '').strip(),
+                'issue_count': task.room_id.maintenance_request_count,
+                'user_name': task.user_id.name,
+                'minutes': round(task.duration * 60),
+                'checklist': [{'id': i.id, 'name': i.name, 'done': i.is_done} for i in task.checklist_ids],
+            }
+        return cards
+
+    @api.model
+    def get_board_data(self):
+        """Rooms with their status and current task for the housekeeping board."""
+        rooms = self.env['hotel.room'].search([], order='floor_id, sequence, name')
+        # Everyone sees who works on which room; the record rule still guards task edits.
+        tasks = self.sudo().search([('room_id', 'in', rooms.ids), ('state', '!=', 'inspected')], order='id desc')
+        current = {}
+        for task in tasks:
+            current.setdefault(task.room_id.id, task)
+        arriving = rooms._get_arriving_today()
+        occupancy = dict(rooms._fields['occupancy_state']._description_selection(self.env))
+        types = dict(self._fields['task_type']._description_selection(self.env))
+        is_supervisor = self.env.user.has_group('hotel_base.group_hotel_receptionist')
+        result = []
+        for room in rooms.sudo():
+            task = current.get(room.id)
+            if task and task.state == 'done' and room.housekeeping_state == 'inspected':
+                task = None  # a newer task was inspected: nothing left to do here
+            result.append({
+                'id': room.id,
+                'name': room.name,
+                'room_type_id': room.room_type_id.id,
+                'room_type': room.room_type_id.name,
+                'floor_id': room.floor_id.id or 0,
+                'floor': room.floor_id.name or self.env._("No floor"),
+                'state': room.housekeeping_state,
+                'occupancy': room.occupancy_state,
+                'occupancy_label': occupancy[room.occupancy_state],
+                'arrival_today': room in arriving,
+                'issue_count': room.maintenance_request_count,
+                'task': task and {
+                    'id': task.id,
+                    'type': types[task.task_type],
+                    'state': task.state,
+                    'priority': int(task.priority),
+                    'user_id': task.user_id.id,
+                    'user_name': task.user_id.name,
+                    'progress': task.checklist_progress,
+                    'can_edit': is_supervisor or task.user_id.id in (False, self.env.uid),
+                },
+            })
+        return {'rooms': result, 'is_supervisor': is_supervisor, 'uid': self.env.uid}
+
+
+class HotelHousekeepingChecklistItem(models.Model):
+    """Checklist line of a task. Lines without a task are the per-type templates copied to new tasks."""
+    _name = 'hotel.housekeeping.checklist.item'
+    _description = 'Housekeeping Checklist Item'
+    _order = 'sequence, id'
+
+    name = fields.Char(required=True, translate=True)
+    sequence = fields.Integer(default=10)
+    task_id = fields.Many2one('hotel.housekeeping.task', index=True, ondelete='cascade')
+    task_type = fields.Selection(TASK_TYPES, string="Task Type", help="Template: added to every new task of this type.")
+    is_done = fields.Boolean(string="Done")

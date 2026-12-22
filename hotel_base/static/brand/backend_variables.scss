@@ -1,0 +1,46 @@
+// The back office's design, given to Odoo's own style settings so that every page follows: type, greys, colours, corners, buttons.
+$o-font-family-sans-serif: ('Inter', 'Odoo Unicode Support Noto', system-ui, 'Segoe UI', Roboto, sans-serif);
+$o-headings-font-family: ('Space Grotesk', 'Inter', 'Odoo Unicode Support Noto', system-ui, sans-serif);
+$o-font-weight-medium: 600;
+
+$o-gray-100: #f5f6fb;
+$o-gray-200: #eceef7;
+$o-gray-300: #dfe2ef;
+$o-gray-400: #c6cade;
+$o-gray-500: #9da2be;
+$o-gray-600: #696e92;
+$o-gray-700: #494e74;
+$o-gray-800: #2b2f58;
+$o-gray-900: #14163a;
+$o-main-headings-color: $o-gray-900;
+
+$o-brand-primary: #4b3fc0;
+$o-success: #12a06a;
+$o-info: #1c86dc;
+$o-warning: #f2a11c;
+$o-danger: #d93a4c;
+$o-theme-text-colors: ("success": #0b7a50, "info": #14659f, "warning": #8f5a00, "danger": #b92638);
+$o-colors: #8a8fab, #e2555c, #e8863c, #d9a514, #4a90e2, #9061c9, #e07a6a, #2a9d8f, #5560dd, #d4568d, #3aa568, #7a5af8;
+
+$o-border-radius: .5rem;
+$o-border-radius-sm: .375rem;
+$o-border-radius-lg: .875rem;
+$o-shadow-color: #14163a;
+$o-component-active-bg: #eeecfc;
+$o-component-active-color: #3a2fa8;
+$o-form-separator-color: #e6e8f3;
+$o-navbar-border-bottom: 0;
+$o-navbar-badge-text-shadow: none;
+
+$o-btns-bs-override: (
+    "primary": (
+        background: #c93a64, border: #c93a64, color: #fff,
+        hover-background: #b12f56, hover-border: #b12f56, hover-color: #fff,
+        active-background: #9f284b, active-border: #9f284b, active-color: #fff,
+    ),
+    "secondary": (
+        background: #fff, border: $o-gray-300, color: $o-gray-900,
+        hover-background: $o-gray-100, hover-border: $o-gray-400, hover-color: $o-gray-900,
+        active-background: #eeecfc, active-border: #c9c3f3, active-color: #3a2fa8,
+    ),
+);

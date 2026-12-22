@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="pos_payment_method_view_form_inherit_hotel_pos" model="ir.ui.view">
+        <field name="name">pos.payment.method.form.hotel.pos</field>
+        <field name="model">pos.payment.method</field>
+        <field name="inherit_id" ref="point_of_sale.pos_payment_method_view_form"/>
+        <field name="arch" type="xml">
+            <field name="split_transactions" position="after">
+                <field name="hotel_charge_to_room" invisible="journal_id or not split_transactions"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="view_pos_pos_form_inherit_hotel_pos" model="ir.ui.view">
+        <field name="name">pos.order.form.hotel.pos</field>
+        <field name="model">pos.order</field>
+        <field name="inherit_id" ref="point_of_sale.view_pos_pos_form"/>
+        <field name="arch" type="xml">
+            <field name="partner_id" position="after">
+                <field name="hotel_booking_id" invisible="not hotel_booking_id"/>
+                <field name="hotel_room_id" invisible="not hotel_room_id"/>
+                <field name="hotel_room_charge" invisible="not hotel_room_charge"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="view_pos_order_tree_inherit_hotel_pos" model="ir.ui.view">
+        <field name="name">pos.order.list.hotel.pos</field>
+        <field name="model">pos.order</field>
+        <field name="inherit_id" ref="point_of_sale.view_pos_order_tree"/>
+        <field name="arch" type="xml">
+            <field name="partner_id" position="after">
+                <field name="hotel_room_id" optional="show"/>
+            </field>
+            <field name="amount_total" position="after">
+                <field name="hotel_room_charge" sum="Charged to rooms" optional="show"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="view_pos_order_search_inherit_hotel_pos" model="ir.ui.view">
+        <field name="name">pos.order.search.hotel.pos</field>
+        <field name="model">pos.order</field>
+        <field name="inherit_id" ref="point_of_sale.view_pos_order_filter"/>
+        <field name="arch" type="xml">
+            <field name="partner_id" position="after">
+                <field name="hotel_room_id"/>
+            </field>
+            <filter name="cancelled" position="after">
+                <filter string="Charged to Room" name="hotel_room_charge" domain="[('hotel_room_charge', '!=', 0)]"/>
+            </filter>
+        </field>
+    </record>
+
+    <!-- The till's browser tab carries the hotel's name and lantern -->
+    <template id="pos_index" inherit_id="point_of_sale.index" name="Hotel: till page">
+        <xpath expr="//title" position="replace">
+            <title><t t-out="request.env.company.name"/> · Till</title>
+        </xpath>
+        <xpath expr="//link[@rel='icon']" position="attributes">
+            <attribute name="href">/hotel_base/static/src/img/lantern.svg</attribute>
+            <attribute name="type">image/svg+xml</attribute>
+        </xpath>
+    </template>
+</odoo>

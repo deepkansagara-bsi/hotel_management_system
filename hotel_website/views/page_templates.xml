@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="rooms" name="Hotel: rooms">
+        <t t-call="website.layout">
+            <t t-set="additional_title">Rooms</t>
+            <div id="wrap" class="hw">
+                <t t-call="hotel_website.cover" image="website.hotel_picture('hotel-terrace')" title.translate="Find your window">Every room has free Wi-Fi, air conditioning and a smart TV. They differ in size, beds and how high up they are.</t>
+                <div class="hw-wrap">
+                    <t t-call="hotel_website.search"/>
+                    <div class="hw-rooms mt-5">
+                        <t t-foreach="room_types" t-as="room_type" t-call="hotel_website.room_card"/>
+                    </div>
+                </div>
+                <section t-if="room_types" class="hw-section" data-name="Compare rooms">
+                    <div class="hw-wrap">
+                        <h2 class="mb-5">Side by side</h2>
+                        <div class="hw-panel py-3 table-responsive">
+                            <table class="hw-table">
+                                <thead><tr><th scope="col">Room</th><th scope="col">Size</th><th scope="col">Bed</th><th scope="col">Adults</th><th scope="col">Children</th><th scope="col">Per night from</th></tr></thead>
+                                <tbody>
+                                    <tr t-foreach="room_types" t-as="room_type">
+                                        <th scope="row"><a t-attf-href="/rooms/{{request.env['ir.http']._slug(room_type)}}" t-out="room_type.name"/></th>
+                                        <td><t t-out="'%g' % room_type.size_sqm"/> m²</td><td><span t-field="room_type.bed_type"/></td>
+                                        <td t-out="room_type.max_adults"/><td t-out="room_type.max_children"/><td t-out="stay.money(room_type.list_price)"/>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <p class="hw-small hw-muted mt-3">Prices are before tax and can be higher at weekends and in high season.</p>
+                    </div>
+                </section>
+                <div class="oe_structure" id="oe_structure_hotel_rooms"/>
+            </div>
+        </t>
+    </template>
+
+    <template id="room" name="Hotel: room page">
+        <t t-call="website.layout">
+            <t t-set="images" t-value="room_type._website_image_urls()"/>
+            <div id="wrap" class="hw">
+                <section t-if="images" class="hw-gallery" t-attf-aria-label="Pictures of the {{room_type.name}}">
+                    <div class="hw-gallery__track" tabindex="0">
+                        <img class="hw-gallery__photo" t-foreach="images" t-as="image" t-att-src="image" t-attf-alt="{{room_type.name}}, picture {{image_index + 1}} of {{len(images)}}" t-att-loading="image_first and 'eager' or 'lazy'"/>
+                    </div>
+                    <div class="hw-gallery__title"><div class="hw-wrap">
+                        <div><h1 t-field="room_type.name"/><p t-field="room_type.website_tagline"/></div>
+                        <div t-if="len(images) > 1" class="hw-gallery__nav">
+                            <span class="hw-num me-2" aria-live="polite"><span data-out="at">1</span> of <t t-out="len(images)"/></span>
+                            <button type="button" data-go="-1" aria-label="Previous picture"><t t-call="hotel_website.icon" icon.f="prev"/></button>
+                            <button type="button" data-go="1" aria-label="Next picture"><t t-call="hotel_website.icon" icon.f="next"/></button>
+                        </div>
+                    </div></div>
+                </section>
+                <header t-else="" class="hw-wrap pt-5 mt-5"><h1 class="mt-5" t-field="room_type.name"/><p class="hw-lead" t-field="room_type.website_tagline"/></header>
+                <div class="hw-wrap">
+                    <div class="hw-room-layout">
+                        <div>
+                            <t t-call="hotel_website.room_facts"/>
+                            <div class="hw-lead mt-4" t-field="room_type.description"/>
+                            <h2>In the room</h2>
+                            <ul class="hw-amenities">
+                                <li t-foreach="room_type.amenity_ids" t-as="amenity"><t t-call="hotel_website.icon" icon="amenity.icon"/><span t-out="amenity.name"/></li>
+                            </ul>
+                            <t t-if="room_type.website_has_panorama">
+                                <h2 id="look-around">Look around</h2>
+                                <div class="hw-frame"><t t-call="hotel_website.pano" scenes="room_type" pano_class.f="hw-pano--room"/></div>
+                            </t>
+                            <t t-if="dayuse_rows">
+                                <h2>By the hour</h2>
+                                <div class="hw-panel py-2"><t t-call="hotel_website.dayuse_table"/></div>
+                                <p class="hw-small hw-muted mt-2">Price for the whole visit, before tax.</p>
+                            </t>
+                        </div>
+                        <aside aria-label="Book this room">
+                            <div class="hw-panel" id="book">
+                                <p class="hw-from hw-num hw-muted mb-4"><strong t-out="stay.money(room_type.list_price)"/>a night and up, plus tax</p>
+                                <t t-call="hotel_website.search" search_action="'/rooms/%s#book' % request.env['ir.http']._slug(room_type)" search_label.f="Check this room" show_error="searched" search_id.f="room"/>
+                                <div t-if="searched and not stay.error" class="mt-4" role="status">
+                                    <t t-if="stay.bookable(offer)">
+                                        <p class="fw-bold mb-2">This room is free for your dates.</p>
+                                        <div class="hw-rates d-block"><t t-foreach="offer['rates']" t-as="rate" t-call="hotel_website.rate"/></div>
+                                    </t>
+                                    <t t-else="">
+                                        <p class="fw-bold mb-1"><t t-if="not offer['sellable']">This room is not sold by the hour.</t><t t-elif="not offer['fits']">This room is too small for <t t-out="stay.guests_label"/>.</t><t t-else="">This room is fully booked for your dates.</t></p>
+                                        <a class="hw-link" t-att-href="stay.url('/book')">See the other rooms for these dates</a>
+                                    </t>
+                                </div>
+                            </div>
+                        </aside>
+                    </div>
+                </div>
+                <section t-if="others" class="hw-section pt-0" data-name="Other rooms">
+                    <div class="hw-wrap">
+                        <h2 class="mb-5">Other rooms</h2>
+                        <div class="row g-4"><div t-foreach="others[:3]" t-as="room_type" class="col-md-4"><t t-call="hotel_website.room_card" sizes.f="(min-width: 768px) 33vw, 100vw"/></div></div>
+                    </div>
+                </section>
+            </div>
+        </t>
+    </template>
+
+    <template id="day_use" name="Hotel: day use">
+        <t t-call="website.layout">
+            <t t-set="additional_title">Day use</t>
+            <div id="wrap" class="hw">
+                <t t-call="hotel_website.cover" image="website.hotel_picture('day-use-wide')" title.translate="A room by the hour">The same room, the same bed and shower, for part of a day.</t>
+                <div class="hw-wrap">
+                    <t t-call="hotel_website.search" show_error="True"/>
+                </div>
+                <section class="hw-section" data-name="How day use works">
+                    <div class="hw-wrap hw-split">
+                        <div class="hw-frame hw-rise"><img class="hw-portrait" t-att-src="website.hotel_picture('day-use')" alt="Cane armchairs by an arched window, with palms and the sea outside" loading="lazy" width="1200" height="1500"/></div>
+                        <div>
+                            <h2>How it works</h2>
+                            <dl class="hw-dl">
+                                <dt>1. Choose</dt><dd>Pick the date, when you will arrive and how long you need<t t-if="dayuse_hours">: <t t-out="', '.join(str(h) for h in dayuse_hours)"/> hours</t>.</dd>
+                                <dt>2. Book</dt><dd>Pay online. The room is yours from the minute you chose.</dd>
+                                <dt>3. Rest</dt><dd>Check in at the front desk with an ID. If you need longer, ask us: each extra hour has a fixed price when the room is free.</dd>
+                            </dl>
+                            <t t-if="dayuse_rows">
+                                <h2 class="mt-5 mb-4">Prices</h2>
+                                <div class="hw-panel py-3"><t t-call="hotel_website.dayuse_table"/></div>
+                                <p class="hw-small hw-muted mt-3">Price for the whole visit, before tax.</p>
+                            </t>
+                        </div>
+                    </div>
+                </section>
+                <div class="oe_structure" id="oe_structure_hotel_day_use"/>
+            </div>
+        </t>
+    </template>
+
+    <template id="restaurant_bar" name="Hotel: restaurant and bar">
+        <t t-call="website.layout">
+            <t t-set="additional_title">Restaurant and bar</t>
+            <div id="wrap" class="hw">
+                <t t-call="hotel_website.cover" image="website.hotel_picture('restaurant-1')" title.translate="The restaurant and the bar">You do not have to stay here to eat here.</t>
+                <section class="hw-section" data-name="Restaurant">
+                    <div class="hw-wrap hw-split">
+                        <div>
+                            <h2>Restaurant</h2>
+                            <p class="hw-lead">Round tables in white linen under a vaulted ceiling, with the pool and the sea behind the arches. Breakfast is served here too: it is included in some rates, and you can add it to any overnight booking.</p>
+                            <p>Staying with us? Put the meal on your room and settle everything at check-out.</p>
+                        </div>
+                        <div class="hw-frame hw-rise"><img class="hw-photo" t-att-src="website.hotel_picture('restaurant-2')" alt="A round table set for four by an arched window, with the lit pool and palms outside" loading="lazy" width="1600" height="1067"/></div>
+                    </div>
+                </section>
+                <section class="hw-wide" data-name="Bar">
+                    <img t-att-src="website.hotel_picture('bar-1')" alt="The bar: navy velvet stools along a glowing onyx counter, with bottles on lit shelves under three arches" loading="lazy" width="1600" height="1000"/>
+                    <div class="hw-wrap">
+                        <div class="hw-rise">
+                            <h2>Bar</h2>
+                            <p class="hw-lead">A counter of lit onyx, low light and a velvet seat for one or four. To book a table or ask about opening hours, call or write to us.</p>
+                            <div class="hw-actions">
+                                <a t-if="hotel_company.phone" class="btn btn-primary" t-attf-href="tel:{{hotel_company.phone}}">Call <t t-out="hotel_company.phone"/></a>
+                                <a t-att-class="'hw-link' if hotel_company.phone else 'btn btn-primary hw-go'" href="/contactus">Send us a message</a>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                <div class="oe_structure" id="oe_structure_hotel_restaurant"/>
+            </div>
+        </t>
+    </template>
+
+    <template id="contact" name="Hotel: contact">
+        <t t-call="website.layout">
+            <t t-set="additional_title">Contact</t>
+            <div id="wrap" class="hw">
+                <t t-call="hotel_website.cover" image="website.hotel_picture('hotel-dusk')" title.translate="Contact the hotel">The front desk can help with a booking, a late arrival or a question about the rooms.</t>
+                <t t-call="hotel_website.location"/>
+                <section class="hw-section pt-0" data-name="Reception and lobby">
+                    <div class="hw-wrap hw-split hw-split--flip">
+                        <div class="hw-frame hw-rise"><img class="hw-photo" t-att-src="website.hotel_picture('reception')" alt="The reception: a lit onyx desk in front of a carved screen, under a dome with over a hundred lanterns" loading="lazy" width="1600" height="1067"/></div>
+                        <div class="hw-rise">
+                            <h2>Someone is at the desk</h2>
+                            <p class="hw-lead">Give your name, show your ID and take your key. Too early for your room? Sit down in the lobby while we get it ready.</p>
+                            <div class="hw-frame mt-4"><img class="hw-photo" t-att-src="website.hotel_picture('lobby')" alt="The lobby: a round black pool with floating flowers and candles, a velvet sofa under a blue-and-white tile mural, and arched windows to the pool" loading="lazy" width="1600" height="1067"/></div>
+                        </div>
+                    </div>
+                </section>
+                <div class="oe_structure" id="oe_structure_hotel_contact"/>
+            </div>
+        </t>
+    </template>
+
+    <!-- For staff: what the site is made of -->
+    <template id="style_guide" name="Hotel: style guide">
+        <t t-call="website.layout">
+            <t t-set="additional_title">Style guide</t>
+            <div id="wrap" class="hw hw--book">
+                <div class="hw-wrap">
+                    <header class="hw-page-head"><h1>Style guide</h1><p>Colours and fonts can be changed in the website editor, under Theme. Every colour has a day and a night value; the switch in the header changes between them.</p></header>
+                    <div class="hw-sheet">
+                    <h2 class="mb-4">Colour</h2>
+                    <div class="row g-4 mb-5">
+                        <div t-foreach="[('1', 'Plum: links, choices'), ('2', 'Coral: small details'), ('3', 'Lilac: quiet areas'), ('4', 'Porcelain: page'), ('5', 'Night: header, footer, dark pages')]" t-as="color" class="col-6 col-md">
+                            <div class="hw-swatch" t-attf-style="background: var(--o-color-{{color[0]}})"/><p class="mt-2" t-out="color[1]"/>
+                        </div>
+                    </div>
+                    <h2 class="mb-4">Type</h2>
+                    <h1>Heading one</h1><h2>Heading two</h2><h3>Heading three</h3>
+                    <p class="hw-lead">Lead text for the first paragraph of a section.</p><p>Body text, for everything else. Prices line up: <span class="hw-num">$1,180.00, $40.00</span></p>
+                    <h2 class="my-4">Buttons and labels</h2>
+                    <div class="hw-actions mt-0"><a class="btn btn-primary" href="#">Search rooms</a><a class="hw-link" href="#">See the room</a><span class="hw-tag hw-tag--ok">Confirmed</span><span class="hw-tag hw-tag--wait">Waiting for payment</span><span class="hw-tag hw-tag--now">Checked in</span><span class="hw-tag hw-tag--off">Cancelled</span></div>
+                    <h2 class="my-4">Form fields</h2>
+                    <div class="hw-form row"><div class="col-md-4 hw-field"><label for="sg1">Full name</label><input id="sg1" class="form-control" value="Emma Wilson"/></div><div class="col-md-4 hw-field"><label for="sg2">Email</label><input id="sg2" class="form-control is-invalid" value="emma@" aria-describedby="sg2e"/><p id="sg2e" class="hw-error">Enter a valid email address, like name@example.com.</p></div></div>
+                    <h2 class="my-4">Search bar</h2>
+                    <t t-call="hotel_website.search"/>
+                    <h2 class="my-4">Messages</h2>
+                    <div class="hw-note hw-note--ok"><t t-call="hotel_website.icon" icon.f="check"/><p>Your booking is confirmed.</p></div>
+                    <div class="hw-note hw-note--bad"><t t-call="hotel_website.icon" icon.f="info"/><p>The payment did not go through. Nothing was charged.</p></div>
+                    </div>
+                </div>
+            </div>
+        </t>
+    </template>
+</odoo>

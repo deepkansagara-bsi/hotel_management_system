@@ -1,0 +1,733 @@
+// Pieces used by the hotel's own forms, lists and cards. Colours only through the --hms-* tokens.
+
+// Status text on its own tint: dark enough to read on every status colour
+.o_web_client :is(.o_hms_chip, .o_hms_hk) {
+    color: color-mix(in srgb, var(--hms-tone) 52%, var(--hms-ink));
+}
+// ----------------------------------------------------------------------
+// Status badges: tinted, with a dot and dark text, so that a long list stays calm and every label readable.
+// The o_hms_*_states classes give the decorations of a view their hotel meaning, also outside the Hotel app.
+// ----------------------------------------------------------------------
+:is(.o_web_client, .o_hms_booking_states) .o_field_badge .badge {
+    --hms-tone: var(--hms-checked-out);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: .78rem;
+    font-weight: 600;
+    color: color-mix(in srgb, var(--hms-tone) 52%, var(--hms-ink)) !important;
+    background: color-mix(in srgb, var(--hms-tone) 14%, var(--hms-surface)) !important;
+
+    &::before {
+        content: "";
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--hms-tone);
+    }
+    &.text-bg-success { --hms-tone: var(--hms-vacant); }
+    &.text-bg-info { --hms-tone: var(--hms-arriving); }
+    &.text-bg-primary { --hms-tone: var(--hms-occupied); }
+    &.text-bg-warning { --hms-tone: var(--hms-tentative); }
+    &.text-bg-danger { --hms-tone: var(--hms-no-show); }
+}
+.o_hms_booking_states .o_field_badge .badge.text-bg-success {
+    --hms-tone: var(--hms-checked-out);
+}
+.o_hms_room_states .o_field_badge[name=occupancy_state] .badge {
+    &.text-bg-300 { --hms-tone: var(--hms-out-of-order); }
+    &.text-bg-warning { --hms-tone: var(--hms-departing); }
+}
+.o_hms_room_states .o_field_badge[name=housekeeping_state] .badge, .o_hms_task_states .o_field_badge .badge {
+    &.text-bg-info { --hms-tone: var(--hms-hk-inspected); }
+}
+
+.o_hms_star {
+    color: #c98a1b;
+}
+
+// ----------------------------------------------------------------------
+// List cell: picture, name, details
+// ----------------------------------------------------------------------
+.o_hms_identity {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+
+    strong {
+        color: var(--hms-ink);
+        font-weight: 600;
+        line-height: 1.25;
+    }
+    small {
+        color: var(--hms-text-muted);
+        font-size: .8rem;
+    }
+    &.o_empty strong {
+        color: color-mix(in srgb, var(--hms-tentative) 55%, var(--hms-ink));
+    }
+}
+.o_hms_identity_image {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    overflow: hidden;
+    border-radius: 11px;
+    color: var(--hms-brass);
+    background: var(--hms-surface-sunk);
+    box-shadow: 0 0 0 1px rgba(22, 18, 58, .08);
+
+    img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+}
+
+// ----------------------------------------------------------------------
+// Form header: the night band with the room behind it
+// ----------------------------------------------------------------------
+.o_hms_hero {
+    position: relative;
+    isolation: isolate;
+    margin: calc(-1 * var(--formView-sheet-padding-y)) calc(-1 * var(--formView-sheet-padding-x)) 18px;
+    padding: 24px clamp(16px, 2.4vw, 32px) 22px;
+    overflow: hidden;
+    border-radius: var(--hms-radius) var(--hms-radius) 0 0;
+    color: var(--hms-on-night);
+    background: var(--hms-night-surface);
+
+    &::after {
+        content: "";
+        position: absolute;
+        inset: auto 0 0;
+        height: 3px;
+        background: var(--hms-dusk);
+    }
+    .o_field_widget, .o_form_uri, .o_form_uri > span:first-child {
+        margin: 0;
+        color: inherit;
+    }
+    .o_input {
+        color: inherit;
+
+        &::placeholder {
+            color: var(--hms-on-night-muted);
+        }
+        &:hover, &:focus {
+            --o-input-border-color: var(--hms-gold);
+        }
+    }
+    .o_external_button, .o_dropdown_button {
+        color: var(--hms-gold);
+    }
+    h1 {
+        margin: 2px 0 8px;
+        color: #fff;
+        font-family: var(--hms-font-head);
+        font-size: clamp(1.5rem, calc(1.1rem + 1.2vw), 2.1rem);
+        font-weight: 600;
+        letter-spacing: -.03em;
+        line-height: 1.15;
+
+        .o_field_widget {
+            width: 100%;
+        }
+        .o_input {
+            padding-block: 0;
+            font: inherit;
+        }
+    }
+}
+.o_hms_hero_photo {
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: -1;
+    width: 62%;
+    max-width: 820px;
+    -webkit-mask-image: linear-gradient(90deg, transparent, rgba(0, 0, 0, .9) 60%);
+    mask-image: linear-gradient(90deg, transparent, rgba(0, 0, 0, .9) 60%);
+
+    img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    &::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(180deg, rgba(14, 20, 64, .3), rgba(14, 20, 64, .74));
+    }
+}
+.o_hms_hero_body {
+    display: flex;
+    align-items: flex-start;
+    gap: 20px;
+}
+.o_hms_hero_avatar img {
+    width: 72px;
+    height: 72px;
+    object-fit: cover;
+    border-radius: 22px;
+    box-shadow: 0 0 0 2px var(--hms-brass), 0 14px 30px -12px rgba(0, 0, 0, .7);
+}
+.o_hms_hero_who {
+    flex: 1;
+    min-width: 0;
+}
+.o_hms_hero_ref {
+    color: var(--hms-gold) !important;
+    font-size: .88rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+.o_hms_hero_facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: .88rem;
+
+    > span {
+        display: inline-flex;
+        align-items: center;
+        column-gap: .3em;
+        white-space: nowrap;
+        min-height: 28px;
+        padding: 3px 11px;
+        border: 1px solid var(--hms-night-line);
+        border-radius: 999px;
+        background: rgba(14, 20, 64, .5);
+
+        > .fa:first-child {
+            color: var(--hms-gold);
+        }
+    }
+    .o_hms_vip {
+        color: var(--hms-ink);
+        border-color: transparent;
+        background: var(--hms-gold);
+        font-weight: 700;
+
+        > .fa:first-child {
+            color: inherit;
+        }
+    }
+    .o_tag.o_tag.o_tag {
+        padding: 0;
+        color: #fff !important;
+        background: none !important;
+        font-size: inherit;
+        font-weight: 600;
+
+    }
+    .o_field_many2many_tags > div {
+        display: inline-flex;
+        gap: .5em !important;
+    }
+}
+.o_hms_hero_money {
+    flex: none;
+    max-width: 46%;
+    padding: 10px 18px 12px 22px;
+    border-radius: 14px;
+    background: rgba(14, 20, 64, .72);
+    box-shadow: inset 2px 0 var(--hms-brass), inset 0 0 0 1px var(--hms-night-line);
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+
+    > span, > div {
+        color: var(--hms-on-night-muted);
+        font-size: .88rem;
+    }
+    strong {
+        display: block;
+        color: var(--hms-gold);
+        font-family: var(--hms-font-head);
+        font-size: clamp(1.35rem, calc(1rem + 1.2vw), 2rem);
+        font-weight: 600;
+        letter-spacing: -.02em;
+        line-height: 1.2;
+
+        &.o_hms_hero_link {
+            font-size: 1.15rem;
+            letter-spacing: -.01em;
+        }
+    }
+    > div .o_field_widget {
+        color: var(--hms-on-night);
+        font-weight: 600;
+    }
+}
+.o_hms_hero_price {
+    margin-bottom: 12px;
+    color: var(--hms-on-night-muted);
+
+    .o_field_widget {
+        color: var(--hms-gold);
+        font-family: var(--hms-font-head);
+        font-size: 1.3rem;
+        font-weight: 600;
+    }
+}
+.o_hms_hero_picture {
+    flex: none;
+    width: 42%;
+    max-width: 320px;
+
+    img {
+        width: 100%;
+        max-height: 190px;
+        aspect-ratio: 16 / 10;
+        object-fit: cover;
+        border: 0 !important;
+        border-radius: 14px !important;
+        box-shadow: 0 0 0 2px var(--hms-brass), var(--hms-shadow-lg);
+    }
+}
+
+// ----------------------------------------------------------------------
+// The stay: one window per night, lit as the guest lives through it
+// ----------------------------------------------------------------------
+.o_hms_stay {
+    display: flex;
+    align-items: center;
+    gap: clamp(12px, 2vw, 28px);
+    margin-top: 20px;
+    padding: 14px 18px;
+    border: 1px solid var(--hms-night-line);
+    border-radius: 14px;
+    background: rgba(14, 20, 64, .58);
+
+    &.o_hms_stay_empty {
+        color: var(--hms-on-night-muted);
+    }
+}
+.o_hms_stay_end {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+
+    small, span {
+        color: var(--hms-on-night-muted);
+        font-size: .8rem;
+    }
+    strong {
+        color: #fff;
+        font-family: var(--hms-font-head);
+        font-size: 1.08rem;
+        font-weight: 600;
+    }
+    &:last-child {
+        text-align: end;
+    }
+}
+.o_hms_stay_middle {
+    flex: 1;
+    min-width: 0;
+    text-align: center;
+}
+.o_hms_stay_length {
+    margin-bottom: 6px;
+    font-size: .85rem;
+    font-weight: 600;
+}
+.o_hms_lights {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+
+    & + & {
+        margin-top: 6px;
+    }
+}
+.o_hms_lights_label {
+    flex: 0 1 110px;
+    color: var(--hms-on-night-muted);
+    font-size: .78rem;
+    text-align: end;
+}
+.o_hms_light {
+    flex: 0 1 84px;
+    height: 22px;
+    border-radius: 8px 8px 3px 3px; // an arched window
+    background: rgba(220, 205, 255, .13);
+    box-shadow: inset 0 0 0 1px rgba(220, 205, 255, .26);
+
+    &.o_past {
+        background: color-mix(in srgb, var(--hms-gold) 44%, transparent);
+        box-shadow: none;
+    }
+    &.o_now {
+        background: var(--hms-gold);
+        box-shadow: 0 0 16px 1px rgba(255, 194, 122, .75);
+    }
+    &.o_off {
+        opacity: .35;
+        box-shadow: inset 0 0 0 1px rgba(220, 205, 255, .18);
+        background: none;
+    }
+}
+
+// ----------------------------------------------------------------------
+// Form body: what still has to happen, and the terms in one row
+// ----------------------------------------------------------------------
+.o_hms_todo {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+
+    > div {
+        display: flex;
+        flex: 1 1 auto;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 12px;
+        padding: 8px 14px;
+        border-radius: var(--hms-radius-sm);
+        color: var(--hms-ink);
+        background: #fff3e3;
+
+        > .fa {
+            color: #a86a12;
+        }
+        .o_field_widget {
+            margin: 0;
+        }
+        > span {
+            font-weight: 600;
+        }
+        > .o_hms_muted {
+            font-weight: 400;
+        }
+        .o_input {
+            --o-input-border-color: #d9b98c !important;
+        }
+    }
+    > .o_hms_todo_done {
+        background: #e5f4eb;
+
+        > .fa {
+            color: #17683f;
+        }
+    }
+    &:has(> div:not(.d-none)) {
+        margin-bottom: 14px;
+    }
+}
+.o_hms_fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 10px 24px;
+    margin-bottom: 14px;
+
+    .o_form_label {
+        margin: 0;
+        color: var(--hms-text-muted);
+        font-size: .82rem !important;
+        font-weight: 500;
+    }
+    .o_field_widget {
+        width: 100%;
+        margin: 0;
+        font-weight: 600;
+    }
+}
+
+// The one figure a dialog is about
+.o_hms_figure {
+    margin-bottom: 18px;
+    padding: 14px 18px;
+    border-radius: var(--hms-radius-sm);
+    color: var(--hms-ink);
+    background: var(--hms-surface-sunk);
+    box-shadow: inset 3px 0 var(--hms-brass);
+
+    > span {
+        color: var(--hms-text-muted);
+    }
+    strong {
+        display: block;
+        font-family: var(--hms-font-head);
+        font-size: 1.7rem;
+        font-weight: 600;
+        letter-spacing: -.025em;
+        line-height: 1.2;
+    }
+    .o_field_widget {
+        margin: 0;
+    }
+    > span .o_field_widget {
+        display: inline;
+        color: var(--hms-ink);
+        font-weight: 600;
+    }
+}
+
+// ----------------------------------------------------------------------
+// Cards
+// ----------------------------------------------------------------------
+.o_web_client .o_kanban_renderer:has(.o_hms_kcard, .o_hms_key, .o_hms_showcase) {
+    --KanbanRecord-width: 290px;
+    --KanbanRecord--small-width: 270px;
+    --KanbanRecord-margin-v: 12px;
+    --KanbanRecord-margin-h: 8px;
+}
+.o_web_client .o_kanban_renderer {
+    .o_kanban_record:not(.o_kanban_ghost) {
+        overflow: hidden;
+        margin-bottom: 10px;
+        border: 1px solid var(--hms-border);
+        border-radius: 14px;
+        color: var(--hms-ink);
+        background: var(--hms-surface);
+        box-shadow: var(--hms-shadow);
+        transition: transform .3s var(--hms-ease), box-shadow .3s var(--hms-ease);
+
+        &:hover, &:focus-visible {
+            transform: translateY(-2px);
+            box-shadow: var(--hms-shadow-lg);
+        }
+        footer {
+            align-items: center;
+            gap: 10px;
+            margin: 0;
+            padding: 9px 14px;
+            border-top: 1px solid color-mix(in srgb, var(--hms-border) 70%, transparent);
+            font-size: .85rem;
+        }
+    }
+    .o_kanban_header {
+        padding-top: 4px;
+
+        .o_column_title {
+            color: var(--hms-ink);
+            font-family: var(--hms-font-head);
+            font-size: 1.02rem;
+            font-weight: 600;
+            letter-spacing: -.01em;
+        }
+    }
+    .o_kanban_group:not(:first-child) {
+        border-inline-start: 1px solid var(--hms-border);
+    }
+    .o_field_progressbar .o_progress {
+        height: 6px;
+        overflow: hidden;
+        border: 0;
+        border-radius: 6px;
+        background: var(--hms-surface-sunk);
+    }
+}
+.o_web_client .o_hms_kanban_wide .o_kanban_renderer:has(.o_hms_kcard, .o_hms_key, .o_hms_showcase) {
+    --KanbanRecord-width: 360px;
+}
+.o_hms_kcard {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px 14px;
+
+    .o_tag {
+        font-weight: 500;
+    }
+}
+.o_hms_kcard_dates {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
+    font-variant-numeric: tabular-nums;
+
+    .oi {
+        color: var(--hms-brass);
+        font-size: .8rem;
+    }
+}
+.o_hms_due {
+    color: var(--hms-coral-ink);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+.o_hms_settled {
+    color: color-mix(in srgb, var(--hms-vacant) 52%, var(--hms-ink));
+}
+
+// Picture behind the room number: bookings
+.o_hms_photo_band {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    height: 62px;
+    padding: 8px 14px;
+    overflow: hidden;
+    color: #fff;
+    background: var(--hms-night-surface);
+    box-shadow: inset 0 3px var(--hms-tone);
+
+    img {
+        position: absolute;
+        inset: 0;
+        z-index: -2;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform .6s var(--hms-ease);
+    }
+    &::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: linear-gradient(90deg, rgba(14, 20, 64, .9), rgba(14, 20, 64, .3) 62%, rgba(14, 20, 64, .72));
+    }
+    .o_tag.o_tag.o_tag {
+        padding: 0;
+        color: #fff !important;
+        background: none !important;
+        font-family: var(--hms-font-head);
+        font-size: 1.25rem;
+        font-weight: 600;
+        line-height: 1.2;
+    }
+}
+.o_hms_band_note {
+    padding: 2px 9px;
+    border-radius: 999px;
+    color: var(--hms-ink);
+    background: var(--hms-gold);
+    font-size: .78rem;
+    font-weight: 600;
+}
+.o_kanban_record:hover :is(.o_hms_photo_band, .o_hms_showcase) img {
+    transform: scale(1.05);
+}
+
+// Key tag: the room's number on the colour of its state
+.o_hms_key {
+    display: grid;
+    place-items: center;
+    flex: 0 0 76px;
+    margin: 8px 0 8px 8px;
+    border-radius: 10px;
+    color: color-mix(in srgb, var(--hms-tone, var(--hms-primary)) 62%, var(--hms-ink));
+    background: color-mix(in srgb, var(--hms-tone, var(--hms-primary)) 13%, var(--hms-surface));
+    font-family: var(--hms-font-head);
+    font-size: 1.45rem;
+    font-weight: 600;
+    letter-spacing: -.02em;
+}
+.o_hms_hk {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: .8rem;
+    font-weight: 600;
+    white-space: nowrap;
+
+    .fa {
+        color: var(--hms-tone);
+    }
+}
+
+// Room types
+.o_hms_showcase {
+    position: relative;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    color: #fff;
+    background: var(--hms-night-surface);
+
+    img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform .6s var(--hms-ease);
+    }
+    > .fa {
+        color: var(--hms-brass);
+        font-size: 2.6rem;
+    }
+    .o_hms_showcase_text {
+        position: absolute;
+        inset: auto 0 0;
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 44px 16px 12px;
+        background: linear-gradient(transparent, rgba(14, 20, 64, .92));
+        font-family: var(--hms-font-head);
+        font-size: 1.25rem;
+        font-weight: 600;
+        line-height: 1.2;
+
+        > span:last-child {
+            flex: none;
+            color: var(--hms-gold);
+        }
+        small {
+            color: var(--hms-on-night-muted);
+            font-size: .8rem;
+            font-weight: 400;
+        }
+    }
+}
+.o_hms_specs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin-bottom: 4px;
+
+    .fa {
+        margin-inline-end: 6px;
+        color: var(--hms-brass);
+    }
+}
+
+@include media-breakpoint-down(md) {
+    .o_hms_hero {
+        border-radius: 0;
+    }
+    .o_hms_hero_body {
+        flex-wrap: wrap;
+        gap: 14px;
+    }
+    .o_hms_hero_who {
+        flex-basis: 200px;
+    }
+    .o_hms_hero_avatar img {
+        width: 54px;
+        height: 54px;
+        border-radius: 16px;
+    }
+    .o_hms_hero_money {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: baseline;
+        width: 100%;
+        max-width: none;
+        padding: 10px 14px;
+        text-align: start;
+    }
+    .o_hms_hero_picture {
+        width: 100%;
+    }
+    .o_hms_stay {
+        padding: 12px;
+    }
+}

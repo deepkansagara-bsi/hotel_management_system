@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_hotel_forecast" model="ir.actions.client">
+        <field name="name">Forecast</field>
+        <field name="tag">hotel_forecast</field>
+        <field name="path">hotel-forecast</field>
+    </record>
+
+    <menuitem id="menu_hotel_forecast" name="Forecast" parent="menu_hotel_reporting"
+              action="action_hotel_forecast" sequence="15"/>
+</odoo>

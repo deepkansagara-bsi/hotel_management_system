@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Choose the floor and the room in a live 3D model of the hotel (picker.js, building.js). Needs ``room_types``. -->
+    <template id="picker" name="Hotel: choose your room">
+        <section t-if="room_types" id="choose" class="hw-section hw-pick" data-name="Choose your room"
+                 t-att-data-hotel="hotel_company.name" t-att-data-place="', '.join(filter(None, [hotel_company.partner_id.city, hotel_company.partner_id.state_id.name]))"
+                 t-attf-data-model="{{scenes}}building.js">
+            <div class="hw-wrap">
+                <header class="hw-pick__head hw-rise">
+                    <p class="hw-pick__eyebrow">Choose your room</p>
+                    <h2>Pick your floor, then your room</h2>
+                    <p class="hw-lead mb-0">Point at a floor to see its room type and rate, open it to see every room from above, and book the one you like.</p>
+                </header>
+                <div class="hw-pick__search"><t t-call="hotel_website.search" search_id.f="pick" search_label.f="Update rooms"/></div>
+                <div class="hw-pick__grid">
+                    <div class="hw-pick__stage">
+                        <canvas class="hw-pick__canvas" tabindex="0" role="application"
+                                aria-label="3D model of the resort. Up and down arrows move between floors, Enter opens a floor, left and right arrows move between rooms, Enter chooses a room, Escape goes back. The same choices are listed beside the model."/>
+                        <div class="hw-pick__facade" hidden="hidden"/>
+                        <p class="hw-pick__tip" role="status" hidden="hidden"/>
+                        <div class="hw-pick__hud">
+                            <button type="button" class="hw-pick__back" data-act="back" hidden="hidden">Back to the building</button>
+                            <button type="button" class="hw-pick__mode" data-act="mode" hidden="hidden"/>
+                            <p class="hw-pick__hint"/>
+                        </div>
+                        <div class="hw-pick__chosen" hidden="hidden"/>
+                        <p class="hw-pick__wait" role="status">Raising the resort…</p>
+                    </div>
+                    <div class="hw-pick__panel">
+                        <p class="hw-pick__status" role="status" aria-live="polite"/>
+                        <div class="hw-pick__block hw-pick__types-block" hidden="hidden">
+                            <h3>Room types</h3>
+                            <ul class="hw-pick__types"/>
+                            <button type="button" class="btn btn-outline-primary hw-pick__best" data-act="best">Find me the best room</button>
+                        </div>
+                        <div class="hw-pick__block hw-pick__floors-block" hidden="hidden">
+                            <h3>Floors</h3>
+                            <ol class="hw-pick__floors"/>
+                        </div>
+                        <div class="hw-pick__block hw-pick__plan-block" hidden="hidden">
+                            <h3/>
+                            <ul class="hw-pick__rooms"/>
+                            <p class="hw-pick__key"><span class="is-free">Free</span><span class="is-busy">Not available</span><span class="is-mine">Your choice</span></p>
+                        </div>
+                        <div class="hw-pick__room" hidden="hidden"/>
+                        <noscript><a class="btn btn-primary" t-att-href="stay.url('/book')">See the rooms free for your dates</a></noscript>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </template>
+
+    <template id="choose_room" name="Hotel: choose your room page">
+        <t t-call="website.layout">
+            <t t-set="additional_title">Choose your room</t>
+            <t t-set="pageName" t-value="'hotel-choose-room'"/>
+            <div id="wrap" class="hw hw--pick">
+                <t t-if="room_types" t-call="hotel_website.picker"/>
+                <div t-else="" class="hw-wrap"><div class="hw-sheet">
+                    <h1>Rooms are not open for online booking yet</h1>
+                    <p><a class="hw-link" href="/contact">Contact the hotel</a> and we will arrange your stay.</p>
+                </div></div>
+            </div>
+        </t>
+    </template>
+</odoo>

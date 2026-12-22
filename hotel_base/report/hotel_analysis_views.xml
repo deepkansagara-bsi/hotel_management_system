@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="hotel_booking_report_view_pivot" model="ir.ui.view">
+        <field name="name">hotel.booking.report.pivot</field>
+        <field name="model">hotel.booking.report</field>
+        <field name="arch" type="xml">
+            <pivot string="Booking Analysis" sample="1">
+                <field name="room_type_id" type="row"/>
+                <field name="date" interval="month" type="col"/>
+                <field name="room_nights" type="measure"/>
+                <field name="revenue" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="hotel_booking_report_view_graph" model="ir.ui.view">
+        <field name="name">hotel.booking.report.graph</field>
+        <field name="model">hotel.booking.report</field>
+        <field name="arch" type="xml">
+            <graph string="Booking Analysis" type="line" sample="1">
+                <field name="date" interval="day"/>
+                <field name="revenue" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="hotel_booking_report_view_list" model="ir.ui.view">
+        <field name="name">hotel.booking.report.list</field>
+        <field name="model">hotel.booking.report</field>
+        <field name="arch" type="xml">
+            <list string="Booked Nights" create="0" edit="0" delete="0">
+                <field name="date"/>
+                <field name="booking_id"/>
+                <field name="partner_id"/>
+                <field name="room_type_id"/>
+                <field name="room_id"/>
+                <field name="source"/>
+                <field name="pricelist_id" optional="show"/>
+                <field name="stay_type" optional="hide"/>
+                <field name="state" widget="badge" decoration-info="state == 'confirmed'"
+                       decoration-success="state == 'checked_in'" decoration-warning="state == 'draft'"
+                       decoration-danger="state in ('cancelled', 'no_show')"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="revenue" sum="Total"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hotel_booking_report_view_search" model="ir.ui.view">
+        <field name="name">hotel.booking.report.search</field>
+        <field name="model">hotel.booking.report</field>
+        <field name="arch" type="xml">
+            <search string="Booking Analysis">
+                <field name="booking_id"/>
+                <field name="partner_id"/>
+                <field name="room_type_id"/>
+                <field name="room_id"/>
+                <field name="pricelist_id"/>
+                <filter name="filter_sold" string="Sold" domain="[('state', 'in', ('confirmed', 'checked_in', 'checked_out'))]"/>
+                <filter name="filter_tentative" string="Tentative" domain="[('state', '=', 'draft')]"/>
+                <filter name="filter_lost" string="Cancelled / No-show" domain="[('state', 'in', ('cancelled', 'no_show'))]"/>
+                <separator/>
+                <filter name="filter_night" string="Night stays" domain="[('stay_type', '=', 'night')]"/>
+                <filter name="filter_day_use" string="Day use" domain="[('stay_type', '=', 'day_use')]"/>
+                <separator/>
+                <filter name="filter_date" string="Date" date="date"/>
+                <group>
+                    <filter name="group_room_type" string="Room Type" context="{'group_by': 'room_type_id'}"/>
+                    <filter name="group_room" string="Room" context="{'group_by': 'room_id'}"/>
+                    <filter name="group_floor" string="Floor" context="{'group_by': 'floor_id'}"/>
+                    <filter name="group_source" string="Source" context="{'group_by': 'source'}"/>
+                    <filter name="group_rate_plan" string="Rate Plan" context="{'group_by': 'pricelist_id'}"/>
+                    <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
+                    <filter name="group_date" string="Date" context="{'group_by': 'date:day'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_hotel_booking_report" model="ir.actions.act_window">
+        <field name="name">Booking Analysis</field>
+        <field name="res_model">hotel.booking.report</field>
+        <field name="path">hotel-analysis</field>
+        <field name="view_mode">pivot,graph,list</field>
+        <field name="search_view_id" ref="hotel_booking_report_view_search"/>
+        <field name="context">{'search_default_filter_sold': 1, 'search_default_filter_date': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No booked nights yet</p>
+            <p>Every booked night (and every day-use) appears here by date, room type, source and rate plan.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_hotel_booking_report" name="Booking Analysis" parent="menu_hotel_reporting"
+              action="action_hotel_booking_report" sequence="20"/>
+</odoo>

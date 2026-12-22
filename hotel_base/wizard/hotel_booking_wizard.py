@@ -1,0 +1,188 @@
+from odoo import api, fields, models
+from odoo.exceptions import UserError
+
+
+class HotelRoomMoveWizard(models.TransientModel):
+    _name = 'hotel.room.move.wizard'
+    _description = 'Room Move'
+
+    line_id = fields.Many2one('hotel.booking.line', required=True, readonly=True, ondelete='cascade')
+    currency_id = fields.Many2one(related='line_id.currency_id')
+    current_room_id = fields.Many2one(related='line_id.room_id', string="Current Room")
+    room_type_id = fields.Many2one(
+        'hotel.room.type', string="New Room Type", required=True,
+        compute='_compute_room_type_id', store=True, readonly=False, precompute=True)
+    available_room_ids = fields.Many2many('hotel.room', compute='_compute_available_room_ids')
+    room_id = fields.Many2one('hotel.room', string="New Room", required=True, domain="[('id', 'in', available_room_ids)]")
+    reprice = fields.Boolean(
+        string="Re-price Stay", help="Charge the new room type's rate. Unchecked keeps the agreed price.")
+    price_total = fields.Monetary(string="New Price", compute='_compute_price_total')
+
+    @api.depends('line_id')
+    def _compute_room_type_id(self):
+        for wizard in self:
+            wizard.room_type_id = wizard.line_id.room_type_id
+
+    @api.depends('line_id', 'room_type_id')
+    def _compute_available_room_ids(self):
+        for wizard in self:
+            line = wizard.line_id
+            wizard.available_room_ids = self.env['hotel.room']._get_available_rooms(
+                wizard.room_type_id, line.check_in, line.check_out, line.ids) - line.room_id
+
+    @api.depends('line_id', 'room_type_id', 'reprice')
+    def _compute_price_total(self):
+        for wizard in self:
+            line = wizard.line_id
+            wizard.price_total = line._hotel_quote(room_type=wizard.room_type_id)['total'] \
+                if wizard.reprice and wizard.room_type_id else line.price_total
+
+    def action_move(self):
+        line = self.line_id
+        old_room = line.room_id
+        if self.reprice:
+            line.night_prices = False
+        line.write({
+            'room_type_id': self.room_type_id.id,
+            'room_id': self.room_id.id,
+            **({} if self.reprice else {'price_total': line.price_total}),
+        })
+        if line.state == 'checked_in':
+            old_room.housekeeping_state = 'dirty'
+        line.booking_id.message_post(body=self.env._(
+            "Room moved from %(old)s to %(new)s.", old=old_room.name or line.room_type_id.name, new=self.room_id.name))
+
+
+class HotelStayChangeWizard(models.TransientModel):
+    _name = 'hotel.stay.change.wizard'
+    _description = 'Extend or Shorten Stay'
+
+    line_id = fields.Many2one('hotel.booking.line', required=True, readonly=True, ondelete='cascade')
+    currency_id = fields.Many2one(related='line_id.currency_id')
+    check_in = fields.Datetime(related='line_id.check_in')
+    current_check_out = fields.Datetime(related='line_id.check_out', string="Current Check-out")
+    check_out = fields.Datetime(
+        string="New Check-out", required=True, compute='_compute_check_out', store=True, readonly=False, precompute=True)
+    price_total = fields.Monetary(string="New Price", compute='_compute_price_total')
+
+    @api.depends('line_id')
+    def _compute_check_out(self):
+        for wizard in self:
+            wizard.check_out = wizard.line_id.check_out
+
+    @api.depends('check_out')
+    def _compute_price_total(self):
+        for wizard in self:
+            line = wizard.line_id
+            valid = wizard.check_out and wizard.check_out > line.check_in
+            wizard.price_total = line._hotel_quote(check_out=wizard.check_out)['total'] if valid else 0.0
+
+    def action_apply(self):
+        line = self.line_id
+        if line.state == 'checked_in' and self.check_out <= fields.Datetime.now():
+            raise UserError(self.env._("The new check-out must be in the future."))
+        old = line.check_out
+        line.check_out = self.check_out
+        line.booking_id.message_post(body=self.env._(
+            "Stay of %(room)s changed: check-out %(old)s → %(new)s.",
+            room=line.room_id.name or line.room_type_id.name,
+            old=fields.Datetime.context_timestamp(self, old).strftime('%d %b %H:%M'),
+            new=fields.Datetime.context_timestamp(self, self.check_out).strftime('%d %b %H:%M')))
+
+
+class HotelBookingCancelWizard(models.TransientModel):
+    _name = 'hotel.booking.cancel.wizard'
+    _description = 'Cancel Booking'
+
+    booking_id = fields.Many2one('hotel.booking', required=True, readonly=True, ondelete='cascade')
+    currency_id = fields.Many2one(related='booking_id.currency_id')
+    cancel_policy_id = fields.Many2one(related='booking_id.cancel_policy_id')
+    policy_note = fields.Text(related='booking_id.cancel_policy_id.note')
+    penalty = fields.Monetary(
+        string="Cancellation Charge", compute='_compute_penalty', store=True, readonly=False,
+        help="Computed from the cancellation policy; it is posted on the folio and invoiced to the guest.")
+    reason = fields.Char()
+
+    @api.depends('booking_id')
+    def _compute_penalty(self):
+        for wizard in self:
+            wizard.penalty = wizard.booking_id._hotel_penalty()
+
+    def action_cancel(self):
+        self.booking_id.action_cancel(penalty=self.penalty)
+        if self.reason:
+            self.booking_id.message_post(body=self.env._("Cancelled: %(reason)s", reason=self.reason))
+
+
+class HotelAddServiceWizard(models.TransientModel):
+    _name = 'hotel.add.service.wizard'
+    _description = 'Add Service to Folio'
+
+    booking_id = fields.Many2one('hotel.booking', required=True, readonly=True, ondelete='cascade')
+    currency_id = fields.Many2one(related='booking_id.currency_id')
+    product_id = fields.Many2one(
+        'product.product', string="Service", required=True,
+        domain="[('sale_ok', '=', True), ('hotel_product_type', '=', 'service')]")
+    quantity = fields.Float(compute='_compute_quantity', store=True, readonly=False, digits='Product Unit')
+    price_unit = fields.Monetary(string="Unit Price", compute='_compute_price_unit', store=True, readonly=False)
+    service_date = fields.Date(required=True, default=fields.Date.context_today)
+
+    @api.depends('product_id')
+    def _compute_quantity(self):
+        for wizard in self:
+            booking = wizard.booking_id
+            wizard.quantity = wizard.product_id._hotel_service_qty(
+                max(booking.line_ids.mapped('nights'), default=0), booking.adults + booking.children)
+
+    @api.depends('product_id')
+    def _compute_price_unit(self):
+        for wizard in self:
+            pricelist = wizard.booking_id.folio_id.pricelist_id
+            product = wizard.product_id
+            wizard.price_unit = (
+                pricelist._get_product_price(product, 1.0) if pricelist and product else product.lst_price)
+
+    def action_add(self):
+        self.booking_id._hotel_add_service(self.product_id, self.quantity, self.price_unit, self.service_date)
+
+
+class HotelPaymentWizard(models.TransientModel):
+    _name = 'hotel.payment.wizard'
+    _description = 'Register Hotel Payment'
+
+    booking_id = fields.Many2one('hotel.booking', required=True, readonly=True, ondelete='cascade')
+    company_id = fields.Many2one(related='booking_id.company_id')
+    currency_id = fields.Many2one(related='booking_id.currency_id')
+    amount_to_pay = fields.Monetary(related='booking_id.amount_to_pay')
+    amount = fields.Monetary(required=True, compute='_compute_amount', store=True, readonly=False, precompute=True)
+    journal_id = fields.Many2one(
+        'account.journal', string="Payment Method", required=True,
+        compute='_compute_journal_id', store=True, readonly=False, precompute=True,
+        domain="[('id', 'in', allowed_journal_ids)]")
+    allowed_journal_ids = fields.Many2many('account.journal', compute='_compute_allowed_journal_ids')
+    memo = fields.Char()
+    checkout = fields.Boolean(help="Check the guest out once the payment is registered.")
+
+    @api.depends('booking_id')
+    def _compute_amount(self):
+        for wizard in self:
+            wizard.amount = wizard.booking_id._hotel_amount_to_pay()
+
+    @api.depends('company_id')
+    def _compute_journal_id(self):
+        Journal = self.env['account.journal']
+        for wizard in self:
+            wizard.journal_id = Journal.search(Journal._hotel_front_desk_domain(wizard.company_id), limit=1)
+
+    @api.depends('company_id')
+    def _compute_allowed_journal_ids(self):
+        Journal = self.env['account.journal']
+        for wizard in self:
+            wizard.allowed_journal_ids = Journal.search(Journal._hotel_front_desk_domain(wizard.company_id))
+
+    def action_register(self):
+        if not self.currency_id.compare_amounts(self.amount, 0):
+            raise UserError(self.env._("Enter the amount received."))
+        self.booking_id._hotel_register_payment(self.amount, self.journal_id, self.memo)
+        if self.checkout:
+            return self.booking_id.action_check_out()

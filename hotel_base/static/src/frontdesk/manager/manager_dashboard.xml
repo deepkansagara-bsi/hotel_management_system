@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="hotel_base.ManagerDashboard">
+        <div class="o_action o_hms_dashboard o_hms_manager">
+            <t t-set="data" t-value="state.data"/>
+            <div class="o_hms_dash_main">
+                <HotelHero house="data.house" view="'manager'" updatedAt="state.updatedAt" onRefresh="() => this.load()">
+                    <t t-set-slot="actions">
+                        <button class="btn btn-secondary" t-on-click="openAnalysis"><i class="fa fa-table"/>Booking analysis</button>
+                    </t>
+                    <section class="o_hms_card o_hms_period">
+                        <header>
+                            <h2><t t-esc="day(data.date_from)"/> to <t t-esc="day(data.date_to)"/></h2>
+                            <div class="o_hms_pills" role="group" aria-label="Period">
+                                <button t-foreach="periods" t-as="period" t-key="period.key" t-att-aria-pressed="period.key === state.period ? 'true' : 'false'"
+                                        t-on-click="() => this.load(period.key)" t-esc="period.label"/>
+                            </div>
+                        </header>
+                        <div class="o_hms_figures">
+                            <div t-foreach="figures" t-as="figure" t-key="figure.key" t-att-title="figure.hint">
+                                <span t-esc="figure.label"/>
+                                <strong t-esc="figure.value"/>
+                                <t t-call="hotel_base.Trend"><t t-set="trend" t-value="figure.trend"/></t>
+                            </div>
+                        </div>
+                    </section>
+                </HotelHero>
+
+                <div class="o_hms_dash_body">
+                    <section class="o_hms_card o_hms_nightly">
+                        <h2 class="o_hms_card_title">Night by night</h2>
+                        <p class="o_hms_card_text">Past nights, tonight, and what is booked for the next two weeks. Click a night to see its bookings.</p>
+                        <div t-if="!charts.hasNights" class="o_hms_empty"><i class="fa fa-moon-o"/>No night sold in this period, and none booked ahead</div>
+                        <t t-else="">
+                            <h3>Occupancy<small>dashed: booked so far</small></h3>
+                            <HotelChart type="'line'" label="'Occupancy per night'" height="190" data="charts.occupancy.data" options="charts.occupancy.options" table="charts.occupancy.table" onPick="(index) => this.openNight(index)"/>
+                            <h3>Room revenue<small>lighter: booked so far</small></h3>
+                            <HotelChart type="'bar'" label="'Room revenue per night'" height="210" data="charts.revenue.data" options="charts.revenue.options" table="charts.revenue.table" onPick="(index) => this.openNight(index)"/>
+                        </t>
+                    </section>
+                    <section t-foreach="[['by_type', 'byType'], ['by_source', 'bySource']]" t-as="split" t-key="split[0]" class="o_hms_card">
+                        <h2 class="o_hms_card_title"><t t-if="split_first">Revenue by room type</t><t t-else="">Revenue by booking source</t></h2>
+                        <t t-set="chart" t-value="charts[split[1]]"/>
+                        <div t-if="!chart" class="o_hms_empty"><i class="fa fa-bar-chart"/>No room was sold in this period</div>
+                        <HotelChart t-else="" type="'bar'" label="split_first ? 'Revenue by room type' : 'Revenue by booking source'" height="chart.height" data="chart.data" options="chart.options" table="chart.table" onPick="(index) => this.openSplit(split[0], index)"/>
+                    </section>
+                </div>
+            </div>
+        </div>
+    </t>
+</templates>

@@ -1,0 +1,82 @@
+// Shared design tokens for every hotel module (CSS custom properties work across asset bundles).
+// Space Grotesk (OFL): variable font, weights 300-700, latin and latin-ext.
+@font-face {
+    font-family: 'Space Grotesk';
+    font-style: normal;
+    font-weight: 300 700;
+    font-display: swap;
+    src: url('/hotel_base/static/lib/space_grotesk/space-grotesk-latin-ext-wght-normal.woff2') format('woff2');
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+    font-family: 'Space Grotesk';
+    font-style: normal;
+    font-weight: 300 700;
+    font-display: swap;
+    src: url('/hotel_base/static/lib/space_grotesk/space-grotesk-latin-wght-normal.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+// Inter (OFL): the text of the back office, as on the website.
+@each $weight, $name in (400: Regular, 600: SemiBold, 700: Bold) {
+    @font-face {
+        font-family: 'Inter';
+        font-style: normal;
+        font-weight: $weight;
+        font-display: swap;
+        src: url('/hotel_base/static/lib/inter/Inter-#{$name}.ttf') format('truetype');
+    }
+}
+
+:root {
+    --hms-radius: 16px;
+    --hms-radius-sm: 10px;
+    --hms-gap: 12px;
+    --hms-shadow: 0 1px 2px rgba(20, 22, 58, .05), 0 6px 20px -10px rgba(20, 22, 58, .12);
+    --hms-shadow-lg: 0 2px 6px rgba(20, 22, 58, .05), 0 22px 48px -18px rgba(20, 22, 58, .26);
+    --hms-ease: cubic-bezier(.22, .8, .2, 1);
+
+    // Brand: dusk over the bay, same palette as hotel_website
+    --hms-night: #0e1440;
+    --hms-night-raised: #191c58;
+    --hms-primary: #4b3fc0; // what is selected or linked
+    --hms-primary-soft: #eeecfc;
+    --hms-action: #c93a64; // the one next step; its text is white
+    --hms-coral: #c2476f;
+    --hms-gold: #ffc27a;
+    --hms-sun: linear-gradient(100deg, #ffd07a, #ff9e7a 55%, #f2819d); // the one primary action; text on it is --hms-ink
+    --hms-dusk: linear-gradient(100deg, #0f1f52, #3f3a94 38%, #8f4796 64%, #d9607f 84%, #ffa86f);
+    --hms-on-night: #f7f1fb;
+    --hms-on-night-muted: #c6bfe0;
+    --hms-night-line: rgba(220, 205, 255, .17);
+    --hms-night-surface: radial-gradient(26rem 16rem at 100% 0, rgba(226, 100, 124, .42), transparent 72%), linear-gradient(150deg, #14174a, #2a2370);
+    --hms-brass: #b5893f; // lantern details: rules, rings, empty states; never text on porcelain
+    --hms-coral-ink: #a9315a; // coral dark enough for small text
+    --hms-font-head: 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif;
+    --hms-font-mono: 'SFMono-Regular', Menlo, Consolas, monospace;
+
+    // Occupancy / booking status
+    --hms-vacant: #12b76a;
+    --hms-arriving: #0ba5ec;
+    --hms-occupied: #2e90fa;
+    --hms-departing: #7a5af8;
+    --hms-tentative: #f79009;
+    --hms-checked-out: #98a2b3;
+    --hms-no-show: #f04438;
+    --hms-out-of-order: #475467;
+    --hms-day-use: #ee46bc;
+
+    // Housekeeping
+    --hms-hk-dirty: #f04438;
+    --hms-hk-cleaning: #f79009;
+    --hms-hk-clean: #12b76a;
+    --hms-hk-inspected: #0e9384;
+
+    // Surfaces
+    --hms-surface: #ffffff;
+    --hms-surface-muted: #f5f6fb;
+    --hms-surface-sunk: #eceef7;
+    --hms-border: #e4e7f2;
+    --hms-ink: #14163a;
+    --hms-text-muted: #5b6084;
+}

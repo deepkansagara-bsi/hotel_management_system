@@ -1,0 +1,6 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_hotel_room_type_public,hotel.room.type public,hotel_base.model_hotel_room_type,base.group_public,1,0,0,0
+access_hotel_room_type_portal,hotel.room.type portal,hotel_base.model_hotel_room_type,base.group_portal,1,0,0,0
+access_hotel_amenity_public,hotel.amenity public,hotel_base.model_hotel_amenity,base.group_public,1,0,0,0
+access_hotel_amenity_portal,hotel.amenity portal,hotel_base.model_hotel_amenity,base.group_portal,1,0,0,0
+access_hotel_booking_portal,hotel.booking portal,hotel_base.model_hotel_booking,base.group_portal,1,0,0,0

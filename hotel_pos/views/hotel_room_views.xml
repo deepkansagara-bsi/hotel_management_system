@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="hotel_room_view_form_inherit_hotel_pos" model="ir.ui.view">
+        <field name="name">hotel.room.form.hotel.pos</field>
+        <field name="model">hotel.room</field>
+        <field name="inherit_id" ref="hotel_base.hotel_room_view_form"/>
+        <field name="arch" type="xml">
+            <field name="housekeeping_state" position="before">
+                <button name="%(hotel_pos.action_report_room_qr)d" type="action" string="Print QR Card" icon="fa-qrcode"
+                        groups="hotel_base.group_hotel_receptionist"/>
+                <button name="action_renew_qr" type="object" string="Renew QR Code" icon="fa-refresh"
+                        groups="hotel_base.group_hotel_receptionist"
+                        confirm="The room's printed QR cards will stop working. A new card opens for printing."/>
+            </field>
+            <page name="blocks" position="before">
+                <page string="Room Service" name="room_service" groups="hotel_base.group_hotel_receptionist">
+                    <group>
+                        <field name="hotel_room_service_url" widget="CopyClipboardChar"/>
+                    </group>
+                    <p class="text-muted">
+                        The guest in house scans the room's QR card to order from the restaurant and bar. Orders arrive in the
+                        till as room-service orders and go on the guest's bill when the waiter charges them to the room.
+                        Nobody can order while the room is empty. Renew the code when a card is lost or a guest leaves with a photo of it.
+                    </p>
+                </page>
+            </page>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,38 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_hotel_floor_user,hotel.floor user,model_hotel_floor,group_hotel_receptionist,1,0,0,0
+access_hotel_floor_manager,hotel.floor manager,model_hotel_floor,group_hotel_manager,1,1,1,1
+access_hotel_amenity_user,hotel.amenity user,model_hotel_amenity,group_hotel_receptionist,1,0,0,0
+access_hotel_amenity_manager,hotel.amenity manager,model_hotel_amenity,group_hotel_manager,1,1,1,1
+access_hotel_room_type_user,hotel.room.type user,model_hotel_room_type,group_hotel_receptionist,1,0,0,0
+access_hotel_room_type_manager,hotel.room.type manager,model_hotel_room_type,group_hotel_manager,1,1,1,1
+access_hotel_room_user,hotel.room user,model_hotel_room,group_hotel_receptionist,1,1,0,0
+access_hotel_room_manager,hotel.room manager,model_hotel_room,group_hotel_manager,1,1,1,1
+access_hotel_room_block_user,hotel.room.block user,model_hotel_room_block,group_hotel_receptionist,1,1,1,0
+access_hotel_room_block_manager,hotel.room.block manager,model_hotel_room_block,group_hotel_manager,1,1,1,1
+access_hotel_cancel_policy_user,hotel.cancel.policy user,model_hotel_cancel_policy,group_hotel_receptionist,1,0,0,0
+access_hotel_cancel_policy_manager,hotel.cancel.policy manager,model_hotel_cancel_policy,group_hotel_manager,1,1,1,1
+access_hotel_booking_user,hotel.booking user,model_hotel_booking,group_hotel_receptionist,1,1,1,0
+access_hotel_booking_manager,hotel.booking manager,model_hotel_booking,group_hotel_manager,1,1,1,1
+access_hotel_booking_line_user,hotel.booking.line user,model_hotel_booking_line,group_hotel_receptionist,1,1,1,1
+access_hotel_booking_line_manager,hotel.booking.line manager,model_hotel_booking_line,group_hotel_manager,1,1,1,1
+access_hotel_room_move_wizard,hotel.room.move.wizard,model_hotel_room_move_wizard,group_hotel_receptionist,1,1,1,0
+access_hotel_stay_change_wizard,hotel.stay.change.wizard,model_hotel_stay_change_wizard,group_hotel_receptionist,1,1,1,0
+access_hotel_booking_cancel_wizard,hotel.booking.cancel.wizard,model_hotel_booking_cancel_wizard,group_hotel_receptionist,1,1,1,0
+access_hotel_add_service_wizard,hotel.add.service.wizard,model_hotel_add_service_wizard,group_hotel_receptionist,1,1,1,0
+access_hotel_payment_wizard,hotel.payment.wizard,model_hotel_payment_wizard,group_hotel_receptionist,1,1,1,0
+access_hotel_booking_report_manager,hotel.booking.report manager,model_hotel_booking_report,group_hotel_manager,1,0,0,0
+access_hotel_rate_step_user,hotel.rate.step user,model_hotel_rate_step,group_hotel_receptionist,1,0,0,0
+access_hotel_rate_step_manager,hotel.rate.step manager,model_hotel_rate_step,group_hotel_manager,1,1,1,1
+access_hotel_stay_rule_user,hotel.stay.rule user,model_hotel_stay_rule,group_hotel_receptionist,1,0,0,0
+access_hotel_stay_rule_manager,hotel.stay.rule manager,model_hotel_stay_rule,group_hotel_manager,1,1,1,1
+access_hotel_loyalty_tier_user,hotel.loyalty.tier user,model_hotel_loyalty_tier,group_hotel_receptionist,1,0,0,0
+access_hotel_loyalty_tier_manager,hotel.loyalty.tier manager,model_hotel_loyalty_tier,group_hotel_manager,1,1,1,1
+access_hotel_channel_user,hotel.channel user,model_hotel_channel,group_hotel_receptionist,1,0,0,0
+access_hotel_channel_manager,hotel.channel manager,model_hotel_channel,group_hotel_manager,1,1,1,1
+access_hotel_channel_room_user,hotel.channel.room user,model_hotel_channel_room,group_hotel_receptionist,1,0,0,0
+access_hotel_channel_room_manager,hotel.channel.room manager,model_hotel_channel_room,group_hotel_manager,1,1,1,1
+access_hotel_channel_reservation_user,hotel.channel.reservation user,model_hotel_channel_reservation,group_hotel_receptionist,1,1,1,0
+access_hotel_channel_reservation_manager,hotel.channel.reservation manager,model_hotel_channel_reservation,group_hotel_manager,1,1,1,1
+access_hotel_channel_log_user,hotel.channel.log user,model_hotel_channel_log,group_hotel_receptionist,1,0,0,0
+access_hotel_channel_log_manager,hotel.channel.log manager,model_hotel_channel_log,group_hotel_manager,1,0,0,1
+access_account_payment_hotel_user,account.payment hotel receptionist,account.model_account_payment,group_hotel_receptionist,1,0,0,0

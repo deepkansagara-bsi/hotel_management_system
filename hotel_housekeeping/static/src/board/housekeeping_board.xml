@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="hotel_housekeeping.HousekeepingBoard">
+        <div class="o_action">
+            <Layout display="{ controlPanel: {} }">
+                <t t-set-slot="control-panel-always-buttons">
+                    <button type="button" class="btn btn-secondary" title="Refresh" t-on-click="() => this.load()">
+                        <i class="fa fa-refresh"/>
+                        <span class="d-none d-md-inline ms-1">Updated <t t-esc="state.updatedAt"/></span>
+                    </button>
+                </t>
+                <div class="o_hk_board">
+                    <t t-set="progress" t-value="ready"/>
+                    <header class="o_hk_summary">
+                        <div class="o_hk_ready">
+                            <strong><t t-esc="progress.count"/> of <t t-esc="progress.total"/></strong>
+                            <span>rooms ready for guests</span>
+                            <div class="o_hk_bar" aria-hidden="true"><i t-attf-style="width: {{ progress.share }}%"/></div>
+                        </div>
+                        <button t-foreach="states" t-as="hkState" t-key="hkState.key" type="button"
+                                t-attf-class="o_hk_summary_card o_hms_tone_{{ hkState.key }} {{ state.filters.state === hkState.key ? 'active' : '' }}"
+                                t-att-aria-pressed="state.filters.state === hkState.key"
+                                t-on-click="() => this.toggleState(hkState.key)">
+                            <i t-attf-class="fa {{ hkState.icon }}"/>
+                            <strong t-esc="counts[hkState.key]"/>
+                            <span t-esc="hkState.label"/>
+                        </button>
+                    </header>
+
+                    <div class="o_hk_filters">
+                        <select class="form-select" aria-label="Floor" t-model="state.filters.floor">
+                            <option value="">All floors</option>
+                            <option t-foreach="floors" t-as="floor" t-key="floor.id" t-att-value="floor.id" t-esc="floor.name"/>
+                        </select>
+                        <button type="button" class="btn btn-secondary" t-att-class="{ active: state.filters.mine }"
+                                t-att-aria-pressed="state.filters.mine"
+                                t-on-click="() => this.state.filters.mine = !this.state.filters.mine">
+                            <i class="fa fa-user me-1"/>My tasks
+                        </button>
+                    </div>
+
+                    <div t-if="!groups.length" class="o_nocontent_help">
+                        <p class="o_view_nocontent_smiling_face">No room to show</p>
+                        <p>Change the filters, or ask a hotel manager to add rooms.</p>
+                    </div>
+
+                    <section t-foreach="groups" t-as="group" t-key="group.id" class="o_hk_floor">
+                        <h2 class="o_hk_floor_title">
+                            <t t-esc="group.name"/>
+                            <small t-esc="group.rooms.length"/>
+                        </h2>
+                        <div class="o_hk_grid">
+                            <article t-foreach="group.rooms" t-as="room" t-key="room.id"
+                                     t-attf-class="o_hk_tile {{ state.busyRoomId === room.id ? 'o_hk_busy' : '' }}">
+                                <t t-set="hkState" t-value="housekeepingStates[room.state]"/>
+                                <div t-attf-class="o_hms_key o_hms_tone_{{ room.state }}" t-att-title="room.room_type">
+                                    <span class="o_hk_room" t-esc="room.name"/>
+                                </div>
+                                <div class="o_hk_tile_main" t-att-role="room.task ? 'button' : null" t-att-tabindex="room.task ? 0 : null"
+                                     t-on-click="() => this.openTask(room)" t-on-keydown="(ev) => ev.key === 'Enter' and this.openTask(room)">
+                                    <div class="o_hk_states">
+                                        <span t-attf-class="o_hms_chip o_hms_tone_{{ room.state }}"><i t-attf-class="fa {{ hkState.icon }}"/><t t-esc="hkState.label"/></span>
+                                        <span t-attf-class="o_hms_hk o_hms_tone_{{ room.occupancy }}"><i class="o_hms_dot"/><t t-esc="room.occupancy_label"/></span>
+                                    </div>
+                                    <span t-if="room.arrival_today" class="o_hk_arrival"><i class="fa fa-suitcase me-1"/>Arrival today</span>
+                                    <div t-if="room.task" class="o_hk_task">
+                                        <img t-if="room.task.user_id" class="o_hk_avatar" alt=""
+                                             t-attf-src="/web/image/res.users/{{ room.task.user_id }}/avatar_128"/>
+                                        <span t-else="" class="o_hk_avatar o_hk_avatar_empty"><i class="fa fa-user-o"/></span>
+                                        <div class="flex-grow-1 min-w-0">
+                                            <div class="fw-semibold text-truncate">
+                                                <t t-esc="room.task.type"/>
+                                                <i t-foreach="[1, 2]" t-as="star" t-key="star" t-if="star &lt;= room.task.priority"
+                                                   class="fa fa-star o_hms_star ms-1" title="Priority"/>
+                                            </div>
+                                            <div class="o_hms_muted small text-truncate">
+                                                <t t-if="room.task.user_name" t-esc="room.task.user_name"/>
+                                                <t t-else="">Unassigned</t>
+                                                <t t-if="room.task.progress"> · <t t-esc="room.task.progress"/>%</t>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div t-else="" class="o_hms_muted small text-truncate" t-esc="room.room_type"/>
+                                </div>
+                                <div class="o_hk_actions">
+                                    <button t-if="canStart(room)" type="button" class="btn btn-secondary o_hk_step"
+                                            t-att-disabled="state.busyRoomId" t-on-click="() => this.run(room, 'action_start')">
+                                        <i class="fa fa-play me-1"/>Start
+                                    </button>
+                                    <button t-if="room.task?.state === 'in_progress' and room.task.can_edit" type="button" class="btn btn-secondary o_hk_step"
+                                            t-att-disabled="state.busyRoomId" t-on-click="() => this.run(room, 'action_done')">
+                                        <i class="fa fa-check me-1"/>Done
+                                    </button>
+                                    <button t-if="room.task?.state === 'done' and state.isSupervisor" type="button" class="btn btn-secondary o_hk_step"
+                                            t-att-disabled="state.busyRoomId" t-on-click="() => this.run(room, 'action_inspect')">
+                                        <i class="fa fa-star me-1"/>Inspect
+                                    </button>
+                                    <button t-if="room.issue_count" type="button" class="btn btn-link o_hk_issue" t-on-click="() => this.openIssues(room)">
+                                        <i class="fa fa-exclamation-triangle me-1"/><t t-esc="room.issue_count"/> open
+                                    </button>
+                                    <button type="button" class="btn btn-link ms-auto" title="Report an issue in this room"
+                                            t-on-click="() => this.reportIssue(room)">
+                                        <i class="fa fa-wrench me-1"/>Issue
+                                    </button>
+                                </div>
+                            </article>
+                        </div>
+                    </section>
+                </div>
+            </Layout>
+        </div>
+    </t>
+</templates>

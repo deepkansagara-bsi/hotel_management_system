@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- One line-icon set. ``icon``: a name below, or the Font Awesome class of an amenity. -->
+    <template id="icon">
+        <t t-set="paths" t-value="{
+            'fa-wifi': 'M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0M12 19.5v.01',
+            'fa-snowflake-o': 'M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17M9 3.5l3 3 3-3M9 20.5l3-3 3 3',
+            'fa-television': 'M3 5h18v12H3zM8 21h8M12 17v4',
+            'fa-briefcase': 'M2 10h20M4 10v10M20 10v10M13 10v5h7M9 10V5h5',
+            'fa-coffee': 'M4 9h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3',
+            'fa-glass': 'M5 3h14l-7 9zM12 12v9M8 21h8',
+            'fa-lock': 'M4 4h16v15H4zM6 19v2M18 19v2M14 8.500a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM7.500 8v7',
+            'fa-bath': 'M2 12h20v3a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4zM5 12V5.500A2.500 2.500 0 0 1 10 5M6 19v2M18 19v2',
+            'fa-sun-o': 'M3 21h18M3 13h18M5 13v8M9.700 13v8M14.300 13v8M19 13v8M8 9a4 4 0 0 1 8 0M12 2v1.500M5.500 5l1 1M18.500 5l-1 1',
+            'fa-building': 'M3 21h18M5 21V8h6v13M11 21V3h8v18M14 7h2M14 11h2M14 15h2M8 12v.01M8 16v.01',
+            'bed': 'M3 19v-7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7M3 16h18M6 10V6h12v4M9.500 10V8.500h5V10',
+            'size': 'M4 4h16v16H4zM4 9h3M4 14h3M9 20v-3M14 20v-3',
+            'guests': 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20a6.500 6.500 0 0 1 13 0M16 4.500a3.500 3.500 0 0 1 0 6.300M18 14a6.500 6.500 0 0 1 3.500 6',
+            'plate': 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+            'calendar': 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4',
+            'look': 'M12 5c5.500 0 10 1.600 10 3.500S17.500 12 12 12 2 10.400 2 8.500 6.500 5 12 5zM2 8.500v7C2 17.400 6.500 19 12 19M22 8.500v7c0 1.500-2.500 2.700-6 3.200M14 16l2 2.700-2.500 2.300',
+            'check': 'M4 12.500 9.500 18 20 6.500', 'info': 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8v.01',
+            'card': 'M2 5h20v14H2zM2 10h20M6 15h4', 'prev': 'M15 5l-7 7 7 7', 'next': 'M9 5l7 7-7 7',
+        }"/>
+        <svg t-if="icon in paths" class="hw-icon" viewBox="0 0 24 24" aria-hidden="true"><path t-att-d="paths[icon]"/></svg>
+        <i t-elif="icon" t-attf-class="fa {{icon}}" aria-hidden="true"/>
+    </template>
+
+    <template id="search" name="Hotel: search bar">
+        <form t-att-action="search_action or '/book'" method="get" class="hw-search" t-att-data-kind="stay.kind"
+              t-att-data-today="stay.today.isoformat()" t-att-data-lang="(request.env.lang or 'en_US').replace('_', '-')">
+            <button type="button" class="hw-search__open">
+                <span><strong data-out="dates"/><small data-out="guests"/></span>
+                <t t-call="hotel_website.icon" icon.f="calendar"/>
+            </button>
+            <div class="hw-search__mobile-head">
+                <p data-out="step"/>
+                <button type="button" class="hw-search__close" aria-label="Close search">×</button>
+            </div>
+            <div class="hw-search__kind" role="radiogroup" aria-label="Type of stay">
+                <label><input type="radio" name="kind" value="night" t-att-checked="stay.kind == 'night'"/>Overnight</label>
+                <label><input type="radio" name="kind" value="day_use" t-att-checked="stay.kind == 'day_use'"/>Day use</label>
+            </div>
+            <div class="hw-search__fields">
+                <div class="hw-search__field is-night" data-step="dates">
+                    <span class="hw-search__label">Check-in and check-out</span>
+                    <div class="hw-search__native">
+                        <input type="date" class="form-control" name="check_in" aria-label="Check-in" t-att-value="(stay.arrival if stay.kind == 'night' else stay.today).isoformat()"/>
+                        <input type="date" class="form-control" name="check_out" aria-label="Check-out" t-att-value="stay.departure.isoformat() if stay.kind == 'night' else ''"/>
+                    </div>
+                    <button type="button" class="hw-search__btn" data-pop="range" aria-haspopup="dialog" aria-expanded="false"/>
+                    <div class="hw-pop hw-cal" data-pop-for="range" role="dialog" aria-label="Choose your dates" hidden="hidden"/>
+                </div>
+                <div class="hw-search__field is-day" data-step="dates">
+                    <span class="hw-search__label">Date</span>
+                    <div class="hw-search__native">
+                        <input type="date" class="form-control" name="date" aria-label="Date" t-att-value="stay.arrival.isoformat()"/>
+                    </div>
+                    <button type="button" class="hw-search__btn" data-pop="single" aria-haspopup="dialog" aria-expanded="false"/>
+                    <div class="hw-pop hw-cal" data-pop-for="single" role="dialog" aria-label="Choose the date" hidden="hidden"/>
+                </div>
+                <div class="hw-search__field is-day" data-step="time">
+                    <label class="hw-search__label" t-attf-for="hw_start_{{search_id or 'bar'}}">Arrive at</label>
+                    <select name="start" t-attf-id="hw_start_{{search_id or 'bar'}}">
+                        <option t-foreach="dayuse_starts" t-as="hour" t-att-value="hour" t-att-selected="hour == (stay.start_hour or 10)" t-out="'%02d:00' % hour"/>
+                    </select>
+                </div>
+                <div class="hw-search__field is-day" data-step="time">
+                    <label class="hw-search__label" t-attf-for="hw_hours_{{search_id or 'bar'}}">Stay for</label>
+                    <select name="hours" t-attf-id="hw_hours_{{search_id or 'bar'}}">
+                        <option t-foreach="dayuse_hours" t-as="hours" t-att-value="hours" t-att-selected="hours == (stay.hours or 6)"><t t-out="hours"/> hours</option>
+                    </select>
+                </div>
+                <div class="hw-search__field" data-step="guests">
+                    <span class="hw-search__label">Guests</span>
+                    <button type="button" class="hw-search__btn" data-pop="guests" aria-haspopup="dialog" aria-expanded="false"/>
+                    <div class="hw-pop hw-guests" data-pop-for="guests" role="dialog" aria-label="Guests">
+                        <div class="hw-guests__row">
+                            <span>Adults</span>
+                            <t t-call="hotel_website.stepper" name.f="adults" label.f="adults" value="stay.adults" low="1" high="12"/>
+                        </div>
+                        <div class="hw-guests__row">
+                            <span>Children<small>Up to 12 years</small></span>
+                            <t t-call="hotel_website.stepper" name.f="children" label.f="children" value="stay.children" low="0" high="12"/>
+                        </div>
+                    </div>
+                </div>
+                <div class="hw-search__submit"><button type="submit" class="btn btn-primary"><t t-if="search_label" t-out="search_label"/><t t-else="">Search rooms</t></button></div>
+            </div>
+            <input t-if="stay.code" type="hidden" name="code" t-att-value="stay.code"/>
+            <p t-if="stay.error and show_error" class="hw-search__error" role="alert" t-out="stay.error"/>
+        </form>
+    </template>
+
+    <template id="stepper">
+        <span class="hw-stepper">
+            <button type="button" data-add="-1" t-attf-aria-label="Fewer: {{label}}">−</button>
+            <input type="number" t-att-name="name" t-att-value="str(value)" t-att-min="str(low)" t-att-max="high" t-att-aria-label="label" inputmode="numeric"/>
+            <button type="button" data-add="1" t-attf-aria-label="More: {{label}}">+</button>
+        </span>
+    </template>
+
+    <template id="room_facts">
+        <ul class="hw-facts">
+            <li><t t-call="hotel_website.icon" icon.f="size"/><span><t t-out="'%g' % room_type.size_sqm"/> m²</span></li>
+            <li><t t-call="hotel_website.icon" icon.f="bed"/><span><t t-out="dict(room_type._fields['bed_type']._description_selection(room_type.env)).get(room_type.bed_type)"/> bed<t t-if="room_type.bed_type == 'twin'">s</t></span></li>
+            <li><t t-call="hotel_website.icon" icon.f="guests"/><span>Up to <t t-out="room_type.max_adults"/> adults<t t-if="room_type.max_children">, <t t-out="room_type.max_children"/> <t t-if="room_type.max_children == 1">child</t><t t-else="">children</t></t></span></li>
+        </ul>
+    </template>
+
+    <template id="room_photo">
+        <t t-set="photo" t-value="room_type.image_128 and website.image_url(room_type, 'image_1024')"/>
+        <img t-if="photo" class="hw-photo" t-att-src="photo" t-attf-srcset="{{photo}} 1024w, {{website.image_url(room_type, 'image_1920')}} 1800w"
+             t-att-sizes="sizes or '(min-width: 768px) 60vw, 100vw'" t-att-alt="room_type.name" t-att-loading="eager and 'eager' or 'lazy'" width="1024" height="683"/>
+        <div t-else="" class="hw-photo"/>
+    </template>
+
+    <!-- A room as a picture with its caption on it. "more" closes when the card is narrow (home page) -->
+    <template id="room_card">
+        <article class="hw-room">
+            <t t-call="hotel_website.room_photo"/>
+            <div class="hw-room__body">
+                <h3><a t-attf-href="/rooms/{{request.env['ir.http']._slug(room_type)}}" t-out="room_type.name"/></h3>
+                <div class="hw-room__more"><div>
+                    <p class="hw-room__tag" t-out="room_type.website_tagline"/>
+                    <t t-call="hotel_website.room_facts"/>
+                    <p class="hw-room__price hw-num">From <strong t-out="stay.money(room_type.list_price)"/> per night, plus tax</p>
+                </div></div>
+                <p class="hw-room__live" t-att-data-hw-room="room_type.id" aria-live="polite"/>
+            </div>
+        </article>
+    </template>
+
+    <!-- Top of a page: wide picture, title and one line (the t-call body) -->
+    <template id="cover">
+        <header class="hw-cover">
+            <img t-att-src="image" alt="" width="2400" height="1350" fetchpriority="high"/>
+            <div class="hw-wrap"><h1 t-out="title"/><p t-out="0"/></div>
+        </header>
+    </template>
+
+    <template id="dayuse_table">
+        <div class="table-responsive">
+            <table class="hw-table">
+                <thead><tr>
+                    <th scope="col">Room</th>
+                    <th t-foreach="dayuse_hours" t-as="hours" scope="col"><t t-out="hours"/> hours</th>
+                    <th scope="col">Extra hour</th>
+                </tr></thead>
+                <tbody>
+                    <tr t-foreach="dayuse_rows" t-as="row">
+                        <th scope="row" t-out="row[0].name"/>
+                        <td t-foreach="row[1]" t-as="price" t-out="stay.money(price)"/>
+                        <td t-out="stay.money(row[2])"/>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </template>
+
+    <template id="progress">
+        <ol class="hw-progress" aria-label="Booking steps">
+            <li t-attf-class="{{'is-done' if step > 1 else 'is-now'}}" t-att-aria-current="'step' if step == 1 else None"><a t-if="step in (2, 3) and stay and not booking" t-att-href="stay.url('/book')">1. Room</a><t t-else="">1. Room</t></li>
+            <li t-attf-class="{{'is-done' if step > 2 else 'is-now' if step == 2 else ''}}" t-att-aria-current="'step' if step == 2 else None"><a t-if="step == 3 and selection" t-att-href="selection.url('/book/extras')">2. Extras</a><t t-else="">2. Extras</t></li>
+            <li t-attf-class="{{'is-done' if step > 3 else 'is-now' if step == 3 else ''}}" t-att-aria-current="'step' if step == 3 else None">3. Details and payment</li>
+            <li t-attf-class="{{'is-now' if step == 4 else ''}}" t-att-aria-current="'step' if step == 4 else None">4. Confirmation</li>
+        </ol>
+    </template>
+
+    <!-- Price lines of a stay not booked yet -->
+    <template id="summary_body">
+        <img t-if="selection.room_type.image_128" t-att-src="'/web/image/hotel.room.type/%s/image_512' % selection.room_type.id" t-att-alt="selection.room_type.name"/>
+        <h2 t-out="selection.room_type.name"/>
+        <p t-if="selection.unit" class="hw-summary__room mb-1"><strong>Room <t t-out="selection.unit.name"/></strong><t t-if="selection.unit.floor_id">, <t t-out="selection.unit.floor_id.name"/></t></p>
+        <p class="mb-1" t-out="stay.dates_label"/>
+        <p class="hw-muted mb-0"><t t-out="stay.length_label"/>, <t t-out="stay.guests_label"/>. <t t-out="stay.rate_info(selection.rate)['name']"/> rate.</p>
+        <dl>
+            <div t-foreach="quote['lines']" t-as="line">
+                <dt><t t-out="line['label']"/><small t-if="line['detail']" t-out="line['detail']"/></dt>
+                <dd><t t-if="line.get('included')">Included</t><t t-else="" t-out="stay.money(line['amount'], True)"/></dd>
+            </div>
+            <div class="hw-summary__sum"><dt>Subtotal</dt><dd t-out="stay.money(quote['subtotal'], True)"/></div>
+            <div><dt>Tax</dt><dd t-out="stay.money(quote['tax'], True)"/></div>
+            <div class="hw-summary__total"><dt>Total for the stay</dt><dd t-out="stay.money(quote['total'], True)"/></div>
+        </dl>
+    </template>
+
+    <template id="booking_summary_body">
+        <t t-set="b" t-value="booking._hotel_tz()"/>
+        <t t-set="line" t-value="b.line_ids[:1]"/>
+        <img t-if="line.room_type_id.image_128" t-att-src="'/web/image/hotel.room.type/%s/image_512' % line.room_type_id.id" t-att-alt="line.room_type_id.name"/>
+        <h2 t-out="', '.join(b.line_ids.room_type_id.mapped('name'))"/>
+        <p t-if="b.line_ids.room_id" class="hw-summary__room mb-1"><strong>Room <t t-out="', '.join(b.line_ids.room_id.mapped('name'))"/></strong><t t-if="len(b.line_ids.room_id.floor_id) == 1">, <t t-out="b.line_ids.room_id.floor_id.name"/></t></p>
+        <t t-call="hotel_website.booking_dates"/>
+        <dl>
+            <div t-foreach="b._website_stay_rows()" t-as="row"><dt t-out="row[0]"/><dd t-out="b._hotel_money(row[1])"/></div>
+            <div t-if="b.amount_paid" class="hw-summary__sum"><dt>Paid</dt><dd>−<t t-out="b._hotel_money(b.amount_paid)"/></dd></div>
+            <t t-set="due" t-value="b._hotel_amount_to_pay()"/>
+            <div class="hw-summary__total"><dt><t t-if="due &lt; 0">To refund</t><t t-elif="b.amount_paid">Still to pay</t><t t-else="">Total for the stay</t></dt><dd t-out="b._hotel_money(abs(due))"/></div>
+        </dl>
+        <p t-if="b._website_has_tax()" class="hw-small hw-muted mb-0 mt-2">Tax is included.</p>
+    </template>
+
+    <template id="booking_dates">
+        <p class="mb-1"><t t-if="line.stay_type == 'night'"><span t-field="line.check_in" t-options="{'widget': 'date', 'format': 'EEE d MMM y'}"/> to <span t-field="line.check_out" t-options="{'widget': 'date', 'format': 'EEE d MMM y'}"/></t><t t-else=""><span t-field="line.check_in" t-options="{'widget': 'datetime', 'format': 'EEE d MMM y, HH:mm'}"/> to <span t-field="line.check_out" t-options="{'widget': 'datetime', 'format': 'HH:mm'}"/></t></p>
+        <p class="hw-muted mb-0"><t t-if="line.nights"><t t-out="line.nights"/> night<t t-if="line.nights != 1">s</t>, </t><t t-out="line.adults"/> adult<t t-if="line.adults != 1">s</t><t t-if="line.children">, <t t-out="line.children"/> child<t t-if="line.children != 1">ren</t></t>. <t t-if="b.pricelist_id">Rate: <t t-out="b.pricelist_id._hotel_guest_name()"/>.</t></p>
+    </template>
+
+    <!-- t-call with the body as content -->
+    <template id="summary">
+        <aside class="hw-summary" aria-label="Booking summary">
+            <button type="button" class="hw-summary__toggle" aria-expanded="false">
+                <span><small><t t-if="not booking or not booking.amount_paid">Total for the stay, tax included</t><t t-elif="booking._hotel_amount_to_pay() > 0">Still to pay</t><t t-else="">Paid</t></small><strong class="hw-num" data-out="total" t-out="total"/></span><span>Details</span>
+            </button>
+            <div class="hw-summary__body" t-out="0"/>
+        </aside>
+    </template>
+
+    <template id="status_tag">
+        <t t-set="state" t-value="booking.state"/>
+        <span t-attf-class="hw-tag hw-tag--{{{'draft': 'wait', 'confirmed': 'ok', 'checked_in': 'now'}.get(state, 'off')}}"><t t-if="state == 'draft'">Waiting for payment</t><t t-elif="state == 'confirmed'">Confirmed</t><t t-elif="state == 'checked_in'">Checked in</t><t t-elif="state == 'checked_out'">Checked out</t><t t-elif="state == 'no_show'">No-show</t><t t-else="">Cancelled</t></span>
+    </template>
+</odoo>

@@ -1,0 +1,60 @@
+// Forecast: the three horizons in the large card, the comparison table below
+.o_hms_horizon_list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    flex: 1;
+    gap: 12px;
+
+    > div { display: grid; align-content: center; gap: 4px; min-width: 0; padding: 18px; border-radius: 12px; background: var(--hms-surface-muted); }
+    > div > span { color: var(--hms-text-muted); }
+    strong { font-family: var(--hms-font-head); font-size: 2.6rem; font-weight: 600; line-height: 1; letter-spacing: -.04em; color: var(--hms-primary); small { font-size: .5em; } }
+    > div > .o_hms_horizon_money { color: var(--hms-ink); font-family: var(--hms-font-head); font-size: 1.15rem; font-weight: 600; }
+    .o_hms_meter { margin-top: 6px; }
+}
+
+.o_hms_forecast {
+    .o_hms_dash_body { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+    .o_hms_table_wrap { padding: 0 20px 8px; overflow-x: auto; }
+    .o_hms_empty { padding: 24px 16px 36px; }
+    .o_hms_method {
+        display: flex;
+        gap: 10px;
+        margin: 6px 20px 20px;
+        padding: 12px 14px;
+        border-radius: var(--hms-radius-sm);
+        background: var(--hms-surface-muted);
+        color: var(--hms-text-muted);
+        font-size: .86rem;
+        .fa { margin-top: 3px; color: var(--hms-brass); }
+    }
+}
+.o_hms_forecast_table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+
+    th, td { padding: 11px 10px; border-top: 1px solid var(--hms-border); vertical-align: top; }
+    thead th {
+        border-top: 0;
+        color: var(--hms-text-muted);
+        font-size: .78rem;
+        font-weight: 600;
+        text-align: end;
+        small { display: block; font-weight: 400; }
+    }
+    tbody th { padding-inline-start: 0; font-weight: 500; }
+    td { text-align: end; font-weight: 600; }
+    td small, td .o_hms_trend { display: block; font-weight: 400; color: var(--hms-text-muted); }
+    td .o_hms_trend { font-weight: 600; &_up .fa { color: #12a163; } &_down .fa { color: var(--hms-no-show); } }
+    .o_hms_strong > * { background: var(--hms-surface-muted); }
+    .o_hms_strong td { font-family: var(--hms-font-head); font-size: 1.15rem; color: var(--hms-primary); }
+}
+
+@media (max-width: 1280px) {
+    .o_hms_forecast .o_hms_dash_body { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 575px) {
+    .o_hms_horizon_list { grid-template-columns: minmax(0, 1fr); }
+    .o_hms_forecast .o_hms_table_wrap { padding: 0 8px 8px; }
+    .o_hms_forecast_table { font-size: .82rem; th, td { padding: 9px 5px; } }
+}

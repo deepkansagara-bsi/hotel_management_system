@@ -1,0 +1,494 @@
+// The hotel's look on every back-office page. Type, colours, corners and buttons come from brand/backend_variables.scss;
+// here are only the surfaces: menu bar, control panel, lists, forms, dialogs. Positions are Odoo's own.
+
+.o_web_client {
+    font-feature-settings: "cv11", "ss03";
+    -webkit-font-smoothing: antialiased;
+
+    // ------------------------------------------------------------------
+    // Menu bar: the standard bar over a dusk sky
+    // ------------------------------------------------------------------
+    .o_main_navbar {
+        --NavBar-entry-backgroundColor: transparent;
+        --NavBar-entry-backgroundColor--hover: rgba(255, 255, 255, .1);
+        --NavBar-entry-backgroundColor--focus: rgba(255, 255, 255, .1);
+        --NavBar-entry-backgroundColor--active: rgba(255, 255, 255, .14);
+        --NavBar-brand-color: #fff;
+        --o-navbar-badge-bg: var(--hms-gold);
+        --o-navbar-badge-color: var(--hms-ink);
+        background: linear-gradient(90deg, #10133f, #1d1c60 58%, #45306f 86%, #7c4170);
+
+        .o_menu_brand {
+            font-family: var(--hms-font-head);
+            font-weight: 600;
+        }
+    }
+    // Apps menu: each app with its own icon
+    .o-dropdown--menu .o_app {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 230px;
+        padding-block: 6px;
+        font-weight: 600;
+
+        img {
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+        }
+        &.focus {
+            color: var(--hms-primary);
+            background: var(--hms-primary-soft);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Page and control panel
+    // ------------------------------------------------------------------
+    .o_action_manager, .o_kanban_renderer, .o_form_view .o_form_statusbar, .o_control_panel {
+        --Kanban-background: transparent;
+        --ControlPanel-border-bottom: 0;
+        background-color: var(--hms-surface-muted);
+    }
+    .o_control_panel {
+        padding-block: 14px 12px;
+
+        .o_last_breadcrumb_item {
+            color: var(--hms-ink);
+            font-family: var(--hms-font-head);
+            font-weight: 600;
+            letter-spacing: -.02em;
+        }
+        .o_breadcrumb > .o_last_breadcrumb_item, .o_last_breadcrumb_item.fs-4 {
+            font-size: 1.4rem !important;
+        }
+        .o_control_panel_breadcrumbs {
+            gap: 12px !important;
+        }
+        .o_pager_counter {
+            color: var(--hms-text-muted);
+            font-variant-numeric: tabular-nums;
+        }
+    }
+    .o_cp_searchview {
+        .o_searchview, .o_searchview_dropdown_toggler {
+            min-height: 38px;
+            border-color: var(--hms-border);
+            background: var(--hms-surface);
+        }
+        .o_searchview {
+            padding-inline-start: 12px;
+            border-radius: 10px 0 0 10px;
+
+            &:last-child {
+                border-radius: 10px;
+            }
+        }
+        .o_searchview_dropdown_toggler {
+            border-radius: 0 10px 10px 0;
+        }
+        &:focus-within {
+            border-radius: 10px;
+            box-shadow: 0 0 0 3px rgba(75, 63, 192, .16);
+
+            .o_searchview, .o_searchview_dropdown_toggler {
+                border-color: var(--hms-primary);
+            }
+        }
+    }
+    .o_searchview_facet {
+        overflow: hidden;
+        border-radius: 7px;
+        background: var(--hms-primary-soft) !important;
+
+        .o_searchview_facet_label {
+            --btn-color: #fff;
+            color: #fff !important;
+            background: var(--hms-primary) !important;
+        }
+    }
+    // The choice of view as one segmented control
+    .o_cp_switch_buttons {
+        gap: 2px;
+        padding: 3px;
+        border-radius: 10px;
+        background: var(--hms-surface-sunk);
+
+        .btn {
+            margin: 0;
+            border-color: transparent;
+            border-radius: 7px !important;
+            color: var(--hms-text-muted);
+            background: transparent;
+
+            &:hover {
+                color: var(--hms-ink);
+            }
+            &.active {
+                color: var(--hms-primary);
+                background: var(--hms-surface);
+                box-shadow: var(--hms-shadow);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Buttons and fields
+    // ------------------------------------------------------------------
+    .btn {
+        font-weight: 600;
+        transition: background .18s, border-color .18s, box-shadow .18s, color .18s;
+
+        &:focus-visible {
+            outline: 2px solid var(--hms-primary);
+            outline-offset: 2px;
+            box-shadow: none;
+        }
+    }
+    .btn-primary:not(:disabled) {
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 1px 2px rgba(122, 24, 58, .3);
+
+        &:hover {
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 6px 14px -4px rgba(201, 58, 100, .55);
+        }
+    }
+    .btn-secondary:not(:disabled) {
+        box-shadow: 0 1px 2px rgba(20, 22, 58, .05);
+    }
+    .o_tag {
+        border-radius: 6px;
+        font-weight: 600;
+    }
+
+    // ------------------------------------------------------------------
+    // Lists: one white card, quiet header, room to breathe
+    // ------------------------------------------------------------------
+    .o_list_renderer .o_list_table {
+        --table-hover-bg: #f8f7fe;
+        --table-striped-bg: transparent;
+        color: var(--hms-ink);
+
+        thead th {
+            padding-block: 11px;
+            color: var(--hms-text-muted);
+            font-size: .8125rem;
+            font-weight: 600;
+
+            &.table-active {
+                color: var(--hms-primary);
+            }
+        }
+        .o_data_row > td {
+            padding-block: 12px;
+            vertical-align: middle;
+            border-color: #eef0f7;
+        }
+        .o_data_row_selected > td {
+            background: var(--hms-primary-soft);
+        }
+        .o_group_header > * {
+            padding-block: 11px;
+            background: #fafbfe;
+        }
+        .o_group_header .o_group_name {
+            font-family: var(--hms-font-head);
+            font-weight: 600;
+        }
+        tfoot:not(:has(span, button, input)) {
+            display: none; // nothing to add up
+        }
+        tfoot > tr > * {
+            padding-block: 12px;
+            border: 0;
+            color: var(--hms-ink);
+            background: #fafbfe;
+            font-weight: 700;
+        }
+        .o_list_number {
+            font-variant-numeric: tabular-nums;
+        }
+    }
+    .o_action > .o_content > .o_list_renderer, .o_list_view .o_content > .o_list_renderer {
+        --ListRenderer-thead-bg-color: #fafbfe;
+        border: 1px solid var(--hms-border);
+        border-radius: var(--hms-radius);
+        background: var(--hms-surface);
+        box-shadow: var(--hms-shadow);
+        scrollbar-width: thin;
+
+        thead tr {
+            box-shadow: inset 0 -1px var(--hms-border);
+        }
+        thead th {
+            border: 0;
+        }
+        @include media-breakpoint-up(md) {
+            width: auto;
+            height: auto;
+            max-height: calc(100% - 16px);
+            margin: 0 16px 16px;
+
+            &:has(.o_view_nocontent) {
+                height: calc(100% - 16px);
+            }
+            tr > :first-child {
+                padding-inline-start: 18px;
+            }
+            tfoot {
+                position: sticky;
+                bottom: 0;
+                z-index: 1;
+                box-shadow: 0 -1px var(--hms-border);
+            }
+        }
+        @include media-breakpoint-down(md) {
+            border-width: 1px 0;
+            border-radius: 0;
+        }
+    }
+    // Lists inside a form
+    .o_form_view .o_field_x2many_list .o_list_renderer {
+        --ListRenderer-thead-bg-color: #fafbfe;
+        overflow: auto hidden;
+        border: 1px solid var(--hms-border);
+        border-radius: 12px;
+
+        .o_list_table thead, .o_list_table thead tr {
+            border-color: var(--hms-border);
+        }
+        tr:not(.o_data_row), tr:not(.o_data_row) > td {
+            border: 0;
+        }
+        tbody > tr:not([class]):not(:has(a, button)) {
+            display: none; // no empty ruled rows under a short list
+        }
+        tr > :is(td, th):first-child {
+            padding-inline-start: 14px;
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Forms
+    // ------------------------------------------------------------------
+    .o_form_view {
+        --formView-sheet-border-radius-md: var(--hms-radius);
+
+        .o_form_sheet {
+            margin-bottom: 16px;
+            border-color: var(--hms-border);
+            background: var(--hms-surface);
+            box-shadow: var(--hms-shadow);
+        }
+        .o_form_sheet h1, .o_form_sheet h1 .o_input {
+            font-weight: 600;
+            letter-spacing: -.025em;
+        }
+        .o_horizontal_separator {
+            border: 0;
+            color: var(--hms-ink);
+            font-family: var(--hms-font-head);
+            font-size: 1.02rem;
+            font-weight: 600;
+            text-transform: none !important;
+        }
+        .o_form_label {
+            color: var(--hms-text-muted);
+            font-weight: 500;
+        }
+        .o_row > :is(.o_field_float, .o_field_integer) {
+            flex: 0 0 4.5rem !important;
+        }
+        .o_form_statusbar .btn:not(.btn-primary, .o_arrow_button) > .fa {
+            color: var(--hms-primary);
+        }
+    }
+    .o_field_widget:focus-within {
+        --o-input-border-color: var(--hms-primary);
+    }
+    .o-mail-Form-chatter:not(.o-isInFormSheetBg) {
+        background: var(--hms-surface-muted);
+    }
+    .o_breadcrumb, .o_breadcrumb * {
+        background: none !important;
+    }
+    .o-form-buttonbox {
+        --o-stat-button-color: var(--hms-ink);
+    }
+    .oe_stat_button {
+        border-color: var(--hms-border) !important;
+        background: var(--hms-surface);
+
+        &:hover {
+            background: var(--hms-primary-soft);
+        }
+        .o_button_icon {
+            color: var(--hms-primary) !important;
+        }
+        .o_stat_value {
+            color: var(--hms-ink);
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+        }
+    }
+    .o_notebook {
+        --Notebook__link-border-color--active: transparent;
+        --Notebook__link-border-top-color--active: transparent;
+        --Notebook__link-border-color--hover: transparent;
+
+        .nav-tabs {
+            border-bottom: 1px solid var(--hms-border);
+        }
+        .nav-link {
+            padding: 11px 14px;
+            color: var(--hms-text-muted);
+            font-weight: 600;
+            background: none;
+
+            &:hover {
+                color: var(--hms-ink);
+            }
+            &.active {
+                color: var(--hms-primary);
+                box-shadow: inset 0 -2px var(--hms-primary);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Dialogs, menus, side panel, settings
+    // ------------------------------------------------------------------
+    .modal-content {
+        overflow: hidden;
+        border: 0;
+        border-radius: 18px;
+        box-shadow: 0 40px 90px -20px rgba(14, 16, 50, .5);
+    }
+    .modal-header {
+        padding: 18px 22px 14px;
+        border-color: var(--hms-border);
+
+        .modal-title {
+            color: var(--hms-ink);
+            font-family: var(--hms-font-head);
+            font-size: 1.2rem;
+            font-weight: 600;
+            letter-spacing: -.015em;
+        }
+    }
+    .modal-footer {
+        padding: 14px 22px;
+        border-color: var(--hms-border);
+        background: #fafbfe;
+    }
+    .modal-backdrop {
+        --backdrop-bg: #0e1032;
+    }
+    .o-dropdown--menu, .o_popover {
+        border-color: var(--hms-border);
+        border-radius: 12px;
+        box-shadow: var(--hms-shadow-lg);
+    }
+    .o_search_panel {
+        margin: 0 0 16px 16px;
+        border: 1px solid var(--hms-border) !important;
+        border-radius: var(--hms-radius);
+        background: var(--hms-surface);
+        box-shadow: var(--hms-shadow);
+    }
+    .o_setting_container {
+        .settings_tab {
+            background: var(--hms-surface);
+            border-inline-end: 1px solid var(--hms-border);
+
+            .tab {
+                margin: 2px 8px;
+                border-radius: 9px;
+                font-weight: 600;
+
+                &.selected {
+                    color: var(--hms-primary);
+                    background: var(--hms-primary-soft);
+                    box-shadow: none;
+                }
+            }
+        }
+        .settings {
+            background: var(--hms-surface-muted);
+        }
+        .app_settings_block h2 {
+            margin: 18px 0 0;
+            color: var(--hms-ink);
+            background: none !important;
+            font-size: 1.15rem;
+            font-weight: 600;
+            letter-spacing: -.015em;
+        }
+        .o_settings_container {
+            margin: 10px 16px 6px;
+            border: 1px solid var(--hms-border);
+            border-radius: var(--hms-radius);
+            background: var(--hms-surface);
+            box-shadow: var(--hms-shadow);
+        }
+        .o_setting_box:has(.o_enterprise_label) {
+            display: none !important; // nothing to sell here: the paid-edition switches
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Calendar, graph, pivot: on the same white card
+    // ------------------------------------------------------------------
+    .o_graph_renderer, .o_pivot, .o_calendar_wrapper .o_calendar_widget {
+        margin: 0 16px 16px;
+        border: 1px solid var(--hms-border);
+        border-radius: var(--hms-radius);
+        background: var(--hms-surface);
+        box-shadow: var(--hms-shadow);
+    }
+    .o_graph_renderer {
+        padding: 18px;
+    }
+
+    // ------------------------------------------------------------------
+    // Empty states: a lit lantern instead of the smiley
+    // ------------------------------------------------------------------
+    .o_nocontent_help {
+        :is(.o_view_nocontent_smiling_face, .o_view_nocontent_neutral_face) {
+            color: var(--hms-ink);
+            font-family: var(--hms-font-head);
+            font-weight: 600;
+            letter-spacing: -.02em;
+
+            &::before {
+                margin-bottom: 12px;
+                background-image: url('/hotel_base/static/src/img/lantern.svg');
+            }
+        }
+        p:not(.o_view_nocontent_smiling_face, .o_view_nocontent_neutral_face) {
+            max-width: 46ch;
+            margin-inline: auto;
+            color: var(--hms-text-muted);
+            font-size: 1rem;
+        }
+    }
+
+    // Busy: a thin line of light across the top
+    .o_loading_indicator.hms_loading {
+        inset: 0 0 auto;
+        height: 3px;
+        padding: 0;
+        background: var(--hms-dusk) 0 0 / 200% 100%;
+        animation: hms-busy 1.1s linear infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *, ::before, ::after {
+            transition-duration: .01ms !important;
+            animation-duration: .01ms !important;
+        }
+    }
+}
+@keyframes hms-busy {
+    to { background-position: -200% 0; }
+}

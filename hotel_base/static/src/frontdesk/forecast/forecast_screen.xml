@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="hotel_base.ForecastScreen">
+        <div class="o_action o_hms_dashboard o_hms_manager o_hms_forecast">
+            <t t-set="data" t-value="state.data"/>
+            <div class="o_hms_dash_main">
+                <HotelHero house="data.house" view="'forecast'" updatedAt="state.updatedAt" onRefresh="() => this.load()">
+                    <t t-set-slot="actions">
+                        <button class="btn btn-secondary" t-on-click="preview"><i class="fa fa-eye"/>Preview email</button>
+                        <button class="btn btn-primary" t-att-disabled="state.sending" t-on-click="sendNow"><i class="fa fa-paper-plane"/>Send now</button>
+                        <button class="btn btn-secondary" t-on-click="openSettings"><i class="fa fa-cog"/>Report settings</button>
+                    </t>
+                    <section class="o_hms_card o_hms_period">
+                        <header>
+                            <h2>Next 90 days, from <t t-esc="day(data.date_from)"/></h2>
+                        </header>
+                        <div class="o_hms_horizon_list">
+                            <div t-foreach="data.horizons" t-as="horizon" t-key="horizon.days">
+                                <span>Next <t t-esc="horizon.days"/> days</span>
+                                <strong><t t-esc="horizon.occupancy"/><small>%</small></strong>
+                                <span><t t-esc="horizon.nights"/> of <t t-esc="horizon.available"/> room nights</span>
+                                <span class="o_hms_horizon_money" t-esc="money(horizon.revenue)"/>
+                                <i class="o_hms_meter" aria-hidden="true"><i t-attf-style="transform: scaleX({{horizon.occupancy / 100}})"/></i>
+                            </div>
+                        </div>
+                    </section>
+                </HotelHero>
+
+                <div class="o_hms_dash_body">
+                    <section class="o_hms_card">
+                        <h2 class="o_hms_card_title">Pace and pick-up</h2>
+                        <p class="o_hms_card_text">What is booked for the coming days, against the same nights at an earlier time, and what the last week added.</p>
+                        <div t-if="!hasBookings" class="o_hms_empty"><i class="fa fa-calendar-o"/>Nothing is booked for the next 90 days yet</div>
+                        <div t-else="" class="o_hms_table_wrap">
+                            <table class="o_hms_forecast_table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col"><span class="visually-hidden">Figure</span></th>
+                                        <th t-foreach="data.horizons" t-as="horizon" t-key="horizon.days" scope="col">
+                                            Next <t t-esc="horizon.days"/> days
+                                            <small>to <t t-esc="day(horizon.date_to)"/></small>
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr t-foreach="rows" t-as="row" t-key="row_index" t-att-class="row.cells[0].strong ? 'o_hms_strong' : ''">
+                                        <th scope="row" t-esc="row.label"/>
+                                        <td t-foreach="row.cells" t-as="cell" t-key="cell_index">
+                                            <span t-esc="cell.text"/>
+                                            <t t-call="hotel_base.Trend"><t t-set="trend" t-value="cell.trend"/></t>
+                                            <small t-if="cell.sub" t-esc="cell.sub"/>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <p class="o_hms_method"><i class="fa fa-info-circle"/><t t-esc="data.method"/></p>
+                    </section>
+                    <section class="o_hms_card">
+                        <h2 class="o_hms_card_title">Night by night, next 90 days</h2>
+                        <p class="o_hms_card_text">Occupancy on the books, and the estimated final occupancy where there is enough history.</p>
+                        <HotelChart type="'line'" label="'Occupancy on the books and expected, next 90 nights'" height="240" data="chart.data" options="chart.options" table="chart.table" onPick="() => this.openAnalysis()"/>
+                    </section>
+                </div>
+            </div>
+        </div>
+    </t>
+</templates>

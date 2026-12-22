@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_hotel_frontdesk_dashboard" model="ir.actions.client">
+        <field name="name">Front Desk</field>
+        <field name="tag">hotel_frontdesk_dashboard</field>
+        <field name="path">front-desk</field>
+    </record>
+    <record id="action_hotel_tape_chart" model="ir.actions.client">
+        <field name="name">Tape Chart</field>
+        <field name="tag">hotel_tape_chart</field>
+        <field name="path">tape-chart</field>
+    </record>
+    <record id="action_hotel_walkin" model="ir.actions.client">
+        <field name="name">Walk-in</field>
+        <field name="tag">hotel_walkin</field>
+        <field name="path">walk-in</field>
+    </record>
+    <record id="action_hotel_manager_dashboard" model="ir.actions.client">
+        <field name="name">Manager Dashboard</field>
+        <field name="tag">hotel_manager_dashboard</field>
+        <field name="path">hotel-manager</field>
+    </record>
+
+    <menuitem id="menu_hotel_frontdesk_dashboard" groups="group_hotel_receptionist" name="Dashboard" parent="menu_hotel_frontdesk"
+              action="action_hotel_frontdesk_dashboard" sequence="10"/>
+    <menuitem id="menu_hotel_tape_chart" groups="group_hotel_receptionist" name="Tape Chart" parent="menu_hotel_frontdesk"
+              action="action_hotel_tape_chart" sequence="20"/>
+    <menuitem id="menu_hotel_walkin" groups="group_hotel_receptionist" name="Walk-in" parent="menu_hotel_frontdesk"
+              action="action_hotel_walkin" sequence="30"/>
+    <menuitem id="menu_hotel_manager_dashboard" name="Manager Dashboard" parent="menu_hotel_reporting"
+              action="action_hotel_manager_dashboard" sequence="10"/>
+</odoo>

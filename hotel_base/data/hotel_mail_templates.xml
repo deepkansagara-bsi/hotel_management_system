@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- The hotel's look around every guest message: dusk header with the logo, white page, night footer.
+         Tables and inline styles so it holds in common mail clients; the gradients fall back to plain colours. -->
+    <template id="mail_layout_hotel" name="Hotel: guest message layout">
+<html t-att-lang="lang">
+<head>
+    <meta http-equiv="Content-Type" content="text/html charset=UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+</head>
+<body style="margin: 0; padding: 0; background-color: #f4f0f6;">
+<t t-call="mail.notification_preview"/>
+<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" bgcolor="#f4f0f6"
+       style="background-color: #f4f0f6; font-family: Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #16123a;">
+<tr><td align="center" style="padding: 24px 12px;">
+<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="max-width: 600px; border-collapse: separate;">
+    <tr><td bgcolor="#3f3a94" style="background-color: #3f3a94; background-image: linear-gradient(100deg, #0f1f52, #3f3a94 38%, #8f4796 64%, #d9607f 84%, #ffa86f); border-radius: 16px 16px 0 0; padding: 26px 32px;">
+        <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0"><tr>
+            <td valign="middle">
+                <img t-if="not company.uses_default_logo" t-att-src="'/logo.png?company=%s' % company.id" t-att-alt="company.name"
+                     height="48" style="height: 48px; width: auto; border: 0; display: block;"/>
+                <span t-else="" style="font-family: 'Space Grotesk', 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 22px; font-weight: 600; color: #ffffff;" t-out="company.name"/>
+            </td>
+            <td valign="middle" align="right" style="font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #ffe3c4;" t-out="company.city or ''"/>
+        </tr></table>
+    </td></tr>
+    <tr><td bgcolor="#ffffff" style="background-color: #ffffff; padding: 32px; font-size: 15px; line-height: 1.6; color: #16123a;">
+        <t t-out="message.body"/>
+    </td></tr>
+    <tr><td bgcolor="#191c58" style="background-color: #191c58; border-radius: 0 0 16px 16px; padding: 22px 32px; font-size: 13px; line-height: 1.7; color: #c6bfe0;">
+        <span style="font-family: 'Space Grotesk', 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 15px; font-weight: 600; color: #ffffff;" t-out="company.name"/><br/>
+        <t t-out="', '.join(filter(None, (company.street, company.city, company.state_id.name)))"/><br/>
+        <t t-if="company.phone"><a t-att-href="'tel:%s' % company.phone" style="color: #ffc27a; text-decoration: none;" t-out="company.phone"/></t>
+        <t t-if="company.phone and company.email"> · </t>
+        <a t-if="company.email" t-att-href="'mailto:%s' % company.email" style="color: #ffc27a; text-decoration: none;" t-out="company.email"/>
+        <t t-if="website_url and (company.phone or company.email)"> · </t>
+        <a t-if="website_url" t-att-href="website_url" style="color: #ffc27a; text-decoration: none;" t-out="website_url.split('//')[-1]"/>
+    </td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+    </template>
+
+    <record id="mail_template_hotel_booking_confirmation" model="mail.template">
+        <field name="name">Hotel: Booking Confirmation</field>
+        <field name="model_id" ref="model_hotel_booking"/>
+        <field name="subject">{{ object.company_id.name }} - Booking confirmed ({{ object.name }})</field>
+        <field name="email_from">{{ (object.company_id.email_formatted or user.email_formatted) }}</field>
+        <field name="partner_to">{{ object.partner_id.id }}</field>
+        <field name="lang">{{ object.partner_id.lang }}</field>
+        <field name="email_layout_xmlid">hotel_base.mail_layout_hotel</field>
+        <field name="report_template_ids" eval="[(4, ref('action_report_hotel_booking_confirmation'))]"/>
+        <field name="auto_delete" eval="True"/>
+        <field name="description">Sent to the guest when a booking is confirmed</field>
+        <field name="body_html" type="html">
+<div>
+    <t t-set="links" t-value="object._hotel_guest_links()"/>
+    <p style="margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #8f4796;">Booking confirmed</p>
+    <h1 style="margin: 0 0 16px; font-family: 'Space Grotesk', 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 26px; line-height: 1.2; font-weight: 600; color: #16123a;">We look forward to welcoming you, <t t-out="object.partner_id.name or ''">Guest</t></h1>
+    <p style="margin: 0 0 12px;">Thank you for choosing <t t-out="object.company_id.name or ''">our hotel</t>. Your booking is confirmed and your confirmation is attached.</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin: 20px 0; border-collapse: collapse; background-color: #f8f5fa;">
+        <tr t-foreach="object._hotel_mail_facts() + object._hotel_mail_money_facts()" t-as="fact">
+            <td style="padding: 10px 16px; width: 34%; font-size: 14px; color: #5c567c; border-bottom: 1px solid #ece4f1;" t-out="fact[0]"/>
+            <td style="padding: 10px 16px; font-size: 14px; font-weight: 600; border-bottom: 1px solid #ece4f1;" t-out="fact[1]"/>
+        </tr>
+    </table>
+    <p t-if="object.cancel_policy_id and object.cancel_policy_id.note" style="margin: 0 0 12px;" t-out="object.cancel_policy_id.note"/>
+    <p t-if="links.get('booking')" style="margin: 24px 0;"><a t-att-href="links['booking']" style="display: inline-block; padding: 14px 28px; border-radius: 10px; background-color: #ff9e7a; background-image: linear-gradient(100deg, #ffd07a, #ff9e7a 55%, #f2819d); color: #1a1038; font-weight: 600; text-decoration: none;">See my booking</a></p>
+    <p style="margin: 0;">Reply to this email for any request before your arrival.</p>
+</div>
+        </field>
+    </record>
+
+    <record id="mail_template_hotel_prearrival" model="mail.template">
+        <field name="name">Hotel: Before Arrival</field>
+        <field name="model_id" ref="model_hotel_booking"/>
+        <field name="subject">{{ object.company_id.name }} - Your stay is almost here ({{ object.name }})</field>
+        <field name="email_from">{{ (object.company_id.email_formatted or user.email_formatted) }}</field>
+        <field name="partner_to">{{ object.partner_id.id }}</field>
+        <field name="lang">{{ object.partner_id.lang }}</field>
+        <field name="email_layout_xmlid">hotel_base.mail_layout_hotel</field>
+        <field name="auto_delete" eval="True"/>
+        <field name="description">Sent when online check-in opens, a few days before arrival (see Settings)</field>
+        <field name="body_html" type="html">
+<div>
+    <t t-set="links" t-value="object._hotel_guest_links()"/>
+    <t t-set="hour" t-value="object.company_id.hotel_checkin_time"/>
+    <p style="margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #8f4796;">Before you arrive</p>
+    <h1 style="margin: 0 0 16px; font-family: 'Space Grotesk', 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 26px; line-height: 1.2; font-weight: 600; color: #16123a;">Your stay is almost here, <t t-out="object.partner_id.name or ''">Guest</t></h1>
+    <p style="margin: 0 0 12px;">Your room is ready from <strong t-out="'%02d:%02d' % (int(hour), round(hour % 1 * 60))">14:00</strong> on the day you arrive.</p>
+    <t t-if="links.get('checkin')">
+        <p style="margin: 0 0 12px;">Save time at the desk: check in online now. Confirm your details, add your ID and sign the registration card, and the front desk only hands you your key.</p>
+        <p style="margin: 24px 0;"><a t-att-href="links['checkin']" style="display: inline-block; padding: 14px 28px; border-radius: 10px; background-color: #ff9e7a; background-image: linear-gradient(100deg, #ffd07a, #ff9e7a 55%, #f2819d); color: #1a1038; font-weight: 600; text-decoration: none;">Check in online</a></p>
+    </t>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin: 20px 0; border-collapse: collapse; background-color: #f8f5fa;">
+        <tr t-foreach="object._hotel_mail_facts()" t-as="fact">
+            <td style="padding: 10px 16px; width: 34%; font-size: 14px; color: #5c567c; border-bottom: 1px solid #ece4f1;" t-out="fact[0]"/>
+            <td style="padding: 10px 16px; font-size: 14px; font-weight: 600; border-bottom: 1px solid #ece4f1;" t-out="fact[1]"/>
+        </tr>
+    </table>
+    <t t-if="object.company_id.hotel_directions">
+        <h2 style="margin: 24px 0 8px; font-family: 'Space Grotesk', 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 18px; font-weight: 600; color: #16123a;">Finding us</h2>
+        <p style="margin: 0 0 12px; white-space: pre-line;" t-out="object.company_id.hotel_directions"/>
+    </t>
+    <p style="margin: 0;">Reply to this email if your plans change or you need anything before you arrive.</p>
+</div>
+        </field>
+    </record>
+
+    <record id="mail_template_hotel_welcome" model="mail.template">
+        <field name="name">Hotel: Welcome</field>
+        <field name="model_id" ref="model_hotel_booking"/>
+        <field name="subject">Welcome to {{ object.company_id.name }}</field>
+        <field name="email_from">{{ (object.company_id.email_formatted or user.email_formatted) }}</field>
+        <field name="partner_to">{{ object.partner_id.id }}</field>
+        <field name="lang">{{ object.partner_id.lang }}</field>
+        <field name="email_layout_xmlid">hotel_base.mail_layout_hotel</field>
+        <field name="auto_delete" eval="True"/>
+        <field name="description">Sent when the guest checks in</field>
+        <field name="body_html" type="html">
+<div>
+    <t t-set="company" t-value="object.company_id"/>
+    <t t-set="hour" t-value="company.hotel_checkout_time"/>
+    <p style="margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #8f4796;">Welcome</p>
+    <h1 style="margin: 0 0 16px; font-family: 'Space Grotesk', 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 26px; line-height: 1.2; font-weight: 600; color: #16123a;">Welcome to <t t-out="company.name or ''">our hotel</t>, <t t-out="object.partner_id.name or ''">Guest</t></h1>
+    <p style="margin: 0 0 12px;"><t t-if="object.line_ids.room_id">You are in room <strong t-out="', '.join(object.line_ids.room_id.mapped('name'))">101</strong>. </t>We hope you feel at home.</p>
+    <table t-if="company.hotel_wifi_name" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin: 20px 0; border-collapse: collapse; background-color: #191c58;">
+        <tr>
+            <td style="padding: 16px 20px; font-size: 14px; color: #c6bfe0;">Wi-Fi<br/><strong style="font-size: 17px; color: #ffffff;" t-out="company.hotel_wifi_name"/></td>
+            <td t-if="company.hotel_wifi_password" style="padding: 16px 20px; font-size: 14px; color: #c6bfe0;">Password<br/><strong style="font-size: 17px; color: #ffc27a;" t-out="company.hotel_wifi_password"/></td>
+        </tr>
+    </table>
+    <t t-if="company.hotel_dining_hours">
+        <h2 style="margin: 24px 0 8px; font-family: 'Space Grotesk', 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 18px; font-weight: 600; color: #16123a;">Restaurant and bar</h2>
+        <p style="margin: 0 0 12px; white-space: pre-line;" t-out="company.hotel_dining_hours"/>
+    </t>
+    <p style="margin: 0 0 12px;">Check-out is until <strong t-out="'%02d:%02d' % (int(hour), round(hour % 1 * 60))">12:00</strong> on <t t-out="format_datetime(object.check_out, tz=company.partner_id.tz, dt_format='EEEE d MMMM')"/>.</p>
+    <p style="margin: 0;">Need anything? Call the front desk<t t-if="company.phone"> on <t t-out="company.phone"/></t> or reply to this email.</p>
+</div>
+        </field>
+    </record>
+
+    <record id="mail_template_hotel_thankyou" model="mail.template">
+        <field name="name">Hotel: Thank You</field>
+        <field name="model_id" ref="model_hotel_booking"/>
+        <field name="subject">Thank you for staying with {{ object.company_id.name }}</field>
+        <field name="email_from">{{ (object.company_id.email_formatted or user.email_formatted) }}</field>
+        <field name="partner_to">{{ object.partner_id.id }}</field>
+        <field name="lang">{{ object.partner_id.lang }}</field>
+        <field name="email_layout_xmlid">hotel_base.mail_layout_hotel</field>
+        <field name="auto_delete" eval="True"/>
+        <field name="description">Sent at check-out, with the guest's invoice</field>
+        <field name="body_html" type="html">
+<div>
+    <t t-set="links" t-value="object._hotel_guest_links()"/>
+    <p style="margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #8f4796;">Thank you</p>
+    <h1 style="margin: 0 0 16px; font-family: 'Space Grotesk', 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 26px; line-height: 1.2; font-weight: 600; color: #16123a;">Thank you for staying with us, <t t-out="object.partner_id.name or ''">Guest</t></h1>
+    <p style="margin: 0 0 12px;">It was a pleasure to have you at <t t-out="object.company_id.name or ''">our hotel</t>. Your invoice for booking <t t-out="object.name or ''">BK/2026/00001</t> is attached.</p>
+    <t t-if="links.get('review')">
+        <p style="margin: 0 0 12px;">How was your stay? Two minutes of your time help us look after the next guests even better.</p>
+        <p style="margin: 24px 0;"><a t-att-href="links['review']" style="display: inline-block; padding: 14px 28px; border-radius: 10px; background-color: #ff9e7a; background-image: linear-gradient(100deg, #ffd07a, #ff9e7a 55%, #f2819d); color: #1a1038; font-weight: 600; text-decoration: none;">Review my stay</a></p>
+    </t>
+    <p style="margin: 0;">We hope to welcome you again soon.</p>
+</div>
+        </field>
+    </record>
+
+    <record id="mail_template_hotel_cancellation" model="mail.template">
+        <field name="name">Hotel: Cancellation</field>
+        <field name="model_id" ref="model_hotel_booking"/>
+        <field name="subject">{{ object.company_id.name }} - Booking cancelled ({{ object.name }})</field>
+        <field name="email_from">{{ (object.company_id.email_formatted or user.email_formatted) }}</field>
+        <field name="partner_to">{{ object.partner_id.id }}</field>
+        <field name="lang">{{ object.partner_id.lang }}</field>
+        <field name="email_layout_xmlid">hotel_base.mail_layout_hotel</field>
+        <field name="auto_delete" eval="True"/>
+        <field name="description">Sent when a confirmed booking is cancelled</field>
+        <field name="body_html" type="html">
+<div>
+    <t t-set="links" t-value="object._hotel_guest_links()"/>
+    <t t-set="balance" t-value="object.amount_guest_due"/>
+    <p style="margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #8f4796;">Booking cancelled</p>
+    <h1 style="margin: 0 0 16px; font-family: 'Space Grotesk', 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 26px; line-height: 1.2; font-weight: 600; color: #16123a;">Your booking is cancelled</h1>
+    <p style="margin: 0 0 12px;">Dear <t t-out="object.partner_id.name or ''">Guest</t>, we have cancelled the booking below.</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin: 20px 0; border-collapse: collapse; background-color: #f8f5fa;">
+        <tr t-foreach="object._hotel_mail_facts()" t-as="fact">
+            <td style="padding: 10px 16px; width: 34%; font-size: 14px; color: #5c567c; border-bottom: 1px solid #ece4f1;" t-out="fact[0]"/>
+            <td style="padding: 10px 16px; font-size: 14px; font-weight: 600; border-bottom: 1px solid #ece4f1;" t-out="fact[1]"/>
+        </tr>
+    </table>
+    <p t-if="balance &lt; 0" style="margin: 0 0 12px;">We will refund <strong t-out="object._hotel_money(-balance)"/> to the card or account you paid with.</p>
+    <p t-elif="balance &gt; 0" style="margin: 0 0 12px;"><strong t-out="object._hotel_money(balance)"/> is due under the cancellation terms. We will contact you about it.</p>
+    <p t-if="links.get('booking')" style="margin: 24px 0;"><a t-att-href="links['booking']" style="display: inline-block; padding: 14px 28px; border-radius: 10px; background-color: #ff9e7a; background-image: linear-gradient(100deg, #ffd07a, #ff9e7a 55%, #f2819d); color: #1a1038; font-weight: 600; text-decoration: none;">See my booking</a></p>
+    <p style="margin: 0;">We hope to welcome you another time. Reply to this email if this is a mistake.</p>
+</div>
+        </field>
+    </record>
+</odoo>

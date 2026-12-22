@@ -1,0 +1,295 @@
+.o_hotel_pos_rooms {
+    .o_hotel_pos_room_row {
+        min-height: 4.5rem;
+        color: var(--hms-ink);
+
+        &:hover, &:focus-visible {
+            background: var(--hms-surface-muted);
+        }
+        &.active {
+            color: var(--hms-ink);
+            border-color: var(--hms-border);
+            background: #fff1e4;
+        }
+    }
+    .o_hotel_pos_room_number {
+        min-width: 5rem;
+        padding: .45rem .6rem;
+        border-radius: var(--hms-radius-sm);
+        color: var(--hms-gold);
+        background: var(--hms-night-surface);
+        box-shadow: 0 0 0 1px var(--hms-brass);
+        font-family: var(--hms-font-head);
+        text-align: center;
+    }
+}
+
+// Till login screen: the hotel's dusk look instead of the plain Odoo one.
+.login-overlay.o_attendance_background {
+    background: var(--hms-night-surface);
+    color: var(--hms-on-night);
+    font-family: var(--hms-font-head);
+
+    .screen-login-timer {
+        color: var(--hms-on-night);
+        .timer-day, .timer-date {
+            color: var(--hms-on-night-muted);
+        }
+    }
+    .screen-login-logo img {
+        padding: .45rem 1rem;
+        border-radius: var(--hms-radius-sm);
+        background: var(--hms-surface);
+        box-shadow: 0 0 0 1px var(--hms-brass);
+        object-fit: contain;
+    }
+    .open-register-btn {
+        border: 0;
+        color: var(--hms-ink);
+        background: var(--hms-sun);
+        box-shadow: 0 0 0 1px var(--hms-brass), var(--hms-shadow-lg);
+        font-weight: 600;
+        transition: transform .2s var(--hms-ease);
+
+        &:hover, &:focus-visible {
+            transform: translateY(-2px);
+        }
+    }
+    .select-logout {
+        border-color: var(--hms-night-line);
+        color: var(--hms-on-night);
+        background: transparent;
+    }
+}
+
+// Printed slips stay black on white (thermal printers).
+.pos-receipt {
+    .o_hotel_receipt_name {
+        margin-top: .4rem;
+        font-family: var(--hms-font-head);
+        font-weight: 700;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+    }
+    .o_hotel_receipt_place {
+        font-size: 70%;
+        font-weight: 400;
+        letter-spacing: .14em;
+    }
+    .o_hotel_room_slip {
+        margin-top: 1rem;
+        padding: .5rem .6rem;
+        border: 2px solid #000;
+    }
+    .o_hotel_room_slip_title {
+        font-family: var(--hms-font-head);
+        font-weight: 700;
+        text-transform: uppercase;
+    }
+    .o_hotel_room_slip_sign {
+        margin-top: 2.6rem;
+        border-top: 1px solid #000;
+        font-size: 75%;
+    }
+    .o_hotel_receipt_thanks {
+        margin-top: 1rem;
+        padding-top: .5rem;
+        border-top: 1px dashed #000;
+        font-family: var(--hms-font-head);
+        font-weight: 600;
+    }
+    .o_hotel_ticket_room {
+        font-family: var(--hms-font-head);
+        font-size: 2rem;
+        font-weight: 700;
+    }
+}
+
+// The till's screens: night-navy bar with the hotel's lantern, porcelain work area, soft cards, the sunset
+// for the one main action. Looks only: sizes stay touch friendly (44px or more), behaviour is untouched.
+:root {
+    --navbar-logo: url("/hotel_base/static/src/img/lantern.svg");
+}
+body.pos .pos {
+    background: var(--hms-surface-sunk);
+
+    .btn {
+        min-height: 44px;
+        border-radius: var(--hms-radius-sm);
+    }
+    .btn-secondary, .btn-light {
+        border: 1px solid var(--hms-border);
+        color: var(--hms-ink);
+        background: var(--hms-surface);
+
+        &:hover, &:focus-visible {
+            border-color: var(--hms-brass);
+            background: var(--hms-surface-muted);
+        }
+        &.active, &:active {
+            border-color: var(--hms-brass);
+            background: #f1e9d8;
+        }
+    }
+    .pay-order-button.btn-primary, .validation-button.next.btn-primary, .button.next.validation,
+    .open-register-btn.btn-light, .new-order.btn-primary {
+        border: 0;
+        color: var(--hms-ink);
+        background: var(--hms-sun);
+        font-weight: 700;
+    }
+}
+
+// Popups are drawn outside .pos: same corners, touch size and sunset main button.
+body.pos .modal-content {
+    .btn {
+        min-height: 44px;
+        border-radius: var(--hms-radius-sm);
+    }
+    .modal-footer .btn-primary {
+        border: 0;
+        color: var(--hms-ink);
+        background: var(--hms-sun);
+        font-weight: 700;
+    }
+}
+
+// Navy bar: rounded pill tabs, the current one in the sunset.
+body.pos .pos .pos-topheader {
+    background: var(--hms-night-surface) !important;
+    border-bottom: 2px solid var(--hms-brass) !important;
+    color: var(--hms-on-night);
+
+    .navbar-menu {
+        gap: .25rem;
+
+        > .btn {
+            border: 1px solid var(--hms-night-line);
+            border-radius: 999px;
+            color: var(--hms-on-night);
+            background: transparent;
+
+            &.active {
+                border-color: transparent;
+                color: var(--hms-ink);
+                background: var(--hms-sun);
+                font-weight: 700;
+            }
+        }
+    }
+    .status-buttons .btn, .pos-leftheader .btn:not(.navbar-menu > .btn), .o_input, input {
+        border-radius: 999px;
+    }
+    .navbar-separator {
+        background: var(--hms-night-line);
+    }
+}
+
+// The order's buttons wrap onto a second row instead of cutting their labels.
+body.pos .pos .control-buttons {
+    flex-wrap: wrap;
+
+    > .btn {
+        flex: 1 0 auto;
+        max-width: 100%;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+}
+
+// Keypads: one calm porcelain face; coral marks only the delete key.
+body.pos .pos .numpad .numpad-button {
+    --bg: var(--hms-surface);
+    --hover-bg: var(--hms-surface-muted);
+    --border-color: var(--hms-border) !important;
+    min-height: 48px;
+    border-radius: 0 !important;
+    border-color: var(--hms-border) !important;
+    color: var(--hms-ink);
+    background-color: var(--hms-surface) !important;
+
+    &:hover {
+        background-color: var(--hms-surface-muted) !important;
+    }
+    &.active {
+        color: var(--hms-on-night);
+        background-color: var(--hms-night-raised) !important;
+    }
+    &:disabled {
+        color: var(--hms-text-muted);
+        background-color: var(--hms-surface-sunk) !important;
+    }
+    &[value="⌫"] {
+        color: var(--hms-coral-ink);
+        font-weight: 700;
+    }
+}
+body.pos .pos .numpad {
+    border-radius: var(--hms-radius);
+}
+
+// Category and product cards, payment methods as cards.
+body.pos .pos .product-list .product, body.pos .pos .category-list .category-button, body.pos .pos .paymentmethod {
+    border: 1px solid var(--hms-border) !important;
+    border-radius: var(--hms-radius) !important;
+    color: var(--hms-ink);
+    background: var(--hms-surface) !important;
+    box-shadow: var(--hms-shadow);
+
+    &:hover, &:focus-visible {
+        border-color: var(--hms-brass) !important;
+    }
+}
+body.pos .pos .product-list .product {
+    border-bottom: 3px solid var(--hms-brass) !important;
+}
+body.pos .pos .category-list .category-button {
+    border-top: 4px solid var(--hms-night-raised) !important;
+    font-family: var(--hms-font-head);
+    font-weight: 600;
+
+    &.active, &.selected {
+        border-top-color: var(--hms-coral) !important;
+        background: #f1e9d8 !important;
+    }
+}
+body.pos .pos .paymentmethod {
+    border-left: 4px solid var(--hms-brass) !important;
+}
+body.pos .pos .paymentline.selected {
+    border-color: var(--hms-brass);
+    border-radius: var(--hms-radius-sm);
+    color: var(--hms-ink);
+    background: #f1e9d8;
+}
+body.pos .pos .payment-screen .total {
+    font-family: var(--hms-font-head);
+    color: var(--hms-ink) !important;
+}
+
+// Popups and the floor.
+body.pos .modal-content {
+    overflow: hidden;
+    border: 0;
+    border-top: 4px solid var(--hms-brass);
+    border-radius: var(--hms-radius);
+
+    .modal-title {
+        font-family: var(--hms-font-head);
+        font-weight: 700;
+        color: var(--hms-ink);
+    }
+}
+body.pos .pos .floor-screen {
+    background: var(--hms-surface-sunk) !important;
+
+    .floor-selector .btn {
+        border-radius: 999px;
+
+        &.active {
+            border-color: transparent;
+            color: var(--hms-on-night) !important; // beats the button's text-body utility
+            background: var(--hms-night-raised);
+        }
+    }
+}
