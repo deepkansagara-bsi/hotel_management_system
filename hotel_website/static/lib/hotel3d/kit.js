@@ -436,8 +436,9 @@ export function createStage(canvas, { frame, look = true, background = PALETTE.n
     const pose = { pos: V(0, 1.6, 6), look: V(0, 1.4, 0), fov: 50 }, turn = { x: 0, y: 0, tx: 0, ty: 0 }, sizes = { w: 0, h: 0, quality: .75, slow: 0, count: 0 };
     let flight, visible = false, dead = false, time = 0, compiling = Promise.resolve();
     const apply = () => {
-        camera.position.copy(pose.pos); camera.fov = camera.aspect > 1.78 ? THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(pose.fov / 2)) * 1.78 / camera.aspect)) * 2 : pose.fov * (camera.aspect < 1 ? 1.25 : 1); camera.updateProjectionMatrix(); camera.lookAt(pose.look);
-        camera.rotateY(turn.x); camera.rotateX(turn.y); camera.updateMatrixWorld(); camera.projectionMatrix.elements[8] -= stage.shift.x * 2; camera.projectionMatrix.elements[9] -= stage.shift.y * 2; // keeps the subject clear of a panel
+        camera.position.copy(pose.pos); camera.fov = camera.aspect > 1.78 ? THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(pose.fov / 2)) * 1.78 / camera.aspect)) * 2 : pose.fov * (camera.aspect < 1 ? 1.25 : 1);
+        camera.view = { enabled: true, fullWidth: 1, fullHeight: 1, width: 1, height: 1, offsetX: -stage.shift.x, offsetY: stage.shift.y }; camera.updateProjectionMatrix(); camera.lookAt(pose.look); // the offset keeps the subject clear of a panel
+        camera.rotateY(turn.x); camera.rotateX(turn.y); camera.updateMatrixWorld();
     };
     // ---- floor mirror: the scene once more from below, at half size, blurred by its mip levels. Taken every second frame while the
     // camera moves (it stays matched to the view it was taken from) and every fourth while it rests (only lanterns flicker in it).

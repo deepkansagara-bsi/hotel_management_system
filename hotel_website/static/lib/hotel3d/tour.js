@@ -143,8 +143,8 @@ export async function createTour(canvas, { name, place, rooms, floors = 8, spots
     };
 
     // ---- pointing at the floor
-    const ring = new THREE.Group(), glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffc27a).multiplyScalar(1.6), transparent: true, opacity: .9, depthWrite: false, toneMapped: false }), pointer = { at: null, down: null }, ray = new THREE.Raycaster();
-    ring.add(new THREE.Mesh(new THREE.RingGeometry(.2, .225, 48).rotateX(-PI / 2), glow), new THREE.Mesh(new THREE.CircleGeometry(.05, 24).rotateX(-PI / 2), glow)); ring.visible = false; ring.position.y = .02; ring.renderOrder = 3; scene.add(ring);
+    const ring = new THREE.Group(), flat = (color) => new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -40 }), glow = flat(0xff5a30), edge = flat(0x14103c), pointer = { at: null, down: null }, ray = new THREE.Raycaster();
+    for (const [shape, look] of [[new THREE.RingGeometry(.19, .24, 48), glow], [new THREE.RingGeometry(.24, .27, 48), edge], [new THREE.CircleGeometry(.055, 24), glow]]) ring.add(new THREE.Mesh(shape.rotateX(-PI / 2), look)); ring.visible = false; ring.position.y = .02; ring.renderOrder = 3; scene.add(ring);
     const floorAt = ({ x, y }) => { // the free spot under the pointer, unless something stands in front of it
         const plan = survey(); if (!plan) return null; const box = canvas.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((x - box.left) / box.width * 2 - 1, 1 - (y - box.top) / box.height * 2), camera); const { origin, direction } = ray.ray; if (direction.y > -.02) return null;
         const hit = origin.clone().addScaledVector(direction, origin.y / -direction.y); return hit.distanceTo(origin) < 26 && plan.clear(hit.x, hit.z) && plan.seen(origin, hit) ? hit : null;
@@ -203,7 +203,7 @@ export async function createTour(canvas, { name, place, rooms, floors = 8, spots
         for (const { el, role } of says) { let seen = false; if (told && told.actor.role === role && told.actor.mesh.visible && !over?.glide) { screen.copy(told.actor.joint('head', V(0, .3, 0))).project(camera); seen = screen.z < 1 && Math.abs(screen.x) < .9; if (seen) pin(el); } el.classList.toggle('is-on', seen); }
 
         // the ring under the pointer
-        const spot = pointer.at && !pointer.down && steady() && !change && !over?.glide ? floorAt(pointer.at) : null; ring.ping = Math.max(0, (ring.ping || 0) - dt * 1.4); if (spot && !ring.ping) ring.position.set(spot.x, .02, spot.z); ring.visible = Boolean(spot || ring.ping); ring.scale.setScalar(1 + ring.ping * 1.4 + .05 * Math.sin(t * 4)); glow.opacity = ring.ping ? ring.ping : .9; canvas.style.cursor = spot ? 'pointer' : '';
+        const spot = pointer.at && !pointer.down && steady() && !change && !over?.glide ? floorAt(pointer.at) : null; ring.ping = Math.max(0, (ring.ping || 0) - dt * 1.4); if (spot && !ring.ping) ring.position.set(spot.x, .02, spot.z); ring.visible = Boolean(spot || ring.ping); ring.scale.setScalar(Math.max(1, ring.position.distanceTo(eye.pos) / 4) * (1 + ring.ping * 1.2 + .05 * Math.sin(t * 4))); glow.opacity = edge.opacity = ring.ping || .9; canvas.style.cursor = spot ? 'pointer' : '';
         const is = { stop: Math.round(target), resting: resting && !over?.glide, walking: strolling, area: area(), lights: !dimmed }, words = JSON.stringify(is); if (words !== state) { state = words; onState?.(is); }
     };
     const pin = (el) => { el.style.translate = `${((screen.x + 1) / 2 * canvas.clientWidth).toFixed(1)}px ${((1 - screen.y) / 2 * canvas.clientHeight).toFixed(1)}px`; };

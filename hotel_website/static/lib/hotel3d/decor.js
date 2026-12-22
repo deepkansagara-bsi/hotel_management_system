@@ -315,7 +315,7 @@ export function mural(kit, width, height, { seed = 3, across = Math.round(width 
 
 // ---------------------------------------------------------------- garden
 /** Small leaves all over a form: ``form(r)`` gives a point and the way out, [x, y, z, nx, ny, nz]. They share the light of the form, so a clipped hedge reads as one body. */
-const foliage = (count, form, { size = .1, color = palette.dark, seed = 6 } = {}) => {
+const foliage = (count, form, { size = .135, color = [0x2a5f30, 0x7ab356], seed = 6 } = {}) => {
     const pos = [], nor = [], share = [], r = random(seed), V = (...p) => new THREE.Vector3(...p);
     for (let i = 0; i < count; i++) {
         const q = form(r), p = V(...q.slice(0, 3)), n = V(...q.slice(3)).normalize(), t = V(r() - .5, r() - .3, r() - .5).cross(n).normalize(), s = V().crossVectors(n, t), l = size * (.7 + r() * .6), light = .15 + r() * .55 + .3 * Math.max(0, n.y), lean = V(r() - .5, r() - .1, r() - .5).multiplyScalar(.9).add(n).normalize();
@@ -326,15 +326,15 @@ const foliage = (count, form, { size = .1, color = palette.dark, seed = 6 } = {}
     return tinted(g, ...color, (i) => share[i]);
 };
 /** One length of clipped hedge along X. */
-export function hedge(kit, { width = 1.2, height = .55, depth = .5, leaves = kit.small ? 90 : 170 } = {}) {
+export function hedge(kit, { width = 1.2, height = .55, depth = .5, leaves = kit.small ? 80 : 120 } = {}) {
     const w = width / 2, d = depth / 2, h = height, top = depth / (depth + 2 * height);
-    return kit.batch().add(kit.mat.leaf, tinted(kit.box(-w, w, 0, h - .03, -d + .03, d - .03), 0x0c1f14, 0x0c1f14, () => 0), foliage(leaves, (r) => { const x = (r() * 2 - 1) * w, s = r() > .5 ? 1 : -1; return r() < top ? [x, h - .03, (r() * 2 - 1) * d, 0, 1, 0] : [x, r() * h, s * (d - .03), 0, .1, s]; }));
+    return kit.batch().add(kit.mat.leaf, tinted(kit.box(-w, w, 0, h - .03, -d + .03, d - .03), 0x193c20, 0x193c20, () => 0), foliage(leaves, (r) => { const x = (r() * 2 - 1) * w, s = r() > .5 ? 1 : -1; return r() < top ? [x, h - .03, (r() * 2 - 1) * d, 0, 1, 0] : [x, r() * h, s * (d - .03), 0, .1, s]; }));
 }
 /** Round shrub full of flowers; ``tint`` of scatter colours them. */
-export function shrub(kit, { radius = .5, leaves = kit.small ? 70 : 130, flowers = kit.small ? 14 : 30, color = palette.dark, seed = 8 } = {}) {
+export function shrub(kit, { radius = .5, leaves = kit.small ? 60 : 100, flowers = kit.small ? 12 : 20, seed = 8 } = {}) {
     const b = kit.batch(), r = random(seed), dome = (q, out = 1) => { const y = q() ** .8, a = q() * TAU, l = Math.sqrt(1 - y * y), k = radius * out * (.9 + .12 * Math.sin(a * 3 + y * 5)); return [Math.cos(a) * l * k, y * k * .95 + radius * .12, Math.sin(a) * l * k, Math.cos(a) * l, y + .1, Math.sin(a) * l]; };
-    b.add(kit.mat.leaf, tinted(kit.sphere(0, radius * .1, 0, radius * .84, 8), 0x0c1f14, 0x0c1f14, () => 0), foliage(leaves, dome, { size: radius * .3, color, seed }));
-    for (let i = 0; i < flowers; i++) { const [x, y, z, nx, ny, nz] = dome(r, 1.1); b.add(kit.mat.petal, blossom(5, radius * .15, 0xffffff, 0xffc86a, .35).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(nx, ny + .2, nz).normalize())).translate(x, y, z)); }
+    b.add(kit.mat.leaf, tinted(kit.sphere(0, radius * .1, 0, radius * .84, 8), 0x193c20, 0x193c20, () => 0), foliage(leaves, dome, { size: radius * .34, seed }));
+    for (let i = 0; i < flowers; i++) { const [x, y, z, nx, ny, nz] = dome(r, 1.1); b.add(kit.mat.petal, blossom(5, radius * .2, 0xffffff, 0xffc86a, .35).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(nx, ny + .2, nz).normalize())).translate(x, y, z)); }
     return b;
 }
 export function fern(kit, { size = .9, fronds = kit.small ? 7 : 10, seed = 12 } = {}) {
@@ -347,11 +347,12 @@ export function lotus(kit, { size = .17, color = 0xffd9e4 } = {}) {
     const b = kit.batch().add(kit.mat.leaf, pad(kit, size * 1.5), pad(kit, size * 1.05).rotateY(2.4).translate(-size * 1.5, .001, size * .6));
     return b.add(kit.mat.petal, ...[[9, 1, .3], [8, .8, .75], [6, .5, 1.3]].map(([n, k, cup], i) => blossom(n, size * k, color, 0xffc45a, cup).rotateY(i * .4).translate(0, .012, 0)));
 }
-/** Stone water bowl on a turned foot, brim full. Water at .86 × height. */
-export function waterBowl(kit, { radius = .95, height = .9, stone = kit.mat.honey } = {}) {
-    const r = radius, h = height;
-    return kit.batch().add(stone, kit.lathe(0, 0, 0, [[r * .5, 0], [r * .5, h * .08], [r * .42, h * .12], [r * .4, h * .16], [r * .2, h * .24], [r * .15, h * .36], [r * .24, h * .5], [r * .3, h * .53], [r * .55, h * .62], [r * .85, h * .76], [r * .98, h * .9], [r * 1.05, h * .93], [r * 1.05, h], [r * .95, h], [r * .92, h * .84]], kit.seg(40)), ...Array.from({ length: 12 }, (_, i) => kit.sphere(0, 0, 0, r * .1, 6).scale(.8, 1.5, .5).translate(0, h * .73, r * .8).rotateY(i / 12 * TAU)))
-        .add(kit.mat.water, new THREE.CircleGeometry(r * .95, 32).rotateX(-PI / 2).translate(0, h * .86, 0));
+/** Stone fountain: a wide bowl on a turned foot, a small one above, both brim full, with a thin veil of water between them. */
+export function fountain(kit, { radius = .95, height = 1.55, stone = kit.mat.honey } = {}) {
+    const r = radius, h = height, disc = (k, y) => new THREE.CircleGeometry(r * k, 28).rotateX(-PI / 2).translate(0, h * y, 0);
+    return kit.batch().add(stone, kit.lathe(0, 0, 0, [[r * .5, 0], [r * .5, h * .05], [r * .4, h * .08], [r * .2, h * .13], [r * .16, h * .2], [r * .25, h * .27], [r * .6, h * .33], [r * .92, h * .42], [r * 1.05, h * .47], [r * 1.05, h * .5], [r * .97, h * .5], [r * .94, h * .44]], kit.seg(36)),
+        kit.lathe(0, 0, 0, [[r * .17, h * .46], [r * .1, h * .52], [r * .07, h * .62], [r * .13, h * .7], [r * .34, h * .76], [r * .43, h * .82], [r * .43, h * .84], [r * .38, h * .84], [r * .36, h * .8]], kit.seg(24)), kit.lathe(0, 0, 0, [[r * .07, h * .8], [r * .04, h * .88], [r * .08, h * .93], [0, h]], 10))
+        .add(kit.mat.water, disc(.96, .475), disc(.38, .825)).add(kit.mat.glass, kit.lathe(0, 0, 0, [[r * .43, h * .84], [r * .48, h * .78], [r * .52, h * .66], [r * .54, h * .48]], 24));
 }
 /** Fireflies over the planting, only at night: ``spots`` [[x, y, z], …]. Their clock is material.uniforms.time. */
 export function fireflies(kit, spots) {

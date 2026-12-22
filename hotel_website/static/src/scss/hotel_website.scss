@@ -68,7 +68,7 @@ $hw-dusk: linear-gradient(100deg, #0f1f52, #3f3a94 38%, #8f4796 64%, #d9607f 84%
         --hw-page: radial-gradient(70rem 50rem at 105% 22%, rgba(255, 208, 150, .5), transparent 70%), radial-gradient(60rem 60rem at -12% 58%, rgba(128, 200, 255, .45), transparent 70%), radial-gradient(60rem 44rem at 92% 88%, rgba(255, 176, 160, .3), transparent 70%), var(--hw-base);
     }
 }
-.hw-tour__intro, .hw-tour__title, .hw-tour__hint, .hw-room, .hw-bento__photo, .hw-bento__tiers, .hw-pano, .hw-cover, .hw-gallery, .hw-wide > .hw-wrap, .hw-auth__scene, .hw-journey__screen, .hw-member { @include hw-night; }
+.hw-tour__intro, .hw-tour__title, .hw-room, .hw-bento__photo, .hw-bento__tiers, .hw-pano, .hw-cover, .hw-gallery, .hw-wide > .hw-wrap, .hw-auth__scene, .hw-journey__screen, .hw-member { @include hw-night; }
 
 // Every page, also one made in the editor: what Bootstrap draws follows the sky
 @mixin hw-bootstrap {
@@ -233,7 +233,7 @@ body.hw-noscroll { overflow: hidden; #wrapwrap > header { visibility: hidden; } 
     .hw-photo { border-radius: 0; aspect-ratio: 16 / 10; object-fit: cover; width: 100%; }
     > div { flex: 1; display: flex; flex-direction: column; padding: 1.4rem 1.5rem 1.5rem; }
     h2 { font-size: 2rem; margin: 0 0 .4rem; } p { margin: 0 0 .9rem; color: var(--hw-muted); }
-    .hw-actions { justify-content: space-between; margin-top: auto; flex-wrap: nowrap; }
+    .hw-facts { margin-bottom: 1.1rem; } .hw-actions { justify-content: space-between; margin-top: auto; flex-wrap: nowrap; } .btn { white-space: nowrap; }
     &__price { margin: 0 !important; line-height: 1.2; strong { display: block; font: 600 1.9rem/1.1 $hw-head; color: var(--hw-accent); } }
     &__views { display: none; flex-wrap: wrap; gap: .4rem; margin: .9rem 0 1.1rem; button { min-height: 40px; padding: .3rem .95rem; border-radius: 10rem; border: 1px solid var(--hw-edge); background: var(--hw-tint); color: inherit; font-weight: 500; font-size: .9375rem; transition: background-color .3s, color .3s, border-color .3s; &:hover { border-color: var(--hw-accent); } &[aria-pressed=true] { background: var(--hw-pick); border-color: var(--hw-pick); color: var(--hw-on-pick); } } }
     .is-live & { position: absolute; bottom: 0; left: 0; width: 25rem; max-width: 100%; pointer-events: auto; overflow: visible; backdrop-filter: blur(18px); .hw-facts { margin-bottom: 0; } }
@@ -241,7 +241,7 @@ body.hw-noscroll { overflow: hidden; #wrapwrap > header { visibility: hidden; } 
     // Phone: a slim card, so the room stays in view: name, a row of closer looks, price and button
     @include media-breakpoint-down(md) {
         .is-live & {
-            left: 1rem; width: calc(100% - 2rem); > div { padding: .85rem 1rem 1rem; } h2 { font-size: 1.4rem; margin-bottom: .55rem; }
+            > div { padding: .85rem 1rem 1rem; } h2 { font-size: 1.4rem; margin-bottom: .55rem; }
             > div > p:not(.hw-stop__price), .hw-facts { display: none; }
             .hw-stop__views { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 0 .75rem; button { flex: none; } }
         }
@@ -251,19 +251,21 @@ body.hw-noscroll { overflow: hidden; #wrapwrap > header { visibility: hidden; } 
 .hw-tour__title {
     position: absolute; inset: 40% 1.25rem auto; z-index: 2; translate: 0 -50%; text-align: center; color: var(--hw-ink); pointer-events: none; text-shadow: 0 .04em .5em rgba(var(--hw-veil), .65);
     strong { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 .3em; font: 500 clamp(2.9rem, 8vw, 7.5rem)/1.04 $hw-head; letter-spacing: -.03em; } span { white-space: nowrap; }
+    &::before { content: ''; position: absolute; inset: -9rem 0; z-index: -1; background: radial-gradient(closest-side, rgba(var(--hw-veil), .72), rgba(var(--hw-veil), 0)); opacity: 0; transition: opacity 1.6s ease; }
     i, em { display: inline-block; font-style: normal; opacity: 0; transition: opacity 1.2s ease, transform 1.2s ease, filter 1.2s ease; }
     i { transform: translateY(.14em); filter: blur(10px); }
     em { margin-top: 1.1rem; font: 500 clamp(1.05rem, 1.7vw, 1.5rem)/1.3 $hw-head; }
     .is-titled & {
+        &::before { opacity: 1; }
         i, em { opacity: 1; transform: none; filter: none; }
         i { transition: opacity 1.8s ease, transform 2.2s $hw-ease, filter 1.8s ease; transition-delay: calc(.5s + var(--i) * 75ms); } em { transition: opacity 2s ease 2.2s; }
     }
 }
-.hw-tour__hint { position: absolute; inset: auto 1.25rem 7.5rem; z-index: 2; margin: 0 auto; max-width: 44rem; text-align: center; text-wrap: balance; font-size: 1.125rem; font-weight: 500; color: var(--hw-ink); text-shadow: 0 1px 14px rgba(var(--hw-veil), .9), 0 0 2px rgba(var(--hw-veil), .6); pointer-events: none; opacity: 0; transition: opacity .8s ease; .is-hinted & { opacity: 1; transition: opacity 1.6s ease; } }
+@mixin hw-float { background: var(--hw-glass); color: var(--hw-ink); border: 1px solid var(--hw-line); backdrop-filter: blur(16px); box-shadow: var(--hw-shade); }
+.hw-tour__hint { @include hw-float; position: absolute; inset: auto 1.25rem 7.5rem; z-index: 2; margin: 0 auto; width: fit-content; padding: .8rem 1.6rem; border-radius: 1.75rem; text-align: center; text-wrap: balance; font-weight: 500; pointer-events: none; opacity: 0; transition: opacity .8s ease; .is-hinted & { opacity: 1; transition: opacity 1.6s ease; } }
 .hw-by-touch, :root:not([data-sky=day]) .hw-by-day, [data-sky=day] .hw-by-night { display: none; }
 @media (hover: none) { .hw-by-touch { display: inline; } .hw-by-mouse { display: none; } }
 
-@mixin hw-float { background: var(--hw-glass); color: var(--hw-ink); border: 1px solid var(--hw-line); backdrop-filter: blur(16px); box-shadow: var(--hw-shade); }
 .hw-tour__tools {
     @include hw-float; display: none; gap: .1rem; padding: .3rem; border-radius: 10rem;
     .hw-icon { width: 1.5rem; height: 1.5rem; }
@@ -277,7 +279,7 @@ body.hw-noscroll { overflow: hidden; #wrapwrap > header { visibility: hidden; } 
 // Above the dock: past a long walk, or back from walking freely
 .hw-tour__way {
     position: absolute; z-index: 3; left: 50%; bottom: 6.6rem; translate: -50%;
-    button { @include hw-float; display: inline-flex; align-items: center; gap: .6rem; min-height: 44px; padding: .4rem 1.25rem; border-radius: 10rem; font-weight: 500; animation: hw-appear .5s; transition: border-color .3s; &:hover { border-color: var(--hw-accent); } &[hidden] { display: none; } }
+    button { @include hw-float; display: inline-flex; align-items: center; gap: .6rem; min-height: 44px; padding: .4rem 1.25rem; border-radius: 10rem; font-weight: 500; white-space: nowrap; animation: hw-appear .5s; transition: border-color .3s; &:hover { border-color: var(--hw-accent); } &[hidden] { display: none; } }
 }
 .hw-map {
     @include hw-float; position: absolute; z-index: 4; top: 10.4rem; right: 1.25rem; width: 23rem; padding: 1.1rem; border-radius: 1.75rem; visibility: hidden; opacity: 0; transform: translateY(-.6rem); transition: opacity .35s ease, transform .5s $hw-ease, visibility .35s;
@@ -286,15 +288,15 @@ body.hw-noscroll { overflow: hidden; #wrapwrap > header { visibility: hidden; } 
     &__close { flex: none; width: 44px; height: 44px; margin: -.5rem -.5rem -.5rem 0; border: 0; border-radius: 50%; background: none; color: inherit; font-size: 1.4rem; line-height: 1; &:hover { background: var(--hw-tint); } }
     figure { position: relative; width: fit-content; min-height: 6rem; margin: 0 auto; cursor: pointer; }
     canvas, .hw-tour.is-live & canvas { display: block; position: static; width: auto; height: auto; max-width: 100%; max-height: #{"min(24rem, 100svh - 24rem)"}; opacity: 1; border-radius: 1rem; background: var(--hw-tint); cursor: inherit; animation: hw-appear .6s; }
-    figure button { position: absolute; translate: -50% -50%; padding: .2rem .6rem; min-height: 28px; border: 0; border-radius: 10rem; background: var(--hw-glass); color: var(--hw-ink); font-size: .8125rem; font-weight: 600; white-space: nowrap; transition: background-color .3s, color .3s; &:hover { background: var(--hw-pick); color: var(--hw-on-pick); } }
+    figure button { position: absolute; translate: -50% -115%; padding: .2rem .6rem; min-height: 28px; border: 0; border-radius: 10rem; background: var(--hw-glass); color: var(--hw-ink); font-size: .8125rem; font-weight: 600; white-space: nowrap; transition: background-color .3s, color .3s; &:hover { background: var(--hw-pick); color: var(--hw-on-pick); } }
     figure:not(.is-house) button { display: none; }
     figcaption { padding-top: .7rem; font-size: .9375rem; line-height: 1.45; color: var(--hw-muted); cursor: default; }
     // The house is an L round an empty corner: the corner is cut away, and holds the note
-    .is-house { canvas { mask: linear-gradient(#000 0 0) 0 0 / 65.5% 100% no-repeat, linear-gradient(#000 0 0) 0 0 / 100% 42% no-repeat; } figcaption { position: absolute; left: 70%; right: 0; bottom: .2rem; } }
+    .is-house { canvas { mask: linear-gradient(#000 0 0) 0 0 / 57.5% 100% no-repeat, linear-gradient(#000 0 0) 0 0 / 100% 42% no-repeat; } figcaption { position: absolute; left: 63%; right: 0; bottom: .2rem; } }
     &__me { position: absolute; width: 3.6rem; height: 3.6rem; translate: -50% -50%; opacity: 0; pointer-events: none; z-index: 1; fill: #fff; filter: drop-shadow(0 0 3px rgba(var(--hw-veil), .9)); path { opacity: .62; } circle { fill: #ff7d6e; stroke: #fff; stroke-width: 4; } &.is-on { opacity: 1; } }
 }
 .hw-say {
-    position: absolute; left: 0; top: 0; z-index: 1; width: max-content; max-width: 17rem; margin: 0; padding: .7rem 1.1rem; border-radius: 1.25rem 1.25rem 1.25rem .3rem; background: var(--hw-paper); color: var(--hw-ink); box-shadow: var(--hw-shade); font-weight: 500; line-height: 1.4; pointer-events: none; opacity: 0; transform: translateY(#{"calc(-100% + .5rem)"}); transform-origin: 0 100%; transition: opacity .5s ease, transform .6s $hw-ease;
+    position: absolute; left: 0; top: 0; z-index: 1; width: max-content; max-width: 17rem; margin: 0; padding: .7rem 1.1rem; border-radius: 1.25rem 1.25rem 1.25rem .3rem; background: var(--hw-paper); color: var(--hw-ink); box-shadow: var(--hw-shade); font-weight: 500; line-height: 1.4; text-wrap: balance; pointer-events: none; opacity: 0; transform: translateY(#{"calc(-100% + .5rem)"}); transform-origin: 0 100%; transition: opacity .5s ease, transform .6s $hw-ease;
     &.is-on { opacity: 1; transform: translateY(-100%); }
 }
 .hw-tour__print { position: absolute; z-index: 5; top: 10.8rem; right: 1.5rem; width: 15rem; border-radius: .25rem; box-shadow: var(--hw-shade); animation: hw-print 4.2s $hw-ease both; }
@@ -305,6 +307,8 @@ body.hw-noscroll { overflow: hidden; #wrapwrap > header { visibility: hidden; } 
         &.is-live .hw-tour__leave { width: 54px; padding: 0; span { @include visually-hidden; } }
     }
     .hw-map { inset: auto .5rem .5rem; z-index: 5; width: auto; max-height: 55svh; transform: translateY(2rem); canvas, .hw-tour.is-live & canvas { max-height: #{"calc(55svh - 8.5rem)"}; } }
+    .hw-tour__hint { padding: .7rem 1rem; }
+    .hw-say { max-width: 12.5rem; margin-left: -3rem; border-radius: 1.25rem; }
     .hw-tour__print { width: 11rem; }
 }
 // A label that stays on a point of the room
@@ -317,8 +321,8 @@ body.hw-noscroll { overflow: hidden; #wrapwrap > header { visibility: hidden; } 
 @keyframes hw-drift { from { transform: scale(1.12) translateY(2.5%); } to { transform: none; } }
 @keyframes hw-appear { from { opacity: 0; } }
 
-// The website editor shows the stops, so their texts can be changed
-.editor_enable .hw-tour__stops { display: flex; }
+// The website editor shows the stops, so their texts can be changed. It writes the full size on each picture
+.editor_enable .hw-tour__stops { display: flex; .hw-photo { width: 100% !important; height: auto !important; } }
 
 // ---------------------------------------------------------------- home: an easy stay
 .hw-day {

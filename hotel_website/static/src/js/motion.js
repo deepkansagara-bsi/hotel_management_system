@@ -39,7 +39,7 @@ export class HotelTour extends Interaction {
             "t-on-click": this.onInput,
         },
         ".hw-stop": { "t-att-class": (el) => ({ "is-on": this.state.resting && !this.state.walking && this.cards.indexOf(el) + 1 === this.state.stop }) },
-        ".hw-stop__views button": { "t-att-aria-pressed": (el) => String(el.dataset.view === this.view) },
+        ".hw-stop [data-view]": { "t-att-aria-pressed": (el) => String(el.dataset.view === this.view) },
         ".hw-tour__dock [role=group] button": {
             "t-att-aria-current": (el) => String(this.docks.indexOf(el) === this.state.stop),
             "t-on-click": (ev) => this.goTo(this.docks.indexOf(ev.currentTarget)),
@@ -50,7 +50,7 @@ export class HotelTour extends Interaction {
         ".hw-tour__guide": { "t-att-aria-pressed": () => String(this.isGuided), "t-on-click": () => this.guide(!this.isGuided) },
         ".hw-tour__map": { "t-att-aria-expanded": () => String(this.isMapOpen), "t-on-click": () => this.openMap(!this.isMapOpen) },
         ".hw-tour__sound": { "t-att-aria-pressed": () => String(Boolean(this.tour?.sound.on)), "t-on-click": () => this.setSound(!this.tour.sound.on) },
-        ".hw-tour__lights": { "t-att-hidden": () => !this.isUpstairs(), "t-att-aria-pressed": () => String(this.state.lights !== false) },
+        ".hw-tour__lights": { "t-att-hidden": () => !this.isUpstairs() || !(this.state.resting || this.state.walking), "t-att-aria-pressed": () => String(this.state.lights !== false) },
         ".hw-tour__photo": { "t-on-click": this.takePhoto },
         ".hw-tour__skip": { "t-att-hidden": () => !this.isSlow, "t-on-click": () => this.tour.skip() },
         ".hw-tour__back": { "t-att-hidden": () => !this.state.walking, "t-on-click": () => this.goTo(this.state.stop) },
@@ -214,7 +214,7 @@ export class HotelTour extends Interaction {
                 this.knowsHow = true;
             }
             if (state.walking || state.resting) {
-                this.greet(this.knowsHow || state.stop ? "" : "hint");
+                this.greet(this.knowsHow || this.isGuided || state.stop ? "" : "hint");
             }
             clearTimeout(this.slow);
             this.isSlow = false;
@@ -382,7 +382,7 @@ export class HotelTour extends Interaction {
     /** The view as a postcard: cream paper, the hotel's name, and its own icon as the stamp. */
     async takePhoto() {
         const { hotel, place } = this.el.dataset;
-        const spot = this.docks[this.state.stop].textContent;
+        const spot = this.state.walking && !this.isUpstairs() ? place || hotel : this.docks[this.state.stop].textContent;
         const [picture, stamp] = [new Image(), new Image()];
         picture.src = this.tour.stage.still("image/jpeg", 0.92);
         stamp.src = document.querySelector("link[rel~=icon]")?.href || "";
@@ -403,7 +403,7 @@ export class HotelTour extends Interaction {
         pen.fillText(hotel, edge, middle, room);
         pen.globalAlpha = 0.65;
         pen.font = `500 ${edge * 0.6}px 'Space Grotesk', sans-serif`;
-        pen.fillText([spot, place].filter(Boolean).join(", "), edge, middle + edge * 0.95, room);
+        pen.fillText([...new Set([spot, place])].filter(Boolean).join(", "), edge, middle + edge * 0.95, room);
         pen.globalAlpha = 1;
         if (stamped.status === "fulfilled") {
             pen.drawImage(stamp, edge + width - edge * 2.1, middle - edge * 1.05, edge * 2.1, edge * 2.1);

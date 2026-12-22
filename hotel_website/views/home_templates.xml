@@ -40,7 +40,7 @@
                         <section id="hw-tour-map" class="hw-map" aria-labelledby="hw-map-title">
                             <header><h2 id="hw-map-title" t-out="hotel_company.name"/><button type="button" class="hw-map__close" aria-label="Close the map">&#215;</button></header>
                             <figure>
-                                <button type="button" data-x="0" data-z="13">Garden</button><button type="button" data-x="0" data-z="-12">Reception</button><button type="button" data-x="0" data-z="-6">Lobby</button><button type="button" data-x="20" data-z="-7.5">Restaurant</button><button type="button" data-x="19" data-z="-12.4">Bar</button>
+                                <button type="button" data-x="0" data-z="13">Garden</button><button type="button" data-x="0" data-z="-12">Reception</button><button type="button" data-x="0" data-z="-6">Lobby</button><button type="button" data-x="20" data-z="-7.5">Restaurant</button><button type="button" data-x="19" data-z="-12">Bar</button>
                                 <svg class="hw-map__me" viewBox="-50 -50 100 100" aria-hidden="true"><path d="M0 0-25 40Q0 54 25 40z"/><circle r="9"/></svg>
                                 <figcaption>Press a place to go there.</figcaption>
                             </figure>
@@ -52,7 +52,7 @@
                                 <div>
                                     <h2>Reception</h2>
                                     <p>Check in from <t t-out="'%02d:00' % hotel_company.hotel_checkin_time"/>, check out until <t t-out="'%02d:00' % hotel_company.hotel_checkout_time"/>. The lift to your floor is just around the desk.</p>
-                                    <div class="hw-stop__views" role="group" aria-label="Look closer"><button type="button" data-view="desk">The desk</button></div>
+                                    <div class="hw-stop__views" role="group" aria-label="Look closer"><button type="button" data-view="desk">The desk</button><button type="button" class="d-md-none" data-use="bell">Ring the bell</button></div>
                                     <div class="hw-actions"><a class="btn btn-primary hw-go" href="/book">Book a room</a></div>
                                 </div>
                             </article>
@@ -61,7 +61,7 @@
                                 <div>
                                     <h2>Lobby</h2>
                                     <p>Sit down under the lanterns. Velvet sofas, a still pool and a piano between the front doors and dinner.</p>
-                                    <div class="hw-stop__views" role="group" aria-label="Look closer"><button type="button" data-view="waiting">Waiting area</button><button type="button" data-view="pool">Pool and piano</button></div>
+                                    <div class="hw-stop__views" role="group" aria-label="Look closer"><button type="button" data-view="waiting">Waiting area</button><button type="button" data-view="pool">Pool and piano</button><button type="button" data-use="piano">Play the piano</button></div>
                                 </div>
                             </article>
                             <article class="hw-stop">
@@ -82,10 +82,11 @@
                                 </div>
                             </article>
                             <article class="hw-stop">
-                                <img class="hw-photo" t-att-src="website.hotel_picture('tour/reception')" alt="The reception, with the lift just around the desk" loading="lazy" width="1280" height="720"/>
+                                <img class="hw-photo" t-att-src="website.hotel_picture('tour/lift')" alt="The lift: open doors around the corner of the reception desk" loading="lazy" width="1280" height="720"/>
                                 <div>
                                     <h2>Lift</h2>
                                     <p>Step in and ride up. Your door is only a few steps down the corridor.</p>
+                                    <div class="hw-stop__views d-md-none"><button type="button" data-go="5">Take the lift</button></div>
                                     <div class="hw-actions"><a class="btn btn-primary hw-go" href="/rooms">See all rooms</a></div>
                                 </div>
                             </article>
@@ -103,12 +104,11 @@
                                 </div>
                             </article>
                         </div>
-                        <!-- Labels that stay on a thing. data-stop: where they show, "room" is every room -->
+                        <!-- Labels that stay on a thing (on a phone the cards hold these buttons). data-stop: where they show, "room" is every room -->
                         <button type="button" class="hw-spot" data-stop="1 2 5" data-anchor="liftCall" data-go="5">Take the lift</button>
                         <button type="button" class="hw-spot" data-stop="1" data-anchor="bell" data-use="bell">Ring the bell</button>
                         <button type="button" class="hw-spot" data-stop="2" data-anchor="sofa" data-view="waiting">Waiting area</button>
                         <button type="button" class="hw-spot" data-stop="2" data-anchor="piano" data-use="piano">Play the piano</button>
-                        <button type="button" class="hw-spot" data-stop="2" data-anchor="door" data-go="0">Back to the garden</button>
                         <button type="button" class="hw-spot" data-stop="3" data-anchor="bar" data-go="4">To the bar</button>
                         <button type="button" class="hw-spot" data-stop="4" data-anchor="table" data-go="3">To the tables</button>
                         <button type="button" class="hw-spot" data-stop="room" data-anchor="bed" data-use="lights">Lights</button>
