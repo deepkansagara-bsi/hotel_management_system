@@ -38,7 +38,7 @@
                         <li t-foreach="column.requests" t-as="request" t-key="request.id" t-att-data-id="request.id">
                             <button t-on-click="() => this.openRequest(request)">
                                 <b t-esc="request.room"/>
-                                <span><t t-esc="request.name"/><small><t t-esc="request.user"/> · <t t-esc="doneTime(request)"/>, after <t t-esc="doneMinutes(request)"/> min</small></span>
+                                <span><t t-esc="request.name"/><small><t t-esc="doneTime(request)"/>, after <t t-esc="doneMinutes(request)"/> min · <t t-esc="request.user"/></small></span>
                                 <em t-if="request.charged" t-esc="request.price"/>
                                 <i class="fa fa-check" t-att-class="{ 'is-late': request.late }" t-att-title="request.late ? 'Was late' : 'In time'"/>
                             </button>

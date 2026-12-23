@@ -15,3 +15,9 @@ class HotelCancelPolicy(models.Model):
     noshow_penalty_type = fields.Selection(PENALTY_TYPES, default='nights', required=True)
     noshow_penalty_value = fields.Float(default=1.0)
     note = fields.Text(translate=True)
+
+    _charges_in_range = models.Constraint(
+        "CHECK(free_cancel_days >= 0 AND penalty_value >= 0 AND noshow_penalty_value >= 0"
+        " AND (penalty_type != 'percent' OR penalty_value <= 100)"
+        " AND (noshow_penalty_type != 'percent' OR noshow_penalty_value <= 100))",
+        "Days and charges cannot be negative, and a percentage goes up to 100.")

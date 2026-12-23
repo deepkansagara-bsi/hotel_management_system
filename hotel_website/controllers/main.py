@@ -6,8 +6,15 @@ from odoo import http
 from odoo.addons.hotel_base.tools import lantern, sky
 from odoo.http import request
 from odoo.tools import file_path, format_date
+from odoo.tools.i18n import format_list
 
 from .stay import DAYUSE_STARTS, Stay
+
+# Guest services a hotel can switch off: the anchor on /your-stay, and the company's switches
+SWITCHES = {
+    'change-dates': ('hotel_online_dates',), 'check-out': ('hotel_online_checkout',),
+    'offers': ('hotel_offer_upgrade', 'hotel_offer_early', 'hotel_offer_late', 'hotel_offer_addons'),
+}
 
 
 def scenes_url():
@@ -27,6 +34,7 @@ def hotel_values(**values):
         'stay': stay,
         'hotel_company': stay.env.company,
         'scenes': scenes_url(),
+        'switched_off': {key for key, names in SWITCHES.items() if not any(stay.env.company[name] for name in names)},
         'dayuse_starts': DAYUSE_STARTS,
         'dayuse_hours': sorted({int(hours) for hours in slabs.mapped('hotel_duration_hours')}),
         **values,
@@ -94,17 +102,13 @@ class HotelWebsite(http.Controller):
         """What the scenes of the guest services are made of: real rooms, prices and requests around an example guest."""
         company, products = request.env.company, request.env['product.product'].sudo()
         here = [('company_id', 'in', (False, company.id))]
-        switches = {'change-dates': ('hotel_online_dates',), 'check-out': ('hotel_online_checkout',),
-                    'offers': ('hotel_offer_upgrade', 'hotel_offer_early', 'hotel_offer_late', 'hotel_offer_addons')}
+        # one thing from the minibar and one from the laundry (hotel_housekeeping)
+        sold = products.union(*(products.search([*here, ('hotel_room_sale', '=', kind)], limit=1) for kind in ('minibar', 'laundry'))) \
+            if 'hotel_room_sale' in products._fields else products
         return {
             'example': room_types._website_example_stay(),
-            # services the hotel switched off are not shown
-            'switched_off': {key for key, names in switches.items() if not any(
-                company[name] if name in company._fields else True for name in names)},
             'request_types': request.env['hotel.request.type'].sudo().search(here, limit=6),
-            # one thing from the minibar and one from the laundry (hotel_housekeeping)
-            'room_sales': products.union(*(products.search([*here, ('hotel_room_sale', '=', kind)], limit=1) for kind in ('minibar', 'laundry')))
-            if 'hotel_room_sale' in products._fields else products,
+            'room_sales': [(product.name, product._hotel_taxed(product.lst_price)) for product in sold],
             'tiers': request.env['hotel.loyalty.tier'].sudo()._hotel_ranked()[::-1],
         }
 
@@ -120,9 +124,8 @@ class HotelWebsite(http.Controller):
     @http.route('/your-stay', type='http', auth='public', website=True, sitemap=True)
     def your_stay(self, **kwargs):
         """The guest services as one example stay: two nights from tomorrow, under their real sky."""
-        room_types = self._room_types()
-        services = self._services(room_types)
-        stay = Stay(request.env, {})
+        room_types, stay = self._room_types(), Stay(request.env, {})
+        values = hotel_values(stay=stay, room_types=room_types, **self._services(room_types))
         _ = request.env._
 
         def at(day, hour):
@@ -138,10 +141,10 @@ class HotelWebsite(http.Controller):
                 ('check-out', 2, 9, 'fa-sign-out', _("Check out")),
                 ('lost-and-found', 2, 14, 'fa-search', _("Lost and found")),
                 ('lantern', 2, 21, 'fa-lightbulb-o', _("Your lantern")),
-            ) if key not in services['switched_off'] and (key != 'requests' or services['request_types'])])
-        return request.render('hotel_website.your_stay', hotel_values(
-            stay=stay, room_types=room_types, story=story, moments={moment['key']: moment for moment in story['moments']},
-            nights=[format_date(stay.env, stay.arrival + timedelta(days=day), date_format='EEE d MMM') for day in range(6)], **services))
+            ) if key not in values['switched_off'] and (key != 'requests' or values['request_types'])])
+        return request.render('hotel_website.your_stay', {
+            **values, 'story': story, 'moments': {moment['key']: moment for moment in story['moments']},
+            'nights': [format_date(stay.env, stay.arrival + timedelta(days=day), date_format='EEE d MMM') for day in range(6)]})
 
     @http.route('/your-stay/lantern', type='jsonrpc', auth='public', website=True, readonly=True)
     def lantern_name(self, key):
@@ -168,8 +171,9 @@ class HotelWebsite(http.Controller):
     @http.route('/day-use', type='http', auth='public', website=True, sitemap=True)
     def day_use(self, **kwargs):
         stay = Stay(request.env, {'kind': 'day_use', **request.params})
-        return request.render('hotel_website.day_use', hotel_values(
-            stay=stay, dayuse_rows=self._dayuse_table(self._room_types(), stay), sky=sky_values(stay)))
+        values = hotel_values(stay=stay, dayuse_rows=self._dayuse_table(self._room_types(), stay), sky=sky_values(stay))
+        return request.render('hotel_website.day_use', {
+            **values, 'dayuse_choice': format_list(request.env, [str(hours) for hours in values['dayuse_hours']], 'or')})
 
     @http.route('/restaurant-bar', type='http', auth='public', website=True, sitemap=True)
     def restaurant_bar(self, **kwargs):

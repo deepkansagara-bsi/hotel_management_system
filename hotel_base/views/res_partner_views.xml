@@ -132,7 +132,7 @@
                         </div>
                         <footer>
                             <field name="hotel_tier_id" widget="badge"/>
-                            <span class="o_hms_muted"><i class="fa fa-moon-o me-1" title="Nights stayed"/><field name="hotel_nights"/> nights</span>
+                            <span class="o_hms_muted"><i class="fa fa-moon-o me-1" title="Nights stayed"/><field name="hotel_nights"/> <t t-if="record.hotel_nights.raw_value === 1">night</t><t t-else="">nights</t></span>
                             <field name="activity_ids" widget="kanban_activity" class="ms-auto"/>
                         </footer>
                     </t>
@@ -156,6 +156,32 @@
                 <attribute name="autofocus"/>
             </xpath>
         </field>
+    </record>
+
+    <!-- What check-in needs of a guest, and nothing else -->
+    <record id="hotel_guest_id_view_form" model="ir.ui.view">
+        <field name="name">res.partner.form.hotel.id</field>
+        <field name="model">res.partner</field>
+        <field name="priority">100</field>
+        <field name="arch" type="xml">
+            <form>
+                <div class="o_hms_figure"><span>Guest</span><strong><field name="name" readonly="1"/></strong></div>
+                <group>
+                    <field name="hotel_id_type" required="1"/>
+                    <field name="hotel_id_number" required="1"/>
+                    <field name="hotel_id_document"/>
+                    <field name="hotel_nationality_id" options="{'no_create': True, 'no_open': True}"/>
+                    <field name="hotel_birthdate"/>
+                </group>
+            </form>
+        </field>
+    </record>
+    <record id="action_hotel_guest_id" model="ir.actions.act_window">
+        <field name="name">Guest ID</field>
+        <field name="res_model">res.partner</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="hotel_guest_id_view_form"/>
+        <field name="target">new</field>
     </record>
 
     <record id="action_hotel_guest" model="ir.actions.act_window">

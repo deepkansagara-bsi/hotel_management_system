@@ -22,7 +22,7 @@
             <t t-foreach="bill['days']" t-as="day">
                 <h3 t-if="day[0]" t-out="day[0]" t-options="{'widget': 'date', 'format': 'EEEE d MMMM'}"/>
                 <dl><div t-foreach="day[1]" t-as="row">
-                    <dt><t t-out="row['label']"/><small t-if="row['company']">Paid by <t t-out="booking.bill_to_partner_id.name"/></small><small t-elif="row['open'] and stage in ('house', 'leaving')">Not posted yet</small></dt>
+                    <dt><t t-out="row['label']"/><small t-if="row['company']">Paid by <t t-out="booking.bill_to_partner_id.name"/></small><small t-elif="row['open'] and stage == 'house' and day[0] &gt;= today">Still to come</small></dt>
                     <dd t-out="booking._hotel_money(row['amount'])"/>
                 </div></dl>
             </t>
@@ -92,7 +92,7 @@
         <p class="hw-small hw-muted">Prices are for your whole stay, tax included, and go on your bill. <t t-if="stage == 'ahead'">You can give everything back as long as your booking can be cancelled free, and always within an hour.</t></p>
     </template>
     <template id="stay_take">
-        <t t-call="hotel_website.stay_form" action.f="offer" form_class.f="hw-take">
+        <t t-call="hotel_website.stay_form" action.f="offer">
             <input type="hidden" name="key" t-att-value="offer['key']"/><input type="hidden" name="amount" t-att-value="'%.2f' % offer['amount']"/>
             <button type="submit" t-attf-class="btn {{'btn-primary' if label else 'btn-outline-primary'}}"><t t-if="label"><t t-out="label"/>, </t><span class="visually-hidden" t-else="">Add <t t-out="offer['name']"/> for </span><t t-out="booking._hotel_money(offer['amount'])"/></button>
         </t>
@@ -102,8 +102,8 @@
         <p t-out="why"/>
         <div t-if="mode" class="hw-moons" t-att-data-mode="mode">
             <t t-call="hotel_website.stay_form" action.f="dates" form_class.f="hw-moons__form">
-                <div class="hw-field"><label for="d_first">Arrive</label><input type="date" class="form-control" id="d_first" name="first" required="required" t-att-min="today" t-att-readonly="mode == 'extend' or None" t-att-value="arrives.date()"/></div>
-                <div class="hw-field"><label for="d_last">Leave</label><input type="date" class="form-control" id="d_last" name="last" required="required" t-att-min="today" t-att-value="leaves.date()"/></div>
+                <div class="hw-field"><label for="d_first">Arrive</label><input type="date" class="form-control" id="d_first" name="first" required="required" t-att-min="today" t-att-readonly="mode == 'extend' or None" t-att-value="change.get('arrival') or arrives.date()"/></div>
+                <div class="hw-field"><label for="d_last">Leave</label><input type="date" class="form-control" id="d_last" name="last" required="required" t-att-min="today" t-att-value="change.get('departure') or leaves.date()"/></div>
                 <noscript><button type="submit" class="btn btn-outline-primary">See the price</button></noscript>
             </t>
             <div class="hw-moons__sky" hidden="hidden">
@@ -129,19 +129,21 @@
 
     <template id="stay_leave">
         <p t-if="outlets" class="hw-note"><t t-call="hotel_website.icon" icon.f="info"/><span>You still have an open order at <t t-out="', '.join(outlets)"/>. As soon as it is closed, your bill is complete and you can check out here.</span></p>
-        <p t-elif="late">It is past <t t-out="leaves.strftime('%H:%M')"/>, so your bill has <t t-out="booking._hotel_money(late_price)"/> for the late check-out.</p>
-        <p t-elif="late_price">Leave by <t t-out="leaves.strftime('%H:%M')"/>. After that, a late check-out costs <t t-out="booking._hotel_money(late_price)"/>.</p>
+        <p t-elif="overdue" class="hw-note"><t t-call="hotel_website.icon" icon.f="info"/><span>Your stay ended on <span t-field="booking.check_out" t-options="{'widget': 'datetime', 'format': 'EEEE d MMMM'}"/>. <t t-if="mode"><a href="#dates">Add the nights since then</a> or talk</t><t t-else="">Please talk</t> to the front desk, then you can check out.</span></p>
+        <p t-elif="late and late_price">It is past <t t-out="leaves.strftime('%H:%M')"/>, so your bill has <t t-out="booking._hotel_money(late_price)"/> for the late check-out.</p>
+        <p t-elif="late_price and not late">Leave by <t t-out="leaves.strftime('%H:%M')"/>. After that, a late check-out costs <t t-out="booking._hotel_money(late_price)"/>.</p>
         <t t-call="hotel_website.stay_bill"/>
-        <t t-if="hotel_company.hotel_online_checkout and not outlets and not bill['waiting']" t-call="hotel_website.stay_form" action.f="checkout" form_class.f="hw-leave">
+        <t t-if="hotel_company.hotel_online_checkout and not outlets and not overdue and not bill['waiting']" t-call="hotel_website.stay_form" action.f="checkout" form_class.f="hw-leave">
             <input type="hidden" name="due" t-att-value="'%.2f' % bill['due']"/>
-            <t t-if="bill['due'] > 0"><button type="submit" class="btn btn-primary">Pay <t t-out="booking._hotel_money(bill['due'])"/> and check out</button><p class="hw-small hw-muted">After paying you come back here for the last step.</p></t>
-            <t t-else=""><button type="submit" class="btn btn-primary hw-hold"><span>Check out now</span></button><p class="hw-small hw-muted">Press and hold when you have your bags. Leave the key in the room: housekeeping comes as soon as you go.<t t-if="bill['due'] &lt; 0"> We send <t t-out="booking._hotel_money(-bill['due'])"/> back to you.</t></p></t>
+            <t t-if="bill['due'] > 0"><button type="submit" class="btn btn-primary">Pay <t t-out="booking._hotel_money(bill['due'])"/> and check out</button><p class="hw-small hw-muted">After paying you come back here for the last step.</p><noscript><p class="hw-note"><span>Paying online needs JavaScript. Without it, please pay and check out at the front desk.</span></p></noscript></t>
+            <t t-else=""><button type="submit" class="btn btn-primary hw-press"><span>Check out now</span><span class="hw-press__wait">Closing your bill…</span></button><p class="hw-small hw-muted">Press and hold when you have your bags. Leave the key in the room: housekeeping comes as soon as you go.<t t-if="bill['due'] &lt; 0"> We send <t t-out="booking._hotel_money(-bill['due'])"/> back to you.</t></p></t>
         </t>
         <p t-elif="not hotel_company.hotel_online_checkout">Please check out at the front desk.</p>
     </template>
 
     <template id="stay_keepsake">
-        <div class="hw-post" t-att-data-name="booking.partner_id.name" t-att-data-place="hotel_company.name" t-att-data-city="hotel_company.city or ''" t-att-data-lantern="lantern['name']">
+        <noscript><p class="hw-muted">The postcard is drawn by your browser: it needs JavaScript.</p></noscript>
+        <div class="hw-post" hidden="hidden" t-att-data-name="booking.partner_id.name" t-att-data-place="hotel_company.name" t-att-data-city="hotel_company.city or ''" t-att-data-lantern="lantern['name']">
             <canvas width="1080" height="1350" role="img" t-attf-aria-label="Postcard with your lantern, {{lantern['name']}}, your name and the dates of your stay"/>
             <div>
                 <p>Every stay has its own lantern, and no other booking has yours. Move the hour to the sky you want to remember, and take the picture home.</p>
@@ -173,11 +175,12 @@
                         <t t-elif="stage == 'ahead'">
                             <h1><t t-if="days_to_go > 1"><span class="hw-num" t-out="days_to_go"/> days to go, <t t-out="first_name"/></t><t t-elif="days_to_go == 1">Tomorrow, <t t-out="first_name"/></t><t t-else="">Today is the day, <t t-out="first_name"/></t></h1>
                             <p t-if="room_ready">Your room is ready. Come and get your key.</p>
-                            <p t-else="">Your lantern is already lit. We expect you <span t-field="booking.check_in" t-options="{'widget': 'datetime', 'format': 'EEEE d MMMM'}"/> from <span t-field="booking.check_in" t-options="{'widget': 'datetime', 'format': 'HH:mm'}"/>.</p>
+                            <p t-elif="booking.online_checkin_date">You are checked in online. From <span t-field="booking.check_in" t-options="{'widget': 'datetime', 'format': 'HH:mm'}"/><t t-if="days_to_go"> on <span t-field="booking.check_in" t-options="{'widget': 'datetime', 'format': 'EEEE d MMMM'}"/></t> your key is all that waits at the desk.</p>
+                            <p t-else="">Your lantern is already lit. We expect you <t t-if="days_to_go"><span t-field="booking.check_in" t-options="{'widget': 'datetime', 'format': 'EEEE d MMMM'}"/> </t>from <span t-field="booking.check_in" t-options="{'widget': 'datetime', 'format': 'HH:mm'}"/>.</p>
                         </t>
                         <t t-elif="in_house">
-                            <h1>Good <t t-if="hour &lt; 5">night</t><t t-elif="hour &lt; 12">morning</t><t t-elif="hour &lt; 18">afternoon</t><t t-else="">evening</t>, <t t-out="first_name"/></h1>
-                            <p><t t-if="rooms">Room <strong t-out="rooms"/>. </t><t t-if="stage == 'leaving'">Today you leave us<t t-if="not late">; the room is yours until <t t-out="leaves.strftime('%H:%M')"/></t>.</t><t t-else="">With us until <span t-field="booking.check_out" t-options="{'widget': 'datetime', 'format': 'EEEE d MMMM, HH:mm'}"/>.</t></p>
+                            <h1>Good <t t-if="hour &lt; 5">night</t><t t-elif="hour &lt; 12">morning</t><t t-elif="hour &lt; 18">afternoon</t><t t-else="">evening</t>, <t t-out="first_name"/></h1>
+                            <p><t t-if="rooms"><t t-if="len(booking.line_ids.room_id) > 1">Rooms</t><t t-else="">Room</t> <strong t-out="rooms"/>. </t><t t-if="overdue">Your stay ended on <span t-field="booking.check_out" t-options="{'widget': 'datetime', 'format': 'EEEE d MMMM'}"/>.</t><t t-elif="stage == 'leaving'">Today you leave us<t t-if="not late">; the room is yours until <t t-out="leaves.strftime('%H:%M')"/></t>.</t><t t-else="">With us until <span t-field="booking.check_out" t-options="{'widget': 'datetime', 'format': 'EEEE d MMMM, HH:mm'}"/>.</t></p>
                         </t>
                         <t t-elif="stage == 'after'"><h1>Safe travels, <t t-out="first_name"/></h1><p>You are checked out. Your lantern stays lit, and it stays yours.</p></t>
                         <t t-else=""><h1><t t-if="booking.state == 'no_show'">We missed you, <t t-out="first_name"/></t><t t-else="">This booking is cancelled</t></h1>
@@ -193,22 +196,23 @@
                         </div>
                     </div>
                 </section>
-                <div class="hw-comp__plan"><div class="hw-comp__ribbon" role="group" aria-label="The sky over your stay"/><p class="hw-comp__hour" aria-hidden="true"/></div>
+                <div class="hw-comp__plan"><div class="hw-comp__ribbon" role="group" aria-label="The sky over your stay"><p t-if="sun['sunset']" class="hw-wrap">Today over the hotel: sunrise <t t-out="sun['sunrise']"/>, sunset <t t-out="sun['sunset']"/>, <t t-out="sun['moon_name'].lower()"/>.</p></div><p class="hw-comp__hour" aria-hidden="true"/></div>
 
+                <p class="hw-comp__live visually-hidden" role="status"/>
                 <div class="hw-comp__thread hw-wrap">
-                    <p t-if="says" t-attf-class="hw-comp__says {{'is-bad' if says['bad'] else ''}}" role="status" t-out="says['text']"/>
+                    <p t-if="says" t-attf-class="hw-comp__says {{'is-bad' if says['bad'] else ''}}" t-out="says['text']"/>
 
-                    <t t-if="stage == 'leaving'" t-call="hotel_website.stay_knot" anchor.f="leave" title.translate="Leaving today" lead.translate="No queue: look at your bill, and go.">
+                    <t t-if="stage == 'leaving'" t-call="hotel_website.stay_knot" anchor.f="leave" title.translate="Check out" lead.translate="No queue: look at your bill, and go.">
                         <t t-call="hotel_website.stay_leave"/>
                     </t>
                     <t t-if="stage == 'after'" t-call="hotel_website.stay_knot" anchor.f="keepsake" title.translate="Take the sky home" lead="lantern['name']">
                         <t t-call="hotel_website.stay_keepsake"/>
                     </t>
                     <t t-if="stage == 'ahead'" t-call="hotel_website.stay_knot" anchor.f="arrival" title.translate="Before you come">
-                        <p t-if="booking.online_checkin_date" class="hw-done"><t t-call="hotel_website.icon" icon.f="check"/><span><strong>You are checked in online.</strong> At the desk we only hand you your key.</span></p>
+                        <p t-if="booking.online_checkin_date" class="hw-note hw-note--ok"><t t-call="hotel_website.icon" icon.f="check"/><span><strong>You are checked in online.</strong> At the desk we only hand you your key.</span></p>
                         <p t-elif="checkin_open"><a t-attf-href="/my/bookings/{{booking.id}}/checkin{{query}}">Check in online</a> and skip the queue: your details, your ID and your signature, and at the desk we only hand you your key.</p>
                         <p t-else="">Online check-in opens <strong t-out="checkin_opens" t-options="{'widget': 'date', 'format': 'EEEE d MMMM'}"/>. We email you the link that day.</p>
-                        <p>You stay in the <strong t-out="', '.join(booking.line_ids.room_type_id.mapped('name'))"/><t t-if="rooms">, room <strong t-out="rooms"/></t>, for <t t-out="booking.adults"/> <t t-if="booking.adults == 1">adult</t><t t-else="">adults</t><t t-if="booking.children"> and <t t-out="booking.children"/> <t t-if="booking.children == 1">child</t><t t-else="">children</t></t>.</p>
+                        <p>You stay in the <strong t-out="', '.join(booking.line_ids.room_type_id.mapped('name'))"/><t t-if="rooms">, <t t-if="len(booking.line_ids.room_id) > 1">rooms</t><t t-else="">room</t> <strong t-out="rooms"/></t>, for <t t-out="booking.adults"/> <t t-if="booking.adults == 1">adult</t><t t-else="">adults</t><t t-if="booking.children"> and <t t-out="booking.children"/> <t t-if="booking.children == 1">child</t><t t-else="">children</t></t>.</p>
                         <t t-call="hotel_website.stay_form" action.f="arrival" form_class.f="hw-arrive">
                             <label for="a_time">When do you arrive?</label>
                             <div><input id="a_time" name="arrival_time" class="form-control" maxlength="40" required="required" placeholder="17:30, flight AI 663" t-att-value="booking.arrival_time or ''"/><button type="submit" class="btn btn-outline-primary">Tell the desk</button></div>
@@ -255,7 +259,13 @@
                         <details t-if="hotel_company.hotel_house_rules" class="hw-more"><summary>House rules</summary><p class="hw-lines" t-out="hotel_company.hotel_house_rules"/></details>
                     </t>
                     <t t-if="can_report" t-call="hotel_website.stay_knot" anchor.f="lost" title.translate="Left something behind?">
-                        <t t-call="hotel_website.stay_form" action.f="lost" form_class.f="hw-form hw-lost">
+                        <ul t-if="lost" class="hw-wishes">
+                            <li t-foreach="lost" t-as="item" t-att-class="'is-taken' if item.state != 'reported' else None">
+                                <span class="hw-wishes__mark"><i t-if="item.state == 'reported'" class="fa fa-search" aria-hidden="true"/><t t-else="" t-call="hotel_website.icon" icon.f="check"/></span>
+                                <div><h3 t-out="item.name"/><p><t t-if="item.state == 'reported'">We are looking for it, and write to you as soon as we know more.</t><t t-elif="item.state == 'told'">Found, and safe with us.</t><t t-elif="item.state == 'sent'">On its way to you.</t><t t-else="">Back with you.</t></p></div>
+                            </li>
+                        </ul>
+                        <t t-call="hotel_website.stay_form" action.f="lost" form_class.f="hw-form">
                             <div class="hw-field"><label for="l_name">What is it?</label><input id="l_name" name="name" class="form-control" required="required" maxlength="80" placeholder="Phone charger"/></div>
                             <div class="hw-field"><label for="l_text">What does it look like, and where was it?</label><textarea id="l_text" name="description" class="form-control" rows="2" maxlength="500"/></div>
                             <button type="submit" class="btn btn-outline-primary">Please look for it</button>
@@ -269,7 +279,7 @@
                         <a t-if="not request.env.user._is_public()" class="hw-link" href="/my/bookings">All my bookings</a>
                     </footer>
                 </div>
-                <nav class="hw-comp__dock" aria-label="Your stay">
+                <nav class="hw-comp__dock" t-att-hidden="stage == 'off' or None" aria-label="Your stay">
                     <a t-if="stage == 'leaving'" href="#leave"><i class="fa fa-key" aria-hidden="true"/>Leave</a>
                     <t t-if="in_house">
                         <a t-if="hotel_company.hotel_wifi_name" href="#wifi"><i class="fa fa-wifi" aria-hidden="true"/>Wi-Fi</a>
@@ -280,7 +290,7 @@
                     <a t-if="stage == 'ahead'" href="#arrival"><i class="fa fa-suitcase" aria-hidden="true"/>Arrive</a>
                     <a t-if="stage == 'ahead' and (offers or kept)" href="#offers"><i class="fa fa-magic" aria-hidden="true"/>Extras</a>
                     <a t-if="stage != 'leaving' and (bill['days'] or bill['payments'])" href="#bill"><i class="fa fa-file-text-o" aria-hidden="true"/>Bill</a>
-                    <a t-if="stage == 'ahead'" href="#dates"><i class="fa fa-moon-o" aria-hidden="true"/>Dates</a>
+                    <a t-if="stage in ('ahead', 'house')" href="#dates"><i class="fa fa-moon-o" aria-hidden="true"/>Dates</a>
                     <a t-if="stage in ('held', 'ahead')" href="#way"><i class="fa fa-map-marker" aria-hidden="true"/>Way</a>
                     <a t-if="can_report and stage == 'after'" href="#lost"><i class="fa fa-search" aria-hidden="true"/>Lost</a>
                 </nav>

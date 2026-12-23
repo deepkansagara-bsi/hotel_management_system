@@ -18,11 +18,11 @@
     <template id="checkin_page">
         <t t-call="website.layout">
             <t t-set="additional_title" t-value="title"/>
-            <div id="wrap" class="hw hw--book hw-has-bar">
+            <div id="wrap" class="hw hw--book">
                 <div class="hw-wrap">
                     <a class="hw-link hw-back mb-3" t-attf-href="/my/bookings/{{booking.id}}?access_token={{token}}">Booking <t t-out="booking.name"/></a>
                     <t t-set="lit" t-value="min(1, (step + 1) / (len(travellers) + 3))"/>
-                    <header class="hw-arrival" t-attf-style="--lit: {{lit}}">
+                    <header t-attf-class="hw-arrival {{'hw-arrival--next' if step or errors else ''}}" t-attf-style="--lit: {{lit}}">
                         <figure class="hw-arrival__lantern"><img t-att-src="lantern['url']" alt="" width="96" height="144"/><figcaption><t t-out="lantern['name']"/><span class="visually-hidden">, the lantern of your booking</span></figcaption></figure>
                         <div class="hw-arrival__sky">
                             <div class="hw-checkin-sky" t-att-data-story="story_json">
@@ -34,8 +34,8 @@
                     <t t-call="hotel_website.checkin_steps"/>
                     <div class="hw-flow">
                         <t t-out="0"/>
-                        <t t-set="to_pay" t-value="booking._hotel_amount_to_pay()"/>
-                        <t t-call="hotel_website.summary" total="booking._hotel_money(to_pay if to_pay > 0 else booking.amount_paid)"><t t-call="hotel_website.booking_summary_body"/></t>
+                        <!-- Beside the form where there is room for it; there is nothing to pay on these pages -->
+                        <aside class="hw-summary d-none d-lg-block" aria-label="Your booking"><div class="hw-summary__body"><t t-call="hotel_website.booking_summary_body"/></div></aside>
                     </div>
                 </div>
             </div>
@@ -160,7 +160,7 @@
                         <label for="c_arrival">Arrival time <span class="hw-muted fw-normal">(optional)</span></label>
                         <select id="c_arrival" name="arrival_time" class="form-select">
                             <option value="">I don't know yet</option>
-                            <t t-foreach="range(int(hotel_company.hotel_checkin_time), 24)" t-as="hour"><t t-set="slot" t-value="'%02d:00 - %02d:00' % (hour, (hour + 1) % 24)"/><option t-att-value="slot" t-att-selected="slot == form['arrival_time']" t-out="slot"/></t>
+                            <option t-foreach="slots" t-as="slot" t-att-value="slot" t-att-selected="slot == form['arrival_time']" t-out="slot"/>
                         </select>
                     </div>
                 </div>
@@ -265,6 +265,7 @@
                     <t t-if="hotel_company.hotel_house_rules"><h2 class="h5 mt-4">House rules</h2><div class="hw-checkin__rules" t-out="hotel_company.hotel_house_rules"/></t>
                     <p class="hw-small hw-muted mt-3 mb-0">I confirm that the details above are correct. I accept the hotel's terms<t t-if="hotel_company.hotel_house_rules">, house rules</t> and cancellation policy and remain responsible for all charges if the company or person billed fails to pay.</p>
                 </div>
+                <noscript><p class="hw-note mt-4">To sign here your browser needs JavaScript. Everything you gave is saved: you can also sign at the desk.</p></noscript>
                 <div class="hw-checkin__sign">
                     <t t-call="portal.signature_form">
                         <t t-set="call_url" t-value="'/my/bookings/%s/checkin/sign?access_token=%s' % (booking.id, token)"/>

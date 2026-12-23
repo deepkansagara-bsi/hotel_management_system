@@ -52,7 +52,7 @@
                                 <img class="hw-photo" t-att-src="website.hotel_picture('tour/reception')" alt="The reception: a glowing onyx desk in front of a carved screen" loading="lazy" width="1280" height="720"/>
                                 <div>
                                     <h2>Reception</h2>
-                                    <p>Check in from <t t-out="'%02d:00' % hotel_company.hotel_checkin_time"/>, check out until <t t-out="'%02d:00' % hotel_company.hotel_checkout_time"/>. The lift to your floor is just around the desk.</p>
+                                    <p>Check in from <t t-out="hotel_company.hotel_checkin_time" t-options="{'widget': 'float_time'}"/>, check out until <t t-out="hotel_company.hotel_checkout_time" t-options="{'widget': 'float_time'}"/>. The lift to your floor is just around the desk.</p>
                                     <div class="hw-stop__views" role="group" aria-label="Look closer"><button type="button" data-view="desk">The desk</button><button type="button" class="d-md-none" data-use="bell">Ring the bell</button></div>
                                     <div class="hw-actions"><a class="btn btn-primary hw-go" href="/book">Book a room</a></div>
                                 </div>
@@ -238,8 +238,8 @@
                         <dt>Address</dt><dd t-out="', '.join(filter(None, [partner.street, partner.zip, partner.city, partner.country_id.name])) or 'Add the address in the company settings'"/>
                         <t t-if="hotel_company.phone"><dt>Phone</dt><dd><a t-attf-href="tel:{{hotel_company.phone}}" t-out="hotel_company.phone"/></dd></t>
                         <t t-if="hotel_company.email"><dt>Email</dt><dd><a t-attf-href="mailto:{{hotel_company.email}}" t-out="hotel_company.email"/></dd></t>
-                        <dt>Check-in</dt><dd>from <t t-out="'%02d:00' % hotel_company.hotel_checkin_time"/></dd>
-                        <dt>Check-out</dt><dd>until <t t-out="'%02d:00' % hotel_company.hotel_checkout_time"/></dd>
+                        <dt>Check-in</dt><dd>from <t t-out="hotel_company.hotel_checkin_time" t-options="{'widget': 'float_time'}"/></dd>
+                        <dt>Check-out</dt><dd>until <t t-out="hotel_company.hotel_checkout_time" t-options="{'widget': 'float_time'}"/></dd>
                     </dl>
                     <div class="hw-actions">
                         <a t-if="partner.city" class="btn btn-primary hw-go" target="_blank" rel="noopener" t-att-href="partner.google_map_link()">Open in Maps</a>

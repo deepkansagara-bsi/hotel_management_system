@@ -32,7 +32,7 @@
                 </section>
                 <section class="hw-section pt-0" data-name="Not decided">
                     <div class="hw-wrap"><ul class="hw-asks">
-                        <li><a href="/your-stay#offers"><strong>Not sure which one?</strong><span>Take the room that fits today. Before you arrive, your booking shows a larger one if it is free on your dates.</span></a></li>
+                        <li t-if="hotel_company.hotel_offer_upgrade"><a href="/your-stay#offers"><strong>Not sure which one?</strong><span>Take the room that fits today. Before you arrive, your booking shows a larger one if it is free on your dates.</span></a></li>
                         <li><a href="/your-stay#waiting-list"><strong>Full on your dates?</strong><span>Join the waiting list and we email you when a room becomes free.</span></a></li>
                     </ul></div>
                 </section>
@@ -65,6 +65,7 @@
                         <div>
                             <t t-call="hotel_website.room_facts"/>
                             <div class="hw-lead mt-4" t-field="room_type.description"/>
+                            <p class="d-lg-none mt-4"><a class="btn btn-primary" href="#book">Choose dates, from <t t-out="stay.money(room_type.list_price)"/></a></p>
                             <t t-call="hotel_website.sky_band"/>
                             <h2>In the room</h2>
                             <ul class="hw-amenities">
@@ -94,7 +95,7 @@
                                         <a class="hw-link" t-att-href="stay.url('/book')">See the other rooms for these dates</a>
                                     </t>
                                 </div>
-                                <p class="hw-small hw-muted mt-4 mb-0">After you book: your own lantern, online check-in and, when the hotel has them free, <a href="/your-stay#offers">a larger room or a later check-out</a>.</p>
+                                <p class="hw-small hw-muted mt-4 mb-0">After you book: your own lantern, online check-in<t t-if="'offers' in switched_off"> and <a href="/your-stay">one page for the whole stay</a></t><t t-else=""> and <a href="/your-stay#offers">offers</a> of what is really free on your dates</t>.</p>
                             </div>
                         </aside>
                     </div>
@@ -129,7 +130,7 @@
                         <div>
                             <h2>How it works</h2>
                             <dl class="hw-dl">
-                                <dt>1. Choose</dt><dd>Pick the date, when you will arrive and how long you need<t t-if="dayuse_hours">: <t t-out="', '.join(str(h) for h in dayuse_hours)"/> hours</t>.</dd>
+                                <dt>1. Choose</dt><dd>Pick the date, when you will arrive and how long you need<t t-if="dayuse_hours">: <t t-out="dayuse_choice"/> hours</t>.</dd>
                                 <dt>2. Book</dt><dd>Pay online. The room is yours from the minute you chose.</dd>
                                 <dt>3. Rest</dt><dd>Check in at the front desk with an ID. The same bed, shower and Wi-Fi as for a night. If you need longer, ask us: each extra hour has a fixed price when the room is free.</dd>
                             </dl>
@@ -198,7 +199,7 @@
                         <h2 class="mb-4 hw-rise">Faster than a call</h2>
                         <ul class="hw-asks hw-rise">
                             <li><a href="/my-booking"><strong>Lost something?</strong><span>Open your booking and say what it looks like. We write to you when it is found.</span></a></li>
-                            <li><a href="/my-booking"><strong>Other dates?</strong><span>Change them on your booking page. The new price is there before you decide.</span></a></li>
+                            <li t-if="'change-dates' not in switched_off"><a href="/my-booking"><strong>Other dates?</strong><span>Change them on your booking page. The new price is there before you decide.</span></a></li>
                             <li><a href="/book"><strong>No room free?</strong><span>Search your dates and join the waiting list.</span></a></li>
                             <li><a href="/your-stay#answers"><strong>A quick question?</strong><span>Times, cancelling, breakfast, the way here: the answers are on one page.</span></a></li>
                         </ul>

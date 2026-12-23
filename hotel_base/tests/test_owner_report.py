@@ -129,6 +129,15 @@ class TestOwnerForecast(OwnerReportCommon):
         self.assertEqual(self._horizon(30)['pickup'], {'nights': 0, 'revenue': 0.0},
                          "A week ago the cancelled booking was still on the books: the stay only replaced it")
 
+    def test_days_are_the_hotels_own(self):
+        """20:00 UTC is already the next day in India."""
+        self.company.partner_id.tz = 'Asia/Kolkata'
+        self.arrival.action_cancel()
+        self.arrival.closed_on = fields.Datetime.to_datetime('2026-03-10 20:00:00')
+        self.env.flush_all()
+        rows = self.env['hotel.booking.report'].search([('booking_id', '=', self.arrival.id)])
+        self.assertEqual(set(rows.mapped('closed_on')), {fields.Date.to_date('2026-03-11')})
+
     def test_expected_final_occupancy(self):
         """Every past night was sold twice: one room booked 25 days ahead, one 2 days ahead. Seen from 3, 10 or 21 days
         ahead only the first was there, so each room on the books is expected to double."""

@@ -147,7 +147,7 @@ class HotelWaitlist(models.Model):
         return [{
             'key': f'waitlist-{entry.id}', 'tone': 'warning', 'icon': 'fa-phone', 'title': _("Call %s from the waiting list", entry.name),
             'text': _("Told that a room is free (%(room)s), has not booked yet. First in line until %(time)s.", room=entry.offered_type_id.name,
-                      time=format_datetime(self.env, entry.told_until, tz=entry.company_id.partner_id.tz, dt_format='HH:mm')),
+                      time=format_datetime(self.env, entry.told_until, tz=entry.company_id.partner_id.tz, dt_format='EEE HH:mm')),
             'due': fields.Datetime.to_string(entry.told_until), 'room_id': False, 'booking_id': False, 'res_model': self._name, 'res_id': entry.id,
         } for entry in self.search([('state', '=', 'told'), ('company_id', 'in', self.env.companies.ids)], order='told_until')]
 

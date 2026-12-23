@@ -35,13 +35,13 @@
                 <field name="date"/>
                 <field name="room_id"/>
                 <field name="partner_id"/>
-                <field name="booking_id" optional="show"/>
+                <field name="booking_id" optional="hide"/>
                 <field name="product_id"/>
                 <field name="quantity" sum="Pieces"/>
                 <field name="amount" sum="Total"/>
                 <field name="currency_id" column_invisible="1"/>
                 <field name="user_id" widget="many2one_avatar_user"/>
-                <field name="state" widget="badge" decoration-success="state in ('charged', 'collected')"
+                <field name="state" widget="badge" width="130px" decoration-success="state in ('charged', 'collected')"
                        decoration-warning="state == 'missed'"/>
                 <button name="action_collected" type="object" string="Collected" class="btn-link"
                         invisible="state != 'missed'"/>

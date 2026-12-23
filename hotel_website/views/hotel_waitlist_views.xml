@@ -4,21 +4,49 @@
         <field name="name">hotel.waitlist.list</field>
         <field name="model">hotel.waitlist</field>
         <field name="arch" type="xml">
-            <list decoration-warning="state == 'told'" decoration-muted="state in ('booked', 'expired')">
+            <list expand="1" decoration-warning="state == 'told'" decoration-muted="state in ('booked', 'expired')">
+                <field name="name" width="150px"/>
                 <field name="arrival"/>
                 <field name="departure"/>
-                <field name="name"/>
-                <field name="phone" widget="phone"/>
+                <field name="phone" widget="phone" options="{'enable_sms': false}" width="135px"/>
                 <field name="email" optional="hide"/>
-                <field name="adults" sum="Adults"/>
-                <field name="children" sum="Children"/>
-                <field name="room_type_id" placeholder="Any room"/>
-                <field name="create_date" string="Asked On" optional="show"/>
-                <field name="told_until" optional="show"/>
+                <field name="adults"/>
+                <field name="children"/>
+                <field name="room_type_id" placeholder="Any room" width="120px"/>
+                <field name="create_date" string="Asked On" optional="hide"/>
+                <field name="told_until" optional="show" width="130px"/>
                 <field name="state" widget="badge" decoration-info="state == 'waiting'" decoration-warning="state == 'told'" decoration-success="state == 'booked'"/>
                 <button name="action_tell" type="object" string="Tell Now" icon="fa-envelope-o" invisible="state != 'waiting'"/>
                 <button name="action_book" type="object" string="Book" icon="fa-calendar-plus-o" invisible="state not in ('waiting', 'told')"/>
             </list>
+        </field>
+    </record>
+
+    <!-- On the phone at the desk -->
+    <record id="hotel_waitlist_view_kanban" model="ir.ui.view">
+        <field name="name">hotel.waitlist.kanban</field>
+        <field name="model">hotel.waitlist</field>
+        <field name="arch" type="xml">
+            <kanban group_create="0" records_draggable="0">
+                <templates>
+                    <t t-name="card">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <field name="name" class="fw-bold fs-4"/>
+                            <field name="state" widget="badge" decoration-info="state == 'waiting'" decoration-warning="state == 'told'" decoration-success="state == 'booked'"/>
+                        </div>
+                        <div><field name="arrival"/> to <field name="departure"/></div>
+                        <div class="text-muted"><field name="room_type_id"/><t t-if="!record.room_type_id.raw_value">Any room</t> · <field name="adults"/> <t t-if="record.adults.raw_value == 1">adult</t><t t-else="">adults</t><t t-if="record.children.raw_value">, <field name="children"/> <t t-if="record.children.raw_value == 1">child</t><t t-else="">children</t></t></div>
+                        <div t-if="record.state.raw_value == 'told'" class="text-warning-emphasis">First in line until <field name="told_until"/></div>
+                        <footer class="pt-2">
+                            <field name="phone" widget="phone" options="{'enable_sms': false}" class="text-nowrap"/>
+                            <div class="d-flex gap-1 ms-auto text-nowrap">
+                                <button name="action_tell" type="object" class="btn btn-secondary btn-sm" invisible="state != 'waiting'">Tell Now</button>
+                                <button name="action_book" type="object" class="btn btn-primary btn-sm" invisible="state not in ('waiting', 'told')">Book</button>
+                            </div>
+                        </footer>
+                    </t>
+                </templates>
+            </kanban>
         </field>
     </record>
 
@@ -28,9 +56,9 @@
         <field name="arch" type="xml">
             <form>
                 <header>
-                    <button name="action_book" type="object" string="Make the Booking" class="btn-primary" invisible="state not in ('waiting', 'told')"/>
-                    <button name="action_tell" type="object" string="Tell Now" invisible="state != 'waiting'"/>
-                    <button name="action_close" type="object" string="Close" invisible="state not in ('waiting', 'told')"/>
+                    <button name="action_book" type="object" string="Make the Booking" class="btn-primary" invisible="not id or state not in ('waiting', 'told')"/>
+                    <button name="action_tell" type="object" string="Tell Now" invisible="not id or state != 'waiting'"/>
+                    <button name="action_close" type="object" string="Close" invisible="not id or state not in ('waiting', 'told')"/>
                     <field name="state" widget="statusbar" statusbar_visible="waiting,told,booked"/>
                 </header>
                 <sheet>
@@ -87,7 +115,7 @@
     <record id="action_hotel_waitlist" model="ir.actions.act_window">
         <field name="name">Waiting List</field>
         <field name="res_model">hotel.waitlist</field>
-        <field name="view_mode">list,form</field>
+        <field name="view_mode">list,kanban,form</field>
         <field name="context">{'search_default_open': 1, 'search_default_group_arrival': 1}</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">Nobody is waiting for a room</p>
@@ -104,10 +132,10 @@
                 <field name="create_date" string="Started On"/>
                 <field name="partner_id"/>
                 <field name="guest_phone" widget="phone"/>
-                <field name="check_in" widget="date" string="Arrival"/>
-                <field name="check_out" widget="date" string="Departure"/>
+                <field name="check_in" options="{'show_time': false}" string="Arrival"/>
+                <field name="check_out" options="{'show_time': false}" string="Departure"/>
                 <field name="room_type_names" string="Room Type"/>
-                <field name="amount_stay" sum="Total" string="Stay Total"/>
+                <field name="unfinished_total"/>
                 <field name="reminder_state" widget="badge" decoration-success="reminder_state == 'back'" decoration-info="reminder_state == 'sent'"/>
                 <field name="currency_id" column_invisible="1"/>
             </list>

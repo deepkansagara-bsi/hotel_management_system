@@ -75,14 +75,16 @@ class TestWebsiteBooking(HttpCase, MailCase, CronMixinCase):
         response = self.url_open(url, data={'csrf_token': token, **(self.guest if guest is None else guest)})
         return response, self.env['hotel.booking'].search([('id', 'not in', before)])
 
-    def _pay(self, booking, option='full', state='done', **kwargs):
+    def _pay(self, booking, option='full', state='done', process=True, **kwargs):
+        """Pay online. ``process=False`` leaves the last step to the confirmation page, as when a guest comes back from paying."""
         self.make_jsonrpc_request(f'/book/{booking.id}/transaction/{option}', {
             'access_token': booking.access_token, 'provider_id': self.provider.id, 'token_id': None, 'flow': 'direct',
             'payment_method_id': self.method.id, 'tokenization_requested': False,
             'landing_route': '/', **kwargs})
         tx = booking.payment_transaction_ids.sorted('id')[-1:]
         {'done': tx._set_done, 'pending': tx._set_pending, 'error': lambda: tx._set_error("Refused")}[state]()
-        tx._post_process()
+        if process:
+            tx._post_process()
         return tx
 
     def test_results(self):
@@ -151,6 +153,20 @@ class TestWebsiteBooking(HttpCase, MailCase, CronMixinCase):
         self.assertIn('/pay', page.url)
         self.assertIn('/transaction/deposit', page.text, "Trying again keeps the guest's choice")
         self.assertIn('did not go through', page.text)
+
+    def test_signed_in_guest_gets_the_confirmation(self):
+        user = self.env['res.users'].create({
+            'name': 'Signed In', 'login': 'signed.in@example.com', 'email': 'signed.in@example.com',
+            'group_ids': [Command.set(self.env.ref('base.group_portal').ids)]})
+        _response, booking = self._book()
+        booking.partner_id = user.partner_id
+        booking.with_user(user).sudo()._hotel_send_guest_message('confirmation')
+        self.assertIn(user.partner_id, booking.message_ids.notification_ids.res_partner_id)
+
+    def test_unpaid_hold_has_no_confirmation(self):
+        _response, booking = self._book()
+        page = self.url_open(f'/book/{booking.id}/confirmed?access_token={booking.access_token}')
+        self.assertIn('/pay', page.url)
 
     def test_paid_after_the_hold_ran_out(self):
         _response, booking = self._book()
@@ -268,7 +284,7 @@ class TestWebsiteBooking(HttpCase, MailCase, CronMixinCase):
         _response, booking = self._book()
         self.assertEqual(booking.line_ids.stay_type, 'day_use')
         self.assertEqual(booking.line_ids.duration_hours, 6)
-        self._pay(booking)
+        self._pay(booking, process=False)
         page = self.url_open(f'/book/{booking.id}/confirmed?access_token={booking.access_token}').text
         self.assertIn('ready from <span>10:00', page)
 
@@ -462,6 +478,7 @@ class TestWebsiteBooking(HttpCase, MailCase, CronMixinCase):
         _response, third = self._book(unit=suggested.id)
         self.assertEqual(third.line_ids.room_id, suggested)
         self._hold_room(self.room_type.room_ids - taken.line_ids.room_id - suggested)
+        self.opener.cookies.clear()  # another visitor: one's own hold never blocks oneself
         self.assertIn('sold=1', self.url_open(url).url, "Every room of the type is gone")
 
     def test_tampered_room(self):
@@ -492,7 +509,7 @@ class TestWebsiteBooking(HttpCase, MailCase, CronMixinCase):
         story = self.make_jsonrpc_request('/book/quote', {
             'params': self._params(**{f'extra_{self.breakfast.id}': 1, f'extra_{self.pickup.id}': 1}), 'arrival_time': '17:00 - 18:00'})['story']
         keys = [moment['key'] for moment in story['moments']]
-        self.assertEqual(keys.count(f'service-{self.breakfast.id}'), 3, "Breakfast on each morning of three nights")
+        self.assertEqual(keys.count(f'service-{self.breakfast.id}'), 1, "One pin that says every morning")
         self.assertEqual(keys.count(f'service-{self.pickup.id}'), 1)
         self.assertIn(f'{self.arrival.isoformat()}T17:00', [moment['at'] for moment in story['moments'] if moment['key'] == 'eta'])
         self.assertEqual(len(self.make_jsonrpc_request('/book/sky', {'params': self.stay})['days']), 4)
@@ -507,7 +524,7 @@ class TestWebsiteBooking(HttpCase, MailCase, CronMixinCase):
 
     def test_confirmation_lights_the_lantern(self):
         _response, booking = self._book()
-        self._pay(booking)
+        self._pay(booking, process=False)
         url = f'/book/{booking.id}/confirmed?access_token={booking.access_token}'
         page = self.url_open(url).text
         for text in ('hw-lighting', booking._hotel_lantern()['name'], booking.name, 'stay.ics'):
@@ -537,6 +554,7 @@ class TestWebsiteBooking(HttpCase, MailCase, CronMixinCase):
         Waitlist = self.env['hotel.waitlist']
         Waitlist._cron_waitlist()
         self.assertEqual(first.state, 'waiting', "The room is still taken")
+        self.env.ref('hotel_website.ir_cron_hotel_waitlist').active = True
         with self.capture_triggers('hotel_website.ir_cron_hotel_waitlist') as triggers:
             held.action_cancel()
         self.assertTrue(triggers.records, "A freed room is looked at now")
@@ -612,7 +630,9 @@ class TestWebsiteBooking(HttpCase, MailCase, CronMixinCase):
         booked = self._unfinished(email='booked@example.com')
         self._pay(self._book(guest={**self.guest, 'email': 'booked@example.com'})[1])
         paying = self._unfinished(email='paying@example.com')
+        expiry, paying.hold_expiry = paying.hold_expiry, fields.Datetime.now() + timedelta(minutes=5)
         self._pay(paying, state='pending')
+        paying.hold_expiry = expiry
         self.env['hotel.booking']._cron_unfinished()
         self.assertEqual((again + gave_up + booked + paying).mapped('reminder_state'), [False] * 4)
 
@@ -697,6 +717,7 @@ class TestOnlineCheckin(HttpCase):
     def test_companions_are_kept(self):
         self.assertFalse(self.booking._website_checkin_save(self.form, self.png))
         ben = self.booking.guest_ids
+        self.env.invalidate_all()  # a later visit
         self.assertFalse(self.booking._website_checkin_save(self.form))
         self.assertEqual(self.booking.guest_ids, ben, "The same name keeps its contact")
 
@@ -711,7 +732,10 @@ class TestOnlineCheckin(HttpCase):
         for fake in (self.png[:12], self._picture('PNG', (1, 1), 'black'), self.png, b'x' * 600_000,
                      self._picture('PNG', (300, 100), (0, 0, 0, 0))):  # cut off, 1 pixel, empty box, too big, no stroke
             self.assertEqual(self.booking._website_checkin_sign('Ana', base64.b64encode(fake).decode()), "Please sign in the box.")
-        self.assertEqual(self.booking._website_checkin_sign('Ana', base64.b64encode(self.signature).decode()), '')
+        signed = self.make_jsonrpc_request(  # as the signature box of the page sends it
+            f'/my/bookings/{self.booking.id}/checkin/sign?access_token={self.token}',
+            {'name': 'Ana', 'signature': base64.b64encode(self.signature).decode()})
+        self.assertIn(f'/my/bookings/{self.booking.id}', signed['redirect_url'])
         self.assertTrue(self.booking.online_checkin_date)
         self.assertTrue(self.booking.guest_signature)
         self.assertTrue(self.booking._website_checkin_sign('Ana', 'x'), "Cannot sign twice")

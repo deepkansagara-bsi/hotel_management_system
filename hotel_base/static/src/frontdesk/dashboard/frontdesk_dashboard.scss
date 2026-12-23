@@ -36,7 +36,7 @@
     gap: 16px;
 
     > .o_hms_nightly { grid-column: 1 / -1; }
-    > .o_hms_side { display: grid; gap: 16px; }
+    > .o_hms_side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; } // the chart must be able to shrink again
     .o_hms_card_title {
         display: block;
         padding: 18px 20px 8px;
@@ -185,7 +185,7 @@
 
     li {
         display: grid;
-        grid-template-columns: 92px minmax(150px, 1.5fr) minmax(170px, 1.2fr) minmax(96px, .7fr) 124px;
+        grid-template-columns: minmax(92px, .5fr) minmax(150px, 1.5fr) minmax(170px, 1.2fr) minmax(96px, .7fr) 124px;
         align-items: center;
         gap: 16px;
         padding: 9px 10px 9px 16px;
@@ -273,6 +273,9 @@
     .o_hms_figures { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 991px) {
+    .o_hms_kpis { display: flex; margin: 0 -24px; padding: 2px 24px 6px; overflow-x: auto; scrollbar-width: none; } // one row to slide: what waits stays on the first screen
+    .o_hms_kpi { flex: none; min-width: 142px; > button:first-child { padding: 10px 14px; } }
+    .o_hms_kpi_value { margin-top: 4px; font-size: 1.45rem; }
     .o_hms_manager .o_hms_dash_body { grid-template-columns: minmax(0, 1fr); }
     .o_hms_rows li { grid-template-columns: 76px minmax(0, 1fr) 124px; gap: 4px 12px; }
     .o_hms_row_stay { grid-column: 2; grid-row: 2; }
@@ -281,7 +284,6 @@
     .o_hms_row_steps { grid-column: 3; grid-row: 1; }
 }
 @media (max-width: 575px) {
-    .o_hms_kpis { grid-template-columns: 1fr 1fr; }
     .o_hms_search { flex-basis: 100%; }
     .o_hms_tabs button { padding: 9px 10px; }
     .o_hms_rows li { grid-template-columns: 62px minmax(0, 1fr); padding: 12px 8px; }

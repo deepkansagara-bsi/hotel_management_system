@@ -52,22 +52,6 @@
         </xpath>
     </template>
 
-    <!-- "Send us a message" leads here: the hotel's own picture, words and details instead of Odoo's samples -->
-    <template id="contactus" inherit_id="website.contactus" name="Hotel: message page">
-        <xpath expr="//span[hasclass('s_parallax_bg')]" position="attributes">
-            <attribute name="style"/>
-            <attribute name="t-attf-style">background-image: url('{{website.hotel_picture('lobby')}}'); background-position: 50% 60%;</attribute>
-        </xpath>
-        <xpath expr="//p[hasclass('lead')]" position="replace" mode="inner">
-            Ask us about a booking, a late arrival, a table for dinner or anything else about your stay.<br/>
-            The front desk will answer as soon as it can.
-        </xpath>
-        <xpath expr="//h5/.." position="replace" mode="inner">
-            <h5 t-out="res_company.name"/>
-            <div t-field="res_company.partner_id" t-options="{'widget': 'contact', 'fields': ['address', 'phone', 'email']}"/>
-        </xpath>
-    </template>
-
     <template id="footer" inherit_id="website.footer_custom" name="Hotel: footer">
         <xpath expr="//div[@id='footer']/section" position="replace">
             <section class="hw hw-footer" data-name="Hotel footer">
@@ -88,8 +72,8 @@
                         <div>
                             <h2>Your stay</h2>
                             <ul>
-                                <li>Check-in from <t t-out="'%02d:00' % res_company.hotel_checkin_time"/></li>
-                                <li>Check-out until <t t-out="'%02d:00' % res_company.hotel_checkout_time"/></li>
+                                <li>Check-in from <t t-out="res_company.hotel_checkin_time" t-options="{'widget': 'float_time'}"/></li>
+                                <li>Check-out until <t t-out="res_company.hotel_checkout_time" t-options="{'widget': 'float_time'}"/></li>
                                 <li><a href="/my-booking">Find my booking</a></li>
                                 <li><a href="/your-stay">What your phone can do</a></li>
                                 <li><a href="/your-stay#answers">Good to know</a></li>

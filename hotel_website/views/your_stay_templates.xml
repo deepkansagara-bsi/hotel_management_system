@@ -74,8 +74,10 @@
     <template id="scene_waiting_list">
         <t t-call="hotel_website.scene" name.f="wait" label.translate="joining the waiting list" beats.f="1100 1300 2400">
             <p class="hw-scene__row"><span><strong t-out="example['kind'].name"/><small><t t-out="nights[0]"/> to <t t-out="nights[2]"/></small></span><em data-until="3">Full</em><em class="is-good" data-from="3">1 free</em></p>
-            <button type="button" class="hw-scene__do" data-next="1" data-until="1">Tell me when a room is free</button>
-            <p class="hw-scene__ok" data-from="1"><t t-call="hotel_website.icon" icon.f="check"/>You are on the list</p>
+            <div class="hw-scene__turn">
+                <button type="button" class="hw-scene__do" data-next="1" data-until="1">Tell me when a room is free</button>
+                <p class="hw-scene__ok" data-from="1"><t t-call="hotel_website.icon" icon.f="check"/>You are on the list</p>
+            </div>
             <div class="hw-letter" data-from="3">
                 <small>New email from <t t-out="hotel_company.name"/></small>
                 <strong>A room is free on your dates</strong>
@@ -85,7 +87,7 @@
     </template>
 
     <template id="scene_change_dates">
-        <t t-set="price" t-value="example['kind'].list_price"/>
+        <t t-set="price" t-value="example['stay']['total_included'] / example['nights']"/>
         <t t-call="hotel_website.scene" name.f="dates" label.translate="changing the dates of a stay" beats.f="1500">
             <p class="hw-scene__row"><span><strong><t t-out="nights[0]"/></strong><small>Check-in</small></span><span class="text-end"><strong data-out="leave" t-out="nights[2]"/><small>Check-out</small></span></p>
             <div class="hw-scene__sky"/>
@@ -95,16 +97,15 @@
                 <button type="button" data-nights="1" aria-label="One night more">+</button>
             </div>
             <dl class="hw-scene__bill">
-                <div><dt>Agreed: 2 nights</dt><dd t-out="stay.money(price * 2)"/></div>
+                <div><dt>Agreed: 2 nights</dt><dd t-out="stay.money(price * 2, True)"/></div>
                 <t t-foreach="range(1, 6)" t-as="count"><div t-att-data-count="count" t-att-hidden="None if count == 2 else 'hidden'" class="is-total">
-                    <dt><t t-if="count == 2">Nothing changes</t><t t-elif="count > 2">To pay for <t t-out="count - 2"/> more</t><t t-else="">Credit for 1 less</t></dt><dd t-out="stay.money(abs(count - 2) * price)"/></div></t>
+                    <dt><t t-if="count == 2">Nothing changes</t><t t-elif="count > 2">To pay for <t t-out="count - 2"/> more</t><t t-else="">Credit for 1 less</t></dt><dd t-out="stay.money(abs(count - 2) * price, True)"/></div></t>
             </dl>
         </t>
     </template>
 
     <template id="scene_offers">
-        <t t-set="share" t-value="(hotel_company.hotel_offer_upgrade_share if 'hotel_offer_upgrade_share' in hotel_company._fields else 60) / 100"/>
-        <t t-set="better" t-value="room_types.filtered(lambda kind: kind.room_ids and kind.list_price > example['kind'].list_price).sorted('list_price')[-1:]"/>
+        <t t-set="better" t-value="example['better']"/>
         <t t-call="hotel_website.scene" name.f="offers" label.translate="taking an offer before arrival" beats.f="1300 1900 1500">
             <t t-if="better">
                 <div class="hw-scene__view">
@@ -112,11 +113,13 @@
                     <img t-if="better.image_128" data-from="1" t-att-src="website.image_url(better, 'image_512')" alt="" loading="lazy"/>
                     <span data-until="1">Your room: <t t-out="example['kind'].name"/></span><span data-from="1">Offer: <t t-out="better.name"/></span>
                 </div>
-                <p class="hw-scene__row"><span><strong><t t-out="better.name"/></strong><small>For all <t t-out="example['nights']"/> nights</small></span><strong class="hw-num">+<t t-out="stay.money((better.list_price - example['kind'].list_price) * example['nights'] * share)"/></strong></p>
-                <button type="button" class="hw-scene__do" data-next="1" data-until="2">Take this room</button>
-                <p class="hw-scene__ok" data-from="2"><t t-call="hotel_website.icon" icon.f="check"/>It is yours<button type="button" data-step="1">Undo</button></p>
+                <p class="hw-scene__row"><span><strong><t t-out="better.name"/></strong><small>For all <t t-out="example['nights']"/> nights, tax included</small></span><strong class="hw-num">+<t t-out="stay.money(example['upgrade'], True)"/></strong></p>
+                <div class="hw-scene__turn">
+                    <button type="button" class="hw-scene__do" data-next="1" data-until="2">Take this room</button>
+                    <p class="hw-scene__ok" data-from="2"><t t-call="hotel_website.icon" icon.f="check"/>It is yours<button type="button" data-step="1">Give back</button></p>
+                </div>
             </t>
-            <ul class="hw-scene__chips"><li>Early check-in</li><li>Breakfast<t t-call="hotel_website.icon" icon.f="check"/></li><li>Late check-out</li></ul>
+            <ul class="hw-scene__chips"><li t-if="hotel_company.hotel_offer_early">Early check-in</li><li t-if="hotel_company.hotel_offer_addons">Breakfast<t t-call="hotel_website.icon" icon.f="check"/></li><li t-if="hotel_company.hotel_offer_late">Late check-out</li></ul>
         </t>
     </template>
 
@@ -144,11 +147,11 @@
     <template id="scene_bill">
         <t t-call="hotel_website.scene" name.f="bill" label.translate="the bill during a stay" beats.f="700 900 900 900">
             <dl class="hw-scene__bill">
-                <div><dt>Room, <t t-out="example['nights']"/> nights</dt><dd t-out="stay.money(example['stay']['total_excluded'], True)"/></div>
-                <div data-from="1"><dt>Dinner</dt><dd t-out="stay.money(example['dinner']['total_excluded'], True)"/></div>
-                <div t-foreach="room_sales" t-as="product" data-from="2"><dt t-out="product.name"/><dd t-out="stay.money(product.lst_price, True)"/></div>
-                <div data-from="3"><dt>Breakfast</dt><dd t-out="stay.money(example['breakfast']['total_excluded'], True)"/></div>
-                <div class="is-total" data-from="4"><dt>So far, before tax</dt><dd t-out="stay.money(sum(example[key]['total_excluded'] for key in ('stay', 'dinner', 'breakfast')) + sum(room_sales.mapped('lst_price')), True)"/></div>
+                <div><dt>Room, <t t-out="example['nights']"/> nights</dt><dd t-out="stay.money(example['stay']['total_included'], True)"/></div>
+                <div data-from="1"><dt>Dinner</dt><dd t-out="stay.money(example['dinner']['total_included'], True)"/></div>
+                <div t-foreach="room_sales" t-as="sold" data-from="2"><dt t-out="sold[0]"/><dd t-out="stay.money(sold[1], True)"/></div>
+                <div data-from="3"><dt>Breakfast</dt><dd t-out="stay.money(example['breakfast']['total_included'], True)"/></div>
+                <div class="is-total" data-from="4"><dt>So far, tax included</dt><dd t-out="stay.money(example['total'] + sum(sold[1] for sold in room_sales), True)"/></div>
             </dl>
         </t>
     </template>
@@ -156,13 +159,17 @@
     <template id="scene_check_out">
         <t t-call="hotel_website.scene" name.f="leave" label.translate="checking out online" beats.f="1600 1700 1500">
             <dl class="hw-scene__bill">
-                <div><dt>Room, meals and extras</dt><dd t-out="stay.money(example['total'] - example['tax'], True)"/></div>
-                <div t-if="example['tax']"><dt>Tax</dt><dd t-out="stay.money(example['tax'], True)"/></div>
-                <div class="is-total"><dt>Your bill</dt><dd t-out="stay.money(example['total'], True)"/></div>
+                <t t-set="extras" t-value="sum(sold[1] for sold in room_sales)"/>
+                <div><dt>Room, <t t-out="example['nights']"/> nights</dt><dd t-out="stay.money(example['stay']['total_included'], True)"/></div>
+                <div><dt>Meals</dt><dd t-out="stay.money(example['total'] - example['stay']['total_included'], True)"/></div>
+                <div t-if="extras"><dt>Minibar and laundry</dt><dd t-out="stay.money(extras, True)"/></div>
+                <div class="is-total"><dt>Total, tax included</dt><dd t-out="stay.money(example['total'] + extras, True)"/></div>
             </dl>
-            <button type="button" class="hw-scene__do" data-next="1" data-until="1">Pay the bill</button>
-            <button type="button" class="hw-scene__do" data-next="1" data-from="1" data-until="2">Paid. Check out now</button>
-            <p class="hw-scene__ok" data-from="2"><t t-call="hotel_website.icon" icon.f="check"/>Checked out</p>
+            <div class="hw-scene__turn">
+                <button type="button" class="hw-scene__do" data-next="1" data-until="1">Pay the bill</button>
+                <button type="button" class="hw-scene__do" data-next="1" data-from="1" data-until="2">Paid. Check out now</button>
+                <p class="hw-scene__ok" data-from="2"><t t-call="hotel_website.icon" icon.f="check"/>Checked out</p>
+            </div>
             <p class="hw-scene__bye" data-from="3">Safe travels, <span data-guest="">Maya</span></p>
         </t>
     </template>
@@ -179,10 +186,10 @@
     <template id="your_stay" name="Hotel: your stay">
         <t t-call="website.layout">
             <t t-set="additional_title">Your phone is your front desk</t>
-            <t t-set="website_meta_description">Check in online, ask for towels or a wake-up call, change your dates, see your bill and check out at <t t-out="hotel_company.name"/>, all from your phone. And see the lantern that lights your stay.</t>
+            <t t-set="website_meta_description">Check in online, ask for towels or a wake-up call and see your bill at <t t-out="hotel_company.name"/>, all from your phone.<t t-if="not switched_off"> Change your dates and check out there too.</t> And see the lantern that lights your stay.</t>
             <t t-set="pageName" t-value="'hotel-your-stay'"/>
             <div id="wrap" class="hw">
-                <!-- One stay on one screen: the sky, the lantern and the phone stay in view, the chapters pass by (HotelCompanion in pages.js) -->
+                <!-- One stay on one screen: the sky, the lantern and the phone stay in view, the chapters pass by (YourStay in pages.js) -->
                 <section class="hw-ys" data-name="Your stay" t-att-data-story="json.dumps(story)" data-lantern="7c1f0a93be5d2468">
                     <div class="hw-ys__stage">
                         <div class="hw-ys__stars" aria-hidden="true"/>
@@ -193,15 +200,6 @@
                             <div class="hw-ys__lantern" aria-hidden="true"><img src="/hotel/lantern/7c1f0a93be5d2468.svg" alt="" width="240" height="360"/></div>
                             <t t-if="example"><t t-call="hotel_website.phone" bare="True"/></t>
                         </div>
-                        <nav class="hw-ys__dock" aria-label="Services">
-                            <div class="hw-wrap">
-                                <p aria-hidden="true"><strong data-out="clock"/><span data-out="chapter"/></p>
-                                <div class="hw-ys__line">
-                                    <div class="hw-ys__ribbon"/>
-                                    <a t-foreach="story['moments']" t-as="moment" t-att-href="'#' + moment['key']" t-att-title="moment['label']" t-att-aria-label="moment['label']"><i t-attf-class="fa {{moment['icon']}}" aria-hidden="true"/></a>
-                                </div>
-                            </div>
-                        </nav>
                     </div>
                     <div class="hw-ys__chapters hw-wrap">
                         <header class="hw-ys__chapter hw-ys__hero">
@@ -224,13 +222,13 @@
                         </article>
                         <article t-if="'change-dates' not in switched_off" class="hw-ys__chapter" id="change-dates" t-att-data-at="moments['change-dates']['at']">
                             <h3>Plans move. So can your booking</h3>
-                            <p class="hw-lead">Choose new dates and see the new price before you decide. Nights you already have keep their price. Your cancellation terms still count: once a stay can no longer be cancelled free, you can add nights but not give them back.</p>
+                            <p class="hw-lead">Choose new dates and see the new price before you decide. Nights you already have keep their price. Once a stay can no longer be cancelled free, you can add nights but not give them back. Already here? Stay on, as long as your room is free.</p>
                             <a class="hw-link" href="/my-booking">Open my booking</a>
                             <t t-if="example" t-call="hotel_website.scene_change_dates"/>
                         </article>
                         <article t-if="'offers' not in switched_off" class="hw-ys__chapter" id="offers" t-att-data-at="moments['offers']['at']">
-                            <h3>A better view, if one is free</h3>
-                            <p class="hw-lead">Before you arrive, your booking shows what the hotel can really give you on your dates: a larger room, an earlier start, breakfast. You see the price for the whole stay, tax included, and take it with one tap.</p>
+                            <h3><t t-if="hotel_company.hotel_offer_upgrade">A better view, if one is free</t><t t-else="">A little more, if you like</t></h3>
+                            <p class="hw-lead">Before you arrive, your booking shows what the hotel can really give you on your dates<t t-if="hotel_company.hotel_offer_upgrade and hotel_company.hotel_offer_early and hotel_company.hotel_offer_addons">: a larger room, an earlier start, breakfast</t>. You see the price for the whole stay, tax included, and take it with one tap. Changed your mind? Give it back, as long as your booking can be cancelled free.</p>
                             <t t-if="example" t-call="hotel_website.scene_offers"/>
                         </article>
                         <article class="hw-ys__chapter" id="check-in" t-att-data-at="moments['check-in']['at']">
@@ -244,7 +242,7 @@
                         <article t-if="request_types" class="hw-ys__chapter" id="requests" t-att-data-at="moments['requests']['at']">
                             <h3>Ask once. Watch it come</h3>
                             <p class="hw-lead">Tap what you need. You see when the team has it, who is on the way and when it is done. If something has a price, you see it before you ask. Try it: the tiles work.</p>
-                            <p class="hw-muted">Open it from your booking, or scan the card in your room.</p>
+                            <p class="hw-muted">It is on your booking page from check-in to check-out<t t-if="'pos_charge_amount' in env['hotel.booking']._fields">, and behind the code on the card in your room</t>.</p>
                             <t t-if="example" t-call="hotel_website.scene_requests"/>
                         </article>
                         <article class="hw-ys__chapter" id="one-bill" t-att-data-at="moments['one-bill']['at']">
@@ -256,7 +254,7 @@
                         <h2 class="hw-ys__part">When you leave</h2>
                         <article t-if="'check-out' not in switched_off" class="hw-ys__chapter" id="check-out" t-att-data-at="moments['check-out']['at']">
                             <h3>Leave without the queue</h3>
-                            <p class="hw-lead">On your last day, see the complete bill, pay what is open and check out. Do it at breakfast or on the beach, until <t t-out="'%02d:%02d' % divmod(round(hotel_company.hotel_checkout_time * 60), 60)"/>.</p>
+                            <p class="hw-lead">On your last day, see the complete bill, pay what is open and check out. Do it at breakfast or on the beach, until <t t-out="hotel_company.hotel_checkout_time" t-options="{'widget': 'float_time'}"/>.</p>
                             <t t-if="example" t-call="hotel_website.scene_check_out"/>
                         </article>
                         <article class="hw-ys__chapter" id="lost-and-found" t-att-data-at="moments['lost-and-found']['at']">
@@ -271,6 +269,15 @@
                             <div class="hw-actions"><a class="btn btn-primary hw-go" href="/book">Light yours</a><a class="hw-link" href="/my-booking">I have a booking</a></div>
                         </article>
                     </div>
+                    <nav class="hw-ys__dock" aria-label="Services">
+                        <div class="hw-wrap">
+                            <p aria-hidden="true"><strong data-out="clock"/><span data-out="chapter"/></p>
+                            <div class="hw-ys__line">
+                                <div class="hw-ys__ribbon"/>
+                                <a t-foreach="story['moments']" t-as="moment" t-att-href="'#' + moment['key']" t-att-title="moment['label']" t-att-aria-label="moment['label']"><i t-attf-class="fa {{moment['icon']}}" aria-hidden="true"/></a>
+                            </div>
+                        </div>
+                    </nav>
                 </section>
                 <t t-call="hotel_website.tier_lights"/>
                 <t t-call="hotel_website.answers"/>
@@ -281,16 +288,15 @@
 
     <!-- Answers from the hotel's own settings: an empty setting has no question -->
     <template id="answers">
-        <t t-set="clock" t-value="lambda hour: '%02d:%02d' % divmod(round(hour * 60), 60)"/>
         <t t-set="policy" t-value="hotel_company.hotel_cancel_policy_id"/>
         <section class="hw-section hw-answers" id="answers" data-name="Answers" itemscope="itemscope" itemtype="https://schema.org/FAQPage">
             <div class="hw-wrap">
                 <h2 class="hw-rise">Good to know</h2>
                 <div>
-                    <t t-call="hotel_website.answer" question.translate="When can I check in and check out?">Check-in is from <t t-out="clock(hotel_company.hotel_checkin_time)"/>, check-out until <t t-out="clock(hotel_company.hotel_checkout_time)"/>. Would you like to come earlier or stay longer?<t t-if="'offers' not in switched_off"> Look at the offers on your booking page, or ask</t><t t-else=""> Ask</t> the front desk: it depends on whether the room is free.</t>
+                    <t t-call="hotel_website.answer" question.translate="When can I check in and check out?">Check-in is from <t t-out="hotel_company.hotel_checkin_time" t-options="{'widget': 'float_time'}"/>, check-out until <t t-out="hotel_company.hotel_checkout_time" t-options="{'widget': 'float_time'}"/>. Would you like to come earlier or stay longer?<t t-if="hotel_company.hotel_offer_early or hotel_company.hotel_offer_late"> Look at the offers on your booking page, or ask</t><t t-else=""> Ask</t> the front desk: it depends on whether the room is free.</t>
                     <t t-if="hotel_company.hotel_online_checkin_days" t-call="hotel_website.answer" question.translate="Can I check in before I arrive?">Yes. Online check-in opens <t t-out="hotel_company.hotel_online_checkin_days"/> day<t t-if="hotel_company.hotel_online_checkin_days != 1">s</t> before arrival. Add an ID for each guest and sign, then pick up the key at the desk. <a href="/my-booking">Open my booking</a></t>
-                    <t t-if="'change-dates' not in switched_off" t-call="hotel_website.answer" question.translate="Can I change my dates?">Open your booking and choose new dates. You see the difference in price before you confirm. Once a stay can no longer be cancelled free, you can add nights but not give them back. <a href="/my-booking">Open my booking</a></t>
-                    <t t-if="policy.note" t-call="hotel_website.answer" question.translate="What if I have to cancel?"><t t-out="policy.note"/> Some rates have their own terms: they are shown with the price before you book, and on your booking.</t>
+                    <t t-if="'change-dates' not in switched_off" t-call="hotel_website.answer" question.translate="Can I change my dates?">Open your booking and choose new dates. You see the difference in price before you confirm. Once a stay can no longer be cancelled free, you can add nights but not give them back. During your stay you can add nights as long as your room is free. <a href="/my-booking">Open my booking</a></t>
+                    <t t-if="policy.note" t-call="hotel_website.answer" question.translate="What if I have to cancel?"><t t-out="policy.note"/> Some rates have their own terms: they are shown with the price before you book, and on your booking. You can cancel there yourself: you see the charge, if there is one, before you confirm. <a href="/my-booking">Open my booking</a></t>
                     <t t-call="hotel_website.answer" question.translate="The hotel is full on my dates. What now?">Search for your dates and join the waiting list. We email you when a room becomes free. <a href="/book">Search rooms</a></t>
                     <t t-if="hotel_company.hotel_dining_hours" t-call="hotel_website.answer" question.translate="When are the restaurant and the bar open?"><span class="hw-lines" t-out="hotel_company.hotel_dining_hours"/></t>
                     <t t-call="hotel_website.answer" question.translate="How do I check out?"><t t-if="'check-out' not in switched_off">On your last day, open your booking, look through the bill, pay what is open and check out. Or stop</t><t t-else="">Stop</t> at the front desk.</t>

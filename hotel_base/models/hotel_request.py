@@ -102,7 +102,8 @@ class HotelRequest(models.Model):
     done_on = fields.Datetime(readonly=True, copy=False, index=True)
     escalated = fields.Boolean(readonly=True, copy=False, help="The front desk was told that it is late.")
     price_unit = fields.Monetary(
-        string="Agreed Price", compute='_compute_price_unit', store=True, help="Price of one before taxes, as shown to the guest who asked.")
+        string="Agreed Price", compute='_compute_price_unit', store=True, precompute=True,
+        help="Price of one before taxes, as shown to the guest who asked.")
     folio_line_id = fields.Many2one('sale.order.line', string="Charge", readonly=True, copy=False)
     minutes_to_take = fields.Float(compute='_compute_minutes', store=True, aggregator='avg')
     minutes_to_done = fields.Float(compute='_compute_minutes', store=True, aggregator='avg')
@@ -155,11 +156,23 @@ class HotelRequest(models.Model):
         requests._hotel_changed()
         return requests
 
+    def write(self, vals):
+        if 'wanted_at' in vals:  # a new time: late is told again
+            vals = {'escalated': False, **vals}
+        return super().write(vals)
+
     # ------------------------------------------------------------------
     # The staff's steps
     # ------------------------------------------------------------------
+    def _hotel_work(self):
+        """The requests for one of the steps below: whoever may read them (their team, the front desk) may take
+        them, and only these steps write for someone without write access (housekeepers)."""
+        self.check_access('read')
+        return self.sudo()
+
     def action_accept(self):
         """"I'll do it": the first one who taps has it."""
+        self = self._hotel_work()
         if taken := self.filtered(lambda request: request.state != 'new'):
             raise UserError(self.env._(
                 "%(request)s: %(name)s already has it.", request=taken[0].display_name, name=taken[0].user_id.name) if taken[0].state == 'accepted'
@@ -169,12 +182,13 @@ class HotelRequest(models.Model):
 
     def action_release(self):
         """Give it back to the team."""
+        self = self._hotel_work()
         self.filtered(lambda request: request.state == 'accepted').write({'state': 'new', 'user_id': False, 'accepted_on': False})
         self._hotel_changed()
 
     def action_done(self):
         now = fields.Datetime.now()
-        requests = self.filtered(lambda request: request.state in OPEN_STATES)
+        requests = self._hotel_work().filtered(lambda request: request.state in OPEN_STATES)
         for request in requests:
             request.write({
                 'state': 'done', 'done_on': now, 'accepted_on': request.accepted_on or now, 'user_id': request.user_id.id or self.env.uid})
@@ -184,22 +198,23 @@ class HotelRequest(models.Model):
 
     def action_reopen(self):
         """Undo a "Done" tapped by mistake. What is on the bill already is corrected on the bill."""
+        self = self._hotel_work()
         if self.folio_line_id:
             raise UserError(self.env._("It is on the room bill already. Correct the bill instead."))
         self.filtered(lambda request: request.state == 'done').write({'state': 'accepted', 'done_on': False})
         self._hotel_changed()
 
     def action_cancel(self):
-        self.filtered(lambda request: request.state in OPEN_STATES).state = 'cancelled'
+        self._hotel_work().filtered(lambda request: request.state in OPEN_STATES).state = 'cancelled'
         self._hotel_changed()
 
     def action_snooze(self):
         """Nobody answered the wake-up call: it rings again in five minutes."""
-        self.write({'wanted_at': fields.Datetime.now() + timedelta(minutes=5), 'escalated': False})
+        self._hotel_work().write({'wanted_at': fields.Datetime.now() + timedelta(minutes=5)})
         self._hotel_changed()
 
     def action_reply(self, text):
-        self.reply = (text or '').strip()[:300]
+        self._hotel_work().reply = (text or '').strip()[:300]
         self._hotel_changed()
 
     def _hotel_charge(self):
@@ -258,16 +273,25 @@ class HotelRequest(models.Model):
         now = fields.Datetime.now()
         waiting = self.search([
             ('state', 'in', OPEN_STATES), ('clock_start', '<=', now), '|', ('state', '=', 'new'), ('deadline', '<', now)], limit=50)
-        return [{
-            'key': f'request-{request.id}',
-            'tone': 'danger' if request.deadline < now else 'warning',
-            'icon': request.type_id.icon,
-            'title': self.env._("Room %(room)s: %(what)s", room=request.room_id.name or '?', what=request._hotel_label()),
-            'text': " · ".join(filter(None, (request.partner_id.name, request._hotel_when(), request.note))),
-            'due': fields.Datetime.to_string(request.deadline),
-            'room_id': request.room_id.id, 'booking_id': request.booking_id.id,
-            'res_model': self._name, 'res_id': request.id,
-        } for request in waiting]
+        result = []
+        for request in waiting:
+            title = self.env._("Room %(room)s: %(what)s", room=request.room_id.name or '?', what=request._hotel_label())
+            result.append({
+                'key': f'request-{request.id}',
+                'tone': 'danger' if request.deadline < now else 'warning',
+                'icon': request.type_id.icon,
+                'title': title,
+                'text': " · ".join(filter(None, (request.partner_id.name, request._hotel_when(), request.note))),
+                'due': fields.Datetime.to_string(request.deadline),
+                'room_id': request.room_id.id, 'booking_id': request.booking_id.id,
+                'res_model': self._name, 'res_id': request.id,
+                'action': {
+                    'method': 'action_done', 'label': self.env._("Done"), 'done': self.env._("%s is done", title),
+                } if request.state == 'accepted' else {
+                    'method': 'action_accept', 'label': self.env._("I'll do it"), 'done': self.env._("%s is yours", title),
+                },
+            })
+        return result
 
     # ------------------------------------------------------------------
     # Words and data for the screens

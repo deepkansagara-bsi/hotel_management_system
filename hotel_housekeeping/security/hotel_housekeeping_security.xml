@@ -20,6 +20,23 @@
         <field name="group_ids" eval="[(6, 0, [ref('maintenance.group_equipment_manager'), ref('hotel_base.group_hotel_manager')])]"/>
     </record>
 
+    <!-- Odoo shows a repair only to those who follow it: the hotel's staff see the issues of every room. -->
+    <record id="room_issue_read_rule" model="ir.rule">
+        <field name="name">Room issues: housekeepers read all</field>
+        <field name="model_id" ref="maintenance.model_maintenance_request"/>
+        <field name="domain_force">[('hotel_room_id', '!=', False)]</field>
+        <field name="groups" eval="[(4, ref('group_hotel_housekeeper'))]"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="room_issue_desk_rule" model="ir.rule">
+        <field name="name">Room issues: the front desk works on all</field>
+        <field name="model_id" ref="maintenance.model_maintenance_request"/>
+        <field name="domain_force">[('hotel_room_id', '!=', False)]</field>
+        <field name="groups" eval="[(4, ref('hotel_base.group_hotel_receptionist'))]"/>
+    </record>
+
     <record id="housekeeping_task_company_rule" model="ir.rule">
         <field name="name">Housekeeping task: multi-company</field>
         <field name="model_id" ref="model_hotel_housekeeping_task"/>

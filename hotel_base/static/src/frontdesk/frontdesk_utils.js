@@ -1,9 +1,10 @@
-import { onMounted, onWillUnmount, useState } from "@odoo/owl";
+import { onMounted, onWillUnmount, useEnv, useState } from "@odoo/owl";
 import { formatCurrency } from "@web/core/currency";
 import { deserializeDateTime } from "@web/core/l10n/dates";
 import { _t } from "@web/core/l10n/translation";
 import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
-import { useService } from "@web/core/utils/hooks";
+import { useBus, useService } from "@web/core/utils/hooks";
+import { NewRequestDialog } from "../requests/new_request_dialog";
 
 const { DateTime } = luxon;
 
@@ -16,9 +17,10 @@ export function openRecord(action, resModel, resId) {
     });
 }
 
-/** Call `callback` every `delay` ms while the browser tab is visible. */
+/** Call `callback` every `delay` ms while the browser tab is visible, and after a step of the command bar (hotel:step-done). */
 export function usePolling(callback, delay) {
     let interval;
+    useBus(useEnv().bus, "hotel:step-done", () => callback());
     onMounted(() => {
         interval = setInterval(() => !document.hidden && callback(), delay);
     });
@@ -58,7 +60,8 @@ export function deskSteps({ orm, action, dialog: dialogs, notification }, reload
     return {
         state,
         /** The step of an item that waits for the staff (hotel.frontdesk._attention). */
-        settle: (item) => run(item.res_model, item.action.method, item.res_id, `${item.title}: ${item.action.label}`),
+        settle: (item) => run(item.res_model, item.action.method, item.res_id, item.action.done),
+        openItem: (item) => openRecord(action, item.res_model, item.res_id),
         checkIn: (booking) =>
             run("hotel.booking", "action_check_in", booking.id,
                 _t("%(guest)s checked in to %(rooms)s", { guest: booking.guest, rooms: rooms(booking) })),
@@ -85,16 +88,8 @@ export function deskSteps({ orm, action, dialog: dialogs, notification }, reload
         moveRoom: (line) => dialog("hotel_base.action_hotel_room_move_wizard", { default_line_id: line.id }),
         changeStay: (line) => dialog("hotel_base.action_hotel_stay_change_wizard", { default_line_id: line.id }),
         bill: (booking) => action.doAction("hotel_base.action_report_hotel_bill", { additionalContext: { active_ids: [booking.id] } }),
-        request: (booking) =>
-            action.doAction({
-                type: "ir.actions.act_window", name: _t("New request"), res_model: "hotel.request", views: [[false, "form"]], target: "new",
-                context: { default_booking_id: booking.id, default_room_id: booking.lines[0].room_id },
-            }, { onClose: reload }),
-        editGuest: (booking) =>
-            action.doAction({
-                type: "ir.actions.act_window", name: booking.guest, res_model: "res.partner", res_id: booking.partner_id,
-                views: [[false, "form"]], target: "new",
-            }, { onClose: reload }),
+        request: (booking) => dialogs.add(NewRequestDialog, { roomId: booking.lines[0].room_id }, { onClose: reload }),
+        editGuest: (booking) => action.doAction("hotel_base.action_hotel_guest_id", { props: { resId: booking.partner_id }, onClose: reload }),
         walkIn: (room) => action.doAction("hotel_base.action_hotel_walkin", { additionalContext: { room_id: room?.id } }),
         openBooking: (booking) => openRecord(action, "hotel.booking", booking.id),
         openRoom: (room) => openRecord(action, "hotel.room", room.id),
@@ -144,11 +139,14 @@ export function trendInfo(trend, unit = "") {
     };
 }
 
-/** "in 12 min", "3 h over": how a moment (server format) stands to now. */
+/** "in 12 min", "due now", "3 h late": how a moment (server format) stands to now. */
 export function dueInfo(due) {
     const minutes = Math.round(deserializeDateTime(due).diffNow("minutes").minutes);
     const size = Math.abs(minutes);
     const amount = size < 60 ? _t("%s min", size) : size < 1440 ? _t("%s h", Math.round(size / 60)) : _t("%s d", Math.round(size / 1440));
+    if (!size) {
+        return { late: false, text: _t("due now") };
+    }
     return { late: minutes < 0, text: minutes < 0 ? _t("%s late", amount) : _t("in %s", amount) };
 }
 

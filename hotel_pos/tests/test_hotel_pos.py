@@ -161,6 +161,7 @@ class TestHotelRoomService(TestPoSCommon, HotelPosCommon):
             'general_customer_note': 'No onions', 'amount_total': 40.0,
         }])
         self.assertEqual(order.lines.price_unit, 20.0, "The price comes from the outlet, not from the phone.")
+        self.assertEqual(len(order.ticket_code or ''), 5, "The receipt prints a code to ask for an invoice.")
         self.assertEqual(self._order(order_uuid=order.uuid), order, "A repeated send does not order twice.")
         self.assertEqual(order._hotel_room_service_status()[0]['status'], 'received')
         order.last_order_preparation_change = json.dumps({'lines': {'x': {'quantity': 2}}})

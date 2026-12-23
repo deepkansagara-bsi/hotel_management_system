@@ -83,11 +83,6 @@ class HotelHousekeepingTask(models.Model):
             tasks = self if room_state == 'inspected' else self.filtered(lambda t: t.task_type != 'inspection')
             # Housekeepers may not edit rooms; their task drives the room status.
             tasks.room_id.sudo().housekeeping_state = room_state
-        if vals.get('state') == 'done':
-            for task in self.filtered(lambda t: t.task_type != 'inspection'):
-                self.env['hotel.frontdesk']._hotel_live(
-                    'housekeeping', self.env._("Room %s is clean", task.room_id.name), self.env.user.name,
-                    record=task, room=task.room_id, tone='success')
         return res
 
     def _raise_arrival_priority(self):
@@ -98,11 +93,22 @@ class HotelHousekeepingTask(models.Model):
     # Actions (form buttons and housekeeping board)
     # ------------------------------------------------------------------
     def action_start(self):
-        self.write({'state': 'in_progress', 'date_start': fields.Datetime.now(), 'date_end': False})
-        self.filtered(lambda t: not t.user_id).user_id = self.env.user
+        tasks = self._hotel_still_open(('todo',))
+        tasks.write({'state': 'in_progress', 'date_start': fields.Datetime.now(), 'date_end': False})
+        tasks.filtered(lambda t: not t.user_id).user_id = self.env.user
 
     def action_done(self):
-        self.write({'state': 'done', 'date_end': fields.Datetime.now()})
+        self._hotel_still_open(('todo', 'in_progress')).write({'state': 'done', 'date_end': fields.Datetime.now()})
+
+    def _hotel_still_open(self, states):
+        """The tasks of ``self`` this step still applies to: a tap on an old screen, or sent late by a phone without
+        signal, leaves finished work as it is. A colleague's room is refused in words a housekeeper understands."""
+        if not self.env.su and not self.env.user.has_group('hotel_base.group_hotel_receptionist'):
+            # sudo: the record rule hides a colleague's task, its room and name are what the message needs
+            if taken := self.sudo().filtered(lambda t: t.user_id and t.user_id != self.env.user)[:1]:
+                raise AccessError(self.env._(
+                    "Room %(room)s is with %(name)s now.", room=taken.room_id.name, name=taken.user_id.name))
+        return self.filtered(lambda t: t.state in states)
 
     def action_inspect(self):
         if stale := self.filtered(lambda task: task._has_newer_task()):
@@ -140,14 +146,24 @@ class HotelHousekeepingTask(models.Model):
         }
 
     def action_report_issue_photos(self, description, photos, block_room=False, confirm_block=False):
-        """Phone screen: report an issue with the photos taken in the room. ``photos`` is a list of {name, datas}."""
+        """Phone screen: report an issue with the photos taken in the room. ``photos`` is a list of {name, datas}.
+        ``confirm_block`` None: the phone had no signal to ask who is hit; a room with guests is then reported but not
+        blocked, and the front desk is told."""
         self.ensure_one()
         self.check_access('write')
         attachments = self.env['ir.attachment'].create([{
             'name': photo['name'], 'datas': photo['datas'], 'res_model': self._name, 'res_id': self.id,
         } for photo in photos])
         self.photo_ids = [Command.link(a.id) for a in attachments]
-        request = self._create_issue_request(plaintext2html(description or ''), attachments, block_room, confirm_block)
+        room = self.room_id
+        unasked = block_room and confirm_block is None and room._hotel_stay_warning()
+        request = self._create_issue_request(
+            plaintext2html(description or ''), attachments, block_room and not unasked, bool(confirm_block))
+        if unasked:
+            text = self.env._("Reported without signal as not usable. The room is not blocked yet. %s", unasked)
+            request.message_post(body=text)
+            self.env['hotel.frontdesk']._hotel_live(
+                'maintenance', self.env._("Room %s: block it?", room.name), text, record=request, room=room, tone='danger')
         return request.id
 
     def action_block_warning(self):
@@ -155,8 +171,9 @@ class HotelHousekeepingTask(models.Model):
         self.ensure_one()
         return self.room_id._hotel_stay_warning()
 
-    def action_toggle_dnd(self):
-        """Phone screen: the do-not-disturb sign on the door of the room, kept on the stay of the guest in house."""
+    def action_toggle_dnd(self, value=None):
+        """Phone screen: the do-not-disturb sign on the door of the room, kept on the stay of the guest in house.
+        ``value``: what the phone shows; without it the sign is turned over."""
         self.ensure_one()
         self.check_access('write')
         # sudo: housekeepers may flag the sign without access to bookings
@@ -164,7 +181,7 @@ class HotelHousekeepingTask(models.Model):
             [('room_id', '=', self.room_id.id), ('state', '=', 'checked_in')], limit=1)
         if not line:
             raise UserError(self.env._("Nobody is staying in room %s.", self.room_id.name))
-        line.do_not_disturb = not line.do_not_disturb
+        line.do_not_disturb = not line.do_not_disturb if value is None else value
         return line.do_not_disturb
 
     # ------------------------------------------------------------------
@@ -234,7 +251,7 @@ class HotelHousekeepingTask(models.Model):
     @api.model
     def _hotel_room_sale_catalog(self, positions):
         """The things a housekeeper counts in a room, by kind, with the price on the guest's bill: taxes depend on the
-        guest, so one price per fiscal position of the guests in these rooms (0: none, or the guest has left)."""
+        guest, so one price per fiscal position of the guests of these rooms (0: none)."""
         company = self.env.company
         catalog = {kind: [] for kind, _label in ROOM_SALES}
         for product in self.env['product.product'].search(
@@ -337,7 +354,8 @@ class HotelHousekeepingTask(models.Model):
                 'user_name': task.user_id.name,
                 'minutes': round(task.duration * 60),
                 'lantern': (current or arriving).booking_id._hotel_lantern()['url'] if current or arriving else False,
-                'tax_key': current.booking_id.folio_id.fiscal_position_id.id or 0,
+                # What is counted goes to this guest, also when they have just left: their taxes price the tiles
+                'tax_key': (current or task._hotel_stay()).booking_id.folio_id.fiscal_position_id.id or 0,
                 'counted': sales.filtered(lambda s: s.room_id == task.room_id)._hotel_summary(),
                 'checklist': [{'id': i.id, 'name': i.name, 'done': i.is_done} for i in task.checklist_ids],
             }

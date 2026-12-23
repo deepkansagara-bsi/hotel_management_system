@@ -1,6 +1,7 @@
 import { Component, onMounted, onWillStart, onWillUnmount, useState } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
+import { useHotkey } from "@web/core/hotkeys/hotkey_hook";
 import { ConnectionLostError } from "@web/core/network/rpc";
 import { deserializeDateTime } from "@web/core/l10n/dates";
 import { _t } from "@web/core/l10n/translation";
@@ -52,6 +53,7 @@ export class MyRooms extends Component {
             found: null, // { card }, card false for a find outside the rooms
             receipt: null, // what was just sent, with Undo
         });
+        useHotkey("escape", () => this.closeIssue());
         onWillStart(() => this.load());
         useHotelLive((event) => event.kind === "housekeeping" && this.load());
         onMounted(() => {
@@ -228,7 +230,7 @@ export class MyRooms extends Component {
 
     toggleDnd(card) {
         card.dnd = !card.dnd;
-        this.send(_t("Do not disturb in room %s", card.room), TASK_MODEL, "action_toggle_dnd", [[card.id]]);
+        this.send(_t("Do not disturb in room %s", card.room), TASK_MODEL, "action_toggle_dnd", [[card.id], card.dnd]);
     }
 
     // ------------------------------------------------------------------
@@ -240,7 +242,9 @@ export class MyRooms extends Component {
         this.state.sale = null;
         const label = _t("%(kind)s of room %(room)s", { kind: ROOM_SALE_KINDS[kind].title, room: card.room });
         this.send(label, TASK_MODEL, "action_room_sale", [[card.id], items, token]);
-        this.showReceipt({ text: _t("%(label)s added: %(total)s", { label, total }), card, token });
+        const text = card.in_house ? _t("%(label)s added: %(total)s", { label, total })
+            : _t("%(label)s noted, %(total)s: not on a bill, the front desk is told.", { label, total });
+        this.showReceipt({ text, card, token });
     }
 
     undoSale() {
@@ -297,8 +301,8 @@ export class MyRooms extends Component {
 
     async sendIssue() {
         const { card, block } = this.state.issue;
-        // Offline: send the report as it is, the server asks again when it gets through.
-        const warning = block && (await this.orm.call(TASK_MODEL, "action_block_warning", [[card.id]]).catch(() => false));
+        // null: no signal to ask who is hit, the server decides when the report gets through.
+        const warning = block ? await this.orm.call(TASK_MODEL, "action_block_warning", [[card.id]]).catch(() => null) : "";
         if (warning) {
             this.dialog.add(ConfirmationDialog, {
                 title: _t("Room %s has guests", card.room),
@@ -308,7 +312,7 @@ export class MyRooms extends Component {
                 cancel: () => {},
             });
         } else {
-            this.postIssue(false);
+            this.postIssue(warning === null ? null : false);
         }
     }
 

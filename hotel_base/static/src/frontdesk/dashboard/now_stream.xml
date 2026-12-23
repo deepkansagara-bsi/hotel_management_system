@@ -1,24 +1,31 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
+    <t t-name="hotel_base.WaitingItem">
+        <t t-set="item" t-value="props.item"/>
+        <li class="o_hms_wait" t-attf-class="o_hms_urgent_{{item.tone}}" t-att-class="{ o_first: props.first }">
+            <button class="o_hms_wait_what" t-on-click="() => this.open()">
+                <span class="o_hms_wait_mark"><img t-if="item.lantern" t-att-src="item.lantern.url" alt=""/><i class="fa" t-att-class="item.icon"/></span>
+                <span><b t-esc="item.title"/><small><time t-if="when" t-att-class="{ o_late: when.late }" t-esc="when.text"/><t t-esc="item.text"/></small></span>
+            </button>
+            <button t-if="item.action" t-attf-class="btn btn-sm btn-{{props.first ? 'primary' : 'secondary'}}" t-att-disabled="props.desk.state.busy" t-on-click="() => props.desk.settle(item)" t-esc="item.action.label"/>
+            <button t-else="" class="btn btn-secondary btn-sm" t-on-click="() => props.desk.openItem(item)">Open</button>
+        </li>
+    </t>
+
     <t t-name="hotel_base.NowStream">
         <section class="o_hms_card o_hms_now" aria-label="Now">
             <header><h2>Now</h2><span class="o_hms_live"><i/>Live</span></header>
             <div class="o_hms_now_scroll" tabindex="0">
-                <h3>Needs you<b t-esc="props.attention.length"/></h3>
                 <p t-if="!props.attention.length" class="o_hms_calm"><i class="fa fa-check"/>Nobody is waiting for anything.</p>
-                <ul>
-                    <li t-foreach="waiting" t-as="item" t-key="item.key" class="o_hms_wait" t-attf-class="o_hms_urgent_{{item.tone}}">
-                        <button class="o_hms_wait_what" t-on-click="() => props.onOpen(item)">
-                            <span class="o_hms_wait_mark"><img t-if="item.lantern" t-att-src="item.lantern.url" alt=""/><i class="fa" t-att-class="item.icon"/></span>
-                            <t t-set="when" t-value="item.due and due(item.due)"/>
-                            <span><b t-esc="item.title"/><small><time t-if="when" t-att-class="{ o_late: when.late }" t-esc="when.text"/><t t-esc="item.text"/></small></span>
-                        </button>
-                        <button t-if="item.action" class="btn btn-secondary btn-sm" t-att-disabled="props.desk.state.busy" t-on-click="() => props.desk.settle(item)" t-esc="item.action.label"/>
-                    </li>
-                </ul>
-                <button t-if="hidden > 0" class="btn btn-link o_hms_more" t-att-aria-expanded="state.all ? 'true' : 'false'" t-on-click="() => { state.all = !state.all; }">
-                    <t t-if="state.all">Show the most urgent</t><t t-else="">Show <t t-esc="hidden"/> more</t>
-                </button>
+                <t t-foreach="groups" t-as="group" t-key="group.label">
+                    <h3><t t-esc="group.label"/><b t-esc="group.count"/>
+                        <button t-if="group.count > 1" t-att-aria-expanded="state[group.label] ? 'true' : 'false'" t-attf-aria-label="{{group.label}}: show all {{group.count}}"
+                                t-on-click="() => { state[group.label] = !state[group.label]; }"><t t-if="state[group.label]">Show less</t><t t-else="">Show all</t></button>
+                    </h3>
+                    <ul><WaitingItem t-foreach="group.items" t-as="item" t-key="item.key" item="item" desk="props.desk" onOpen="props.onOpen" first="group_first and item_first"/></ul>
+                </t>
+            </div>
+            <div class="o_hms_now_scroll o_hms_now_today" tabindex="0">
                 <h3 aria-live="polite">Today<b t-esc="props.events.length"/></h3>
                 <p t-if="!props.events.length" class="o_hms_calm">Check-ins, payments and what guests do online appear here as they happen.</p>
                 <ol>

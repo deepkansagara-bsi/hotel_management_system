@@ -274,6 +274,8 @@ class HotelBooking(PaymentPortal):
         amount = dict(self._payment_options(booking)).get(option)
         if not amount or booking.state not in ('draft', 'confirmed', 'checked_in'):
             raise ValidationError(request.env._("This booking can no longer be paid online. Please contact the hotel."))
+        if booking.state == 'draft' and booking.hold_expiry and booking.hold_expiry < fields.Datetime.now():  # e.g. a phone that slept
+            raise ValidationError(request.env._("We could not hold the room any longer. Reload this page to take it again if it is still free."))
         kwargs.pop('amount', None)  # the server decides the amount
         kwargs.update(partner_id=booking.partner_id.id, currency_id=booking.currency_id.id, amount=amount,
                       reference_prefix=booking.name)
@@ -284,7 +286,7 @@ class HotelBooking(PaymentPortal):
     def confirmed(self, booking_id, access_token=None, option='full', **kwargs):
         booking = self._booking(booking_id, access_token)
         tx = booking.payment_transaction_ids.sorted('id')[-1:]
-        if tx.state in ('draft', 'cancel', 'error'):
+        if tx.state in ('draft', 'cancel', 'error') or not (tx or booking.folio_id):  # nothing paid yet: this is not a confirmation
             return request.redirect(f'/book/{booking.id}/pay?{urlencode({"access_token": booking.access_token, "option": option})}')
         if tx.state == 'done' and not tx.is_post_processed:
             tx._post_process()

@@ -29,7 +29,7 @@
 // What can be asked for: tiles of glass, each with its light
 .o_hgr_tiles {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(8.75rem, 1fr));
     gap: .75rem;
     margin-top: .9rem;
     li { display: grid; }
@@ -84,7 +84,7 @@
 .o_hgr_request {
     position: relative;
     display: grid;
-    grid-template-columns: auto 1fr auto;
+    grid-template-columns: auto 1fr;
     align-items: center;
     gap: .35rem .9rem;
     padding: 1rem;
@@ -93,6 +93,7 @@
     box-shadow: inset 0 0 0 1px var(--hgr-line), 0 18px 40px -26px rgba(3, 4, 30, .9);
 
     h3 { font-size: 1.08rem; line-height: 1.25; }
+    &:has(.o_hgr_left:not(:empty)) h3 { padding-right: 3.5rem; }
     &.is-new { animation: o_hgr_arrive .6s var(--hgr-ease); }
     &.is-changed .o_hgr_ring::after { animation: o_hgr_glow 1.6s var(--hgr-ease); }
     &[data-state=done] .o_hgr_ring { --hgr-ring: var(--hgr-ok); i { color: var(--hgr-ok); } }
@@ -122,7 +123,7 @@
     box-shadow: inset 0 0 0 1px var(--hgr-accent);
     overflow-wrap: anywhere;
 }
-.o_hgr_left { align-self: start; color: var(--hgr-accent); font: 600 .95rem 'Space Grotesk', sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.o_hgr_left { position: absolute; top: 1rem; right: 1rem; color: var(--hgr-accent); font: 600 .95rem 'Space Grotesk', sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .o_hgr_steps {
     grid-column: 1 / -1;
     display: grid;
@@ -158,6 +159,7 @@
 
 // The sheet that comes up from the edge of the phone
 .o_hgr_sheet {
+    position: fixed; // the website's own styles make everything in a section relative
     width: 100%;
     max-width: 32rem;
     max-height: 94dvh;

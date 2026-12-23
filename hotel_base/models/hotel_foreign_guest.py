@@ -46,6 +46,7 @@ class HotelForeignGuest(models.Model):
     booking_id = fields.Many2one('hotel.booking', required=True, index=True, ondelete='cascade', readonly=True)
     partner_id = fields.Many2one('res.partner', string="Guest", required=True, index=True, ondelete='restrict', readonly=True)
     company_id = fields.Many2one(related='booking_id.company_id', store=True)
+    guest_lantern = fields.Json(related='booking_id.guest_lantern')
     nationality_id = fields.Many2one(related='partner_id.hotel_nationality_id', readonly=False)
     birthdate = fields.Date(related='partner_id.hotel_birthdate', readonly=False)
     passport_number = fields.Char(related='partner_id.hotel_passport_number', readonly=False)
@@ -272,9 +273,8 @@ class HotelForeignGuest(models.Model):
         tones = {'1_overdue': 'danger', '2_soon': 'warning', '3_later': 'info'}
         return [{
             'key': f'foreign_guest-{record.id}', 'tone': tones[record._hotel_urgency()], 'icon': 'fa-globe',
-            'title': record.partner_id.name,
-            'text': record._hotel_due_text() if record.state == 'ready' else self.env._(
-                "%(due)s: details missing", due=record._hotel_due_text()),
+            'title': f'{record.company_id.hotel_register_name}: {record.partner_id.name}',
+            'text': self.env._("ready to submit") if record.state == 'ready' else self.env._("details missing"),
             'due': fields.Datetime.to_string(record.due), 'room_id': record.booking_id.line_ids.room_id[:1].id,
             'booking_id': record.booking_id.id, 'res_model': self._name, 'res_id': record.id,
         } for record in records.sorted('due')]

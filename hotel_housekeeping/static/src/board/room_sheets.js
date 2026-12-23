@@ -1,6 +1,7 @@
 import { Component, useState } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { formatCurrency } from "@web/core/currency";
+import { useHotkey } from "@web/core/hotkeys/hotkey_hook";
 
 const PHOTO_SIDE = 1600;
 
@@ -36,6 +37,7 @@ export class RoomSaleSheet extends Component {
     setup() {
         this.kinds = ROOM_SALE_KINDS;
         this.state = useState({ counts: {} });
+        useHotkey("escape", () => this.props.close());
     }
 
     price(item) {
@@ -94,6 +96,7 @@ export class FoundSheet extends Component {
     setup() {
         this.finds = FINDS;
         this.places = PLACES;
+        useHotkey("escape", () => this.props.close());
         this.state = useState({ photo: null, busy: false, name: "", category: "other", room: "", location: PLACES[0] });
     }
 

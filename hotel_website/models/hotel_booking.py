@@ -59,15 +59,15 @@ def _picture(data, formats):
         return None
 
 
-def arrival_moment(env, check_in, slot):
-    """[pin] of the hour the guest said they arrive ('17:00 - 18:00') for the sky ribbon, or []."""
-    hour = re.match(r'(\d\d):00 - ', slot or '')
-    if not hour:
+def arrival_moment(env, check_in, words):
+    """[pin] of the time the guest said they arrive ('17:00 - 18:00', '17:30, flight AI 663') for the sky ribbon, or []."""
+    time = re.search(r'\b([01]?\d|2[0-3])[:.]([0-5]\d)\b', words or '')
+    if not time:
         return []
     Line = env['hotel.booking.line']
     day = Line._hotel_local_date(check_in)
-    return [{'at': Line._hotel_datetime(day, int(hour[1])), 'key': 'eta', 'icon': 'fa-suitcase', 'label': env._("Arriving"),
-             'detail': '', 'when': f"{format_date(env, day, date_format='EEE d MMM')}, {slot}"}]
+    return [{'at': Line._hotel_datetime(day, int(time[1]) + int(time[2]) / 60), 'key': 'eta', 'icon': 'fa-suitcase', 'label': env._("Arriving"),
+             'detail': '', 'when': f"{format_date(env, day, date_format='EEE d MMM')}, {words}"}]
 
 
 def _is_pdf(data):
@@ -96,6 +96,7 @@ class HotelBooking(models.Model):
     reminder_state = fields.Selection([
         ('sent', 'Reminded'), ('back', 'Came back and booked'), ('off', 'Wants no reminder'),
     ], string="Unfinished Booking", copy=False, readonly=True, index='btree_not_null')
+    unfinished_total = fields.Monetary(string="Stay Total", compute='_compute_unfinished_total', help="What the stay would have cost, taxes included.")
 
     def write(self, vals):
         res = super().write(vals)
@@ -137,6 +138,11 @@ class HotelBooking(models.Model):
         for booking in self:
             booking.offers_summary = ", ".join(taken['name'] for taken in booking.offers_taken or [])
 
+    @api.depends('line_ids.price_total', 'website_addons')
+    def _compute_unfinished_total(self):
+        for booking in self:
+            booking.unfinished_total = booking._hotel_unposted_total()
+
     def _website_addon_lines(self):
         """[(product, quantity, unit price)] of the extras not posted on the folio yet."""
         self.ensure_one()
@@ -155,18 +161,29 @@ class HotelBooking(models.Model):
             booking.website_addons = False
         return res
 
+    def _website_stay_services(self):
+        """Products booked for the whole stay: in the rate plan, chosen while booking, or added since in the full quantity."""
+        self.ensure_one()
+        nights, guests = self.line_ids[:1].nights, self.adults + self.children
+        services = self.pricelist_id.hotel_included_product_ids if nights else self.env['product.product']
+        services |= services.browse(product_id for product_id, _quantity, _price in self.website_addons or [])
+        return services | self.folio_id.order_line.filtered(
+            lambda sol: sol.product_id.hotel_website_addon
+            and sol.product_uom_qty >= sol.product_id._hotel_service_qty(nights, guests)).product_id
+
+    def _hotel_hours_products(self):
+        """Early check-in and late check-out: the pins of arrival and departure already stand at those hours."""
+        return self.company_id.hotel_early_checkin_product_id | self.company_id.hotel_late_checkout_product_id
+
+    def _hotel_service_lines(self):
+        elsewhere = self._website_stay_services() | self._hotel_hours_products()
+        return super()._hotel_service_lines().filtered(lambda line: line.product_id not in elsewhere)
+
     def _hotel_moments(self):
         """With the services booked for the whole stay and the hour the guest said they arrive."""
         booking = self._hotel_tz()
-        line = booking.line_ids[:1]
-        nights, guests = line.nights, booking.adults + booking.children
-        services = booking.pricelist_id.hotel_included_product_ids if nights else self.env['product.product']
-        services |= services.browse(product_id for product_id, _quantity, _price in booking.website_addons or [])
-        services |= booking.folio_id.order_line.filtered(
-            lambda sol: sol.product_id.hotel_website_addon
-            and sol.product_uom_qty >= sol.product_id._hotel_service_qty(nights, guests)).product_id
         return super()._hotel_moments() + arrival_moment(booking.env, booking.check_in, booking.arrival_time) + [
-            moment for product in services.with_env(booking.env)
+            moment for product in booking._website_stay_services() - booking._hotel_hours_products()
             for moment in product._hotel_moments(booking.check_in, booking.check_out)]
 
     # ------------------------------------------------------------------
@@ -209,22 +226,25 @@ class HotelBooking(models.Model):
                 booking._hotel_send_guest_message('unfinished')
                 booking.reminder_state = 'sent'
 
-    def _website_payment_received(self):
-        """Confirm a held booking once its online payment is done. If the hold ran out meanwhile, take the
-        room again when it is still free; otherwise leave the paid booking for the front desk to sort out."""
-        for booking in self:
-            if booking.state == 'cancelled' and not booking.folio_id:
-                booking.state = 'draft'
-            if booking.state != 'draft':
-                continue
+    def _website_payment_received(self, amount):
+        """Confirm a held booking once its online payment is done, and tell the desk (``amount``: what was paid, as text).
+        If the hold ran out meanwhile, take the room again when it is still free; otherwise leave the paid booking for the
+        front desk to sort out."""
+        self.ensure_one()
+        title, tone = self.env._("Paid online: %s", amount), 'success'
+        if self.state == 'cancelled' and not self.folio_id:
+            self.state = 'draft'
+        if self.state == 'draft':
             try:
                 with self.env.cr.savepoint():
-                    booking.action_confirm()
+                    self.action_confirm()
+                title = self.env._("New online booking: %s paid", amount)
             except UserError as error:
-                booking.hold_expiry = fields.Datetime.now() + timedelta(days=PENDING_DAYS)
-                booking.activity_schedule(
-                    'mail.mail_activity_data_todo', user_id=booking.user_id.id,
-                    summary=self.env._("Paid online, but not confirmed"), note=error.args[0])
+                title, tone = self.env._("Paid online, but not confirmed"), 'danger'
+                self.hold_expiry = fields.Datetime.now() + timedelta(days=PENDING_DAYS)
+                self.activity_schedule('mail.mail_activity_data_todo', user_id=self.user_id.id, summary=title, note=error.args[0])
+        self.env['hotel.frontdesk']._hotel_live(
+            'payment', title, f"{self.partner_id.name}: {self.room_type_names}", record=self, booking=self, tone=tone)
 
     def _website_payment_pending(self):
         self.filtered(lambda booking: booking.state == 'draft').hold_expiry = (
@@ -308,7 +328,7 @@ class HotelBooking(models.Model):
         if self.currency_id.is_zero(room):
             return extras
         names = ", ".join(self.line_ids.room_type_id.mapped('name'))
-        nights = sum(self.line_ids.mapped('nights'))
+        nights = max(self.line_ids.mapped('nights'), default=0)  # two rooms for two nights are two nights
         length = (_("1 night") if nights == 1 else _("%s nights", nights)) if nights else _("day use")
         return [(_("Remaining nights") if self.folio_id.order_line else f"{names}, {length}", room), *extras]
 
@@ -593,7 +613,7 @@ class HotelBooking(models.Model):
         """The guest's bill as it stands; in house, exactly what check-out at ``now`` would make of it.
         Rows are {'day', 'label', 'amount', 'open': not on the folio yet, 'company': paid by the bill-to company}."""
         self.ensure_one()
-        booking, rows = self._hotel_tz(), []
+        booking, rows, penalty = self._hotel_tz(), [], self.env.ref('hotel_base.product_hotel_penalty')
 
         def add(day, label, amount, is_open=False, room_charge=False):
             if not booking.currency_id.is_zero(amount):
@@ -601,23 +621,38 @@ class HotelBooking(models.Model):
                              'company': bool(room_charge and booking.bill_to_partner_id)})
 
         def label(product, line):
+            if product == penalty:
+                return self.env._("No-show charge") if booking.state == 'no_show' else self.env._("Cancellation charge")
             return f"{line.room_type_id.name} {line.room_id.name or ''}".strip() \
                 if product.hotel_product_type in ('room_night', 'day_use') else product.name
+        def fit(first, exact):
+            """With taxes rounded on the total, the lines can add up to a cent more or less than what is charged: the last
+            one takes it, so the bill adds up."""
+            if rows[first:]:
+                rows[-1]['amount'] = booking.currency_id.round(rows[-1]['amount'] + exact - sum(row['amount'] for row in rows[first:]))
         for charge in booking.folio_id.order_line:
             add(charge.hotel_service_date or charge.create_date.date(), label(charge.product_id, charge.hotel_booking_line_id),
                 charge.price_total, room_charge=charge.hotel_booking_line_id)
+        fit(0, booking.folio_id.amount_total)
         for day, name, amount in booking._hotel_extra_charges():
             add(day, name, amount)
         if booking.state == 'checked_in':
+            first, together = len(rows), defaultdict(float)
             for vals in booking.line_ids._hotel_checkout_vals(now or fields.Datetime.now()):
+                together[vals['product_id'], vals['price_unit']] += vals['product_uom_qty']
                 product = self.env['product.product'].browse(vals['product_id'])
                 line = self.env['hotel.booking.line'].browse(vals['hotel_booking_line_id'])
                 add(vals['hotel_service_date'], label(product, line),
                     booking._hotel_taxed(product, vals['price_unit'], vals['product_uom_qty']), is_open=True, room_charge=line)
+            if booking.company_id.tax_calculation_rounding_method == 'round_globally':
+                fit(first, sum(booking._hotel_taxed(self.env['product.product'].browse(product), price, quantity)
+                               for (product, price), quantity in together.items()))
             due = booking.amount_guest_due + sum(row['amount'] for row in rows if row['open'] and not row['company'])
         else:
-            for name, amount in booking._website_open_rows() if booking.state in ('draft', 'confirmed') else ():
-                add(None, name, amount, is_open=True)
+            open_rows = booking._website_open_rows() if booking.state in ('draft', 'confirmed') else []
+            rooms = len(open_rows) - len(booking._website_addon_lines())  # the rooms come first, then the extras
+            for index, (name, amount) in enumerate(open_rows):
+                add(None, name, amount, is_open=True, room_charge=index < rooms)
             due = booking._hotel_amount_to_pay()
         days = defaultdict(list)
         for row in sorted(rows, key=lambda row: (row['day'] or booking.check_in.date(), row['open'])):
@@ -644,6 +679,8 @@ class HotelBooking(models.Model):
         self._website_lock()
         if self._website_stage() != 'leaving' or not self.company_id.hotel_online_checkout:
             return 'look', _("Online check-out is not open for this stay.")
+        if self._website_days_to(self.check_out) < 0:
+            return 'look', _("Your stay ended earlier. Add the nights since then or talk to the front desk.")
         if self._hotel_open_outlets():
             return 'look', _("An order is still open. Your bill is complete as soon as it is closed.")
         bill = self._website_bill(leaving_at)
@@ -675,8 +712,10 @@ class HotelBooking(models.Model):
         offers = []
         if company.hotel_offer_upgrade and booking.state == 'confirmed' \
                 and not (booking.bill_to_partner_id or booking.channel_id):  # there, somebody else pays or keeps the room
-            for line in booking.line_ids:
-                offers += booking._website_upgrades(line)
+            # Rooms that are alike are offered one at a time
+            for lines in booking.line_ids.grouped(lambda line: (
+                    line.room_type_id, line.adults, line.children, line.check_in, line.check_out)).values():
+                offers += booking._website_upgrades(lines[0])
         for key in ('late', 'early'):
             if company[f'hotel_offer_{key}'] and (offer := booking._website_hours(key)):
                 offers.append(offer)
@@ -698,14 +737,14 @@ class HotelBooking(models.Model):
             nights = [(day, agreed[day] + self.currency_id.round(share * max(price - today[day], 0.0)))
                       for day, price in line._hotel_quote(room_type=room_type)['nights']]
             quote = {'total': sum(price for _day, price in nights), 'nights': nights}
-            amount = line._hotel_price_taxed(quote, room_type) - line._hotel_price_taxed()
+            amount = self.currency_id.round(line._hotel_price_taxed(quote, room_type) - line._hotel_price_taxed())
             if self.currency_id.compare_amounts(amount, 0) <= 0 or self._website_rooms(
                     {line: (room_type, line.check_in, line.check_out)}) is None:
                 continue
             offers.append({
                 'key': f'upgrade-{line.id}-{room_type.id}', 'kind': 'upgrade', 'name': room_type.name, 'amount': amount,
-                'net': quote['total'] - line.price_total, 'line': line, 'room_type': room_type, 'nights': nights,
-                'text': room_type.website_tagline or '',
+                'net': self.currency_id.round(quote['total'] - line.price_total), 'line': line, 'room_type': room_type, 'nights': nights,
+                'text': self.env._("Instead of your %s", line.room_type_id.name) if len(self.line_ids) > 1 else room_type.website_tagline or '',
             })
         return sorted(offers, key=lambda offer: offer['amount'])
 
@@ -760,7 +799,7 @@ class HotelBooking(models.Model):
             offers.append({
                 'key': f'addon-{product.id}', 'kind': 'addon', 'product': product, 'quantity': quantity, 'price': price,
                 'name': product.name, 'amount': self._hotel_taxed(product, price, quantity), 'net': price * quantity,
-                'icon': product.hotel_icon if 'hotel_icon' in product._fields else 'fa-gift',
+                'icon': product.hotel_icon or 'fa-gift',
                 'text': {
                     'guest_night': _("%(guests)s, %(mornings)s",
                                      guests=_("1 guest") if guests == 1 else _("%s guests", guests),

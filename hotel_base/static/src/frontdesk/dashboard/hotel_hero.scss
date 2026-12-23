@@ -97,7 +97,7 @@
 // The large card of the page, and the night beside it
 .o_hms_stage {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 336px;
+    grid-template-columns: minmax(0, 1fr) clamp(336px, 22vw, 420px);
     gap: 16px;
 }
 .o_hms_aside {
@@ -146,6 +146,16 @@
     .o_hms_trend_up .fa { color: #7fe3b1; }
     .o_hms_trend_down .fa { color: #ffb3ae; }
 }
+// Beside what waits ("Now") the night takes one line
+.o_hms_aside:has(> .o_hms_now) > .o_hms_tonight {
+    gap: 2px 16px;
+    padding: 14px 18px;
+
+    header { grid-column: 2; align-items: flex-start; }
+    .o_hms_ring { grid-row: 1 / span 2; grid-column: 1; width: 76px; }
+    .o_hms_ring strong { font-size: 1.2rem; }
+    .o_hms_sold > b { display: inline; margin-right: 6px; font-size: 1.05rem; }
+}
 .o_hms_refresh {
     padding: 0;
     border: 0;
@@ -153,6 +163,7 @@
     background: none;
     font-size: .8rem;
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 
     .fa { margin-right: 6px; transition: transform .6s var(--hms-ease); }
     &:hover { color: #fff; .fa { transform: rotate(180deg); } }
@@ -201,7 +212,8 @@
 
 @media (max-width: 1199px) {
     .o_hms_stage { grid-template-columns: minmax(0, 1fr); }
-    .o_hms_aside { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); align-items: start; }
+    .o_hms_aside { display: contents; }
+    .o_hms_now { order: -1; } // what waits comes before the picture
 }
 @media (max-width: 575px) {
     .o_hms_pills { width: 100%; button { flex: 1; padding: 8px 4px; .fa { display: none; } } }

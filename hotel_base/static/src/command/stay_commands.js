@@ -52,6 +52,14 @@ function staySteps(desk, booking) {
     return steps.map((item, index) => ({ ...item, main: due ? !index || item === steps.at(-1) : !index }));
 }
 
+/** Show what a step changed on the screen under the command bar. Only Odoo's own views start again: a half filled walk-in stays. */
+function refreshScreen({ bus, services: { action } }) {
+    if (action.currentController?.action.type === "ir.actions.act_window") {
+        return action.doAction("soft_reload");
+    }
+    bus.trigger("hotel:step-done");
+}
+
 function roomSteps(desk, room) {
     const steps = [];
     if (room.occupancy === "vacant") {
@@ -95,7 +103,7 @@ registry.category("command_provider").add("hotel_stays", {
             return [];
         }
         const { bookings, rooms } = await env.services.orm.silent.call("hotel.frontdesk", "find_stays", [target]);
-        const desk = deskSteps(env.services);
+        const desk = deskSteps(env.services, () => refreshScreen(env));
         const items = [
             ...bookings.flatMap((booking) => {
                 const numbers = booking.lines.map((line) => line.room).filter(Boolean).join(", ");

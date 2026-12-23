@@ -5,7 +5,7 @@
         <field name="name">hotel.room.move.wizard.form</field>
         <field name="model">hotel.room.move.wizard</field>
         <field name="arch" type="xml">
-            <form string="Move Room">
+            <form string="Change Room">
                 <group>
                     <group colspan="2">
                         <field name="line_id" invisible="1"/>
@@ -29,7 +29,7 @@
     </record>
 
     <record id="action_hotel_room_move_wizard" model="ir.actions.act_window">
-        <field name="name">Move Room</field>
+        <field name="name">Change Room</field>
         <field name="res_model">hotel.room.move.wizard</field>
         <field name="view_mode">form</field>
         <field name="target">new</field>
@@ -64,7 +64,7 @@
     </record>
 
     <record id="action_hotel_stay_change_wizard" model="ir.actions.act_window">
-        <field name="name">Extend / Shorten Stay</field>
+        <field name="name">Change Dates</field>
         <field name="res_model">hotel.stay.change.wizard</field>
         <field name="view_mode">form</field>
         <field name="target">new</field>

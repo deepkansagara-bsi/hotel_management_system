@@ -1,4 +1,5 @@
 from odoo import fields, models
+from odoo.tools import format_amount
 
 
 class PaymentTransaction(models.Model):
@@ -15,6 +16,6 @@ class PaymentTransaction(models.Model):
         super()._post_process()
         for tx in self.filtered('hotel_booking_id'):
             if tx.state == 'done':
-                tx.hotel_booking_id._website_payment_received()
+                tx.hotel_booking_id._website_payment_received(format_amount(tx.env, tx.amount, tx.currency_id))
             elif tx.state == 'pending':
                 tx.hotel_booking_id._website_payment_pending()

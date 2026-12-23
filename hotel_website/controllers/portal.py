@@ -43,8 +43,7 @@ class HotelPortal(CustomerPortal):
     def my_booking_document(self, booking_id, document, access_token=None, invoice_id=None, **kwargs):
         booking = self._hotel_booking(booking_id, access_token)
         if document == 'invoice':
-            invoice = booking.folio_id.invoice_ids.filtered(
-                lambda move: str(move.id) == invoice_id and move.state == 'posted' and move.partner_id == booking.partner_id)
+            invoice = booking._hotel_guest_invoices().filtered(lambda move: str(move.id) == invoice_id)
             if not invoice:
                 raise NotFound()
             return self._show_report(invoice, 'pdf', 'account.account_invoices', download=True)
@@ -83,8 +82,13 @@ class HotelPortal(CustomerPortal):
         if post:
             form.update(post, guests=[(post.get(f'guest_{index}', ''), post.get(f'nationality_{index}', ''))
                                       for index in range(1, booking.adults)])
+        # The hours from this guest's check-in on, and what they told us before in their own words
+        ready = fields.Datetime.context_timestamp(booking._hotel_tz(), booking.check_in).hour
+        slots = [f'{hour:02}:00 - {(hour + 1) % 24:02}:00' for hour in range(ready, 24)]
+        if form['arrival_time'] and form['arrival_time'] not in slots:
+            slots.insert(0, form['arrival_time'])
         return self._hotel_checkin_page(
-            'hotel_website.checkin', booking, errors=errors, form=form,
+            'hotel_website.checkin', booking, errors=errors, form=form, slots=slots,
             on_file=booking._website_on_file(), open=booking._hotel_online_checkin_open(),
             opens=booking._website_checkin_opens(), countries=request.env['res.country'].sudo().search([]),
             id_types=booking.partner_id._fields['hotel_id_type']._description_selection(request.env))
@@ -106,7 +110,8 @@ class HotelPortal(CustomerPortal):
             'hotel_website.checkin_traveller', booking, errors=errors, post=post,
             page=booking._website_traveller(number))
 
-    @http.route('/my/bookings/<int:booking_id>/checkin/sign', type='http', auth='public', website=True, sitemap=False)
+    @http.route('/my/bookings/<int:booking_id>/checkin/sign', type='http', auth='public', website=True, sitemap=False,
+                methods=['GET'])  # the signature is posted to the same address, as JSON
     def my_booking_checkin_card(self, booking_id, access_token=None, **kwargs):
         booking = self._hotel_booking(booking_id, access_token)
         token = booking._portal_ensure_token()

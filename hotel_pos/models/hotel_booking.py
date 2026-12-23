@@ -78,7 +78,7 @@ class HotelBooking(models.Model):
             'guest': line.booking_id.partner_id.name,
             'vip': line.booking_id.partner_id.hotel_is_vip,
             'blacklisted': line.booking_id.partner_id.hotel_is_blacklisted,
-            'blacklist_reason': line.booking_id.partner_id.hotel_blacklist_reason or '',
+            'blacklist_reason': line.booking_id.partner_id.sudo().hotel_blacklist_reason or '',
             'check_in': line.check_in,
             'check_out': line.check_out,
         } for line in lines]

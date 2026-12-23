@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from odoo import fields, models
 from odoo.addons.hotel_base.models.hotel_rate_rules import GUEST_DATE
 from odoo.tools import format_date
@@ -50,12 +52,12 @@ class HotelRoom(models.Model):
                 room=self.name, request=request.name))
 
     def _get_arriving_today(self):
-        """Rooms of ``self`` with a confirmed arrival today."""
-        now = fields.Datetime.now()
-        lines = self.env['hotel.booking.line'].sudo().search([
+        """Rooms of ``self`` with a confirmed arrival today, the day as the hotel counts it."""
+        Line = self.env['hotel.booking.line'].sudo()
+        today = Line._hotel_datetime(fields.Date.context_today(self), 0)
+        lines = Line.search([
             ('room_id', 'in', self.ids), ('state', '=', 'confirmed'),
-            ('check_in', '>=', fields.Datetime.start_of(now, 'day')),
-            ('check_in', '<=', fields.Datetime.end_of(now, 'day')),
+            ('check_in', '>=', today), ('check_in', '<', today + timedelta(days=1)),
         ])
         return self.browse(lines.room_id.ids)
 

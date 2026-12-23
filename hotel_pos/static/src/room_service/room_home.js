@@ -1,11 +1,11 @@
 // The room's page around its requests and its menu: the sky over the hotel at this hour, the ribbon of the stay, two tabs.
-import { skyColours, skyRibbon } from "@hotel_base/stay/sky_ribbon";
+import { ms, skyColours, skyRibbon } from "@hotel_base/stay/sky_ribbon";
 
 const requests = document.querySelector(".o_hgr");
 if (requests) {
     const page = JSON.parse(requests.dataset.page);
     const paintSky = ({ story }) => {
-        const [top, middle, horizon] = skyColours(story, Date.parse(story.now + "Z"));
+        const [top, middle, horizon] = skyColours(story, ms(story.now));
         document.querySelector(".o_hrs_sky").style.background = `linear-gradient(${top}, ${middle} 62%, ${horizon})`;
     };
     paintSky(page);

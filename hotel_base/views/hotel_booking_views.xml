@@ -313,7 +313,7 @@
         <field name="name">hotel.booking.kanban</field>
         <field name="model">hotel.booking</field>
         <field name="arch" type="xml">
-            <kanban default_group_by="state" records_draggable="0" group_create="0" group_edit="0"
+            <kanban default_group_by="state" limit="20" records_draggable="0" group_create="0" group_edit="0"
                     group_delete="0" quick_create="0" sample="1">
                 <field name="state"/>
                 <field name="currency_id"/>

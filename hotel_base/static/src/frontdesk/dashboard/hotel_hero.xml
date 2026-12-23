@@ -20,6 +20,7 @@
         <div class="o_hms_stage">
             <t t-slot="default"/>
             <aside class="o_hms_aside">
+                <t t-slot="aside"/>
                 <section class="o_hms_tonight">
                     <header>
                         <h2>Tonight<small><svg viewBox="-6 -6 12 12" aria-hidden="true"><circle r="5"/><path t-att-d="moon"/></svg><t t-if="props.house.sky.sunset">Sunset <t t-esc="props.house.sky.sunset"/> · </t><t t-esc="props.house.sky.moon_name"/></small></h2>
@@ -39,7 +40,6 @@
                         </div>
                     </dl>
                 </section>
-                <t t-slot="aside"/>
             </aside>
         </div>
     </t>

@@ -42,7 +42,7 @@ class Stay:
         self.error = None
         self.own_lines = own_hold.line_ids.ids if own_hold else []
         # A signed-in guest sees their loyalty tier and the member rate it unlocks.
-        self.member = env['res.partner'] if env.user._is_public() else env.user.partner_id
+        self.member = env['res.partner'] if env.user._is_public() else env.user.partner_id.sudo()
         self.tier = self.member.hotel_tier_id
         company, Line, _ = env.company, env['hotel.booking.line'], env._
         if self.kind == 'night':

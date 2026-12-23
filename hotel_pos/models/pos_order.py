@@ -104,6 +104,7 @@ class PosOrder(models.Model):
             'state': 'draft',
             'pos_reference': reference,
             'tracking_number': f"R{tracking}",
+            'ticket_code': uuid.uuid4().hex[:5],  # printed on the receipt, to ask for an invoice
             'floating_order_name': self.env._("Room %s", room.name),  # as the till names room-service orders
             'general_customer_note': (note or '').strip()[:500],
             'date_order': fields.Datetime.to_string(fields.Datetime.now()),

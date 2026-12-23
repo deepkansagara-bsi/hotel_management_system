@@ -73,7 +73,7 @@
 
     <template id="my_bookings_member" inherit_id="hotel_website.my_bookings" name="Hotel: membership on my bookings">
         <xpath expr="//header[hasclass('hw-page-head')]" position="after">
-            <t t-call="hotel_website.member_card"><t t-set="member" t-value="request.env.user.partner_id"/></t>
+            <t t-call="hotel_website.member_card"><t t-set="member" t-value="request.env.user.partner_id.sudo()"/></t>
         </xpath>
     </template>
 

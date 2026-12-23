@@ -27,8 +27,11 @@ class HotelRoomMoveWizard(models.TransientModel):
     def _compute_available_room_ids(self):
         for wizard in self:
             line = wizard.line_id
-            wizard.available_room_ids = self.env['hotel.room']._get_available_rooms(
+            rooms = self.env['hotel.room']._get_available_rooms(
                 wizard.room_type_id, line.check_in, line.check_out, line.ids) - line.room_id
+            if line.state == 'checked_in':
+                rooms = rooms.filtered(lambda room: room.occupancy_state not in ('occupied', 'departing'))
+            wizard.available_room_ids = rooms
 
     @api.depends('line_id', 'room_type_id', 'reprice')
     def _compute_price_total(self):
@@ -109,6 +112,8 @@ class HotelBookingCancelWizard(models.TransientModel):
             wizard.penalty = wizard.booking_id._hotel_penalty()
 
     def action_cancel(self):
+        if self.penalty < 0:
+            raise UserError(self.env._("The cancellation charge cannot be less than zero."))
         self.booking_id.action_cancel(penalty=self.penalty)
         if self.reason:
             self.booking_id.message_post(body=self.env._("Cancelled: %(reason)s", reason=self.reason))
@@ -140,6 +145,8 @@ class HotelAddServiceWizard(models.TransientModel):
             wizard.price_unit = wizard.booking_id._hotel_service_price(wizard.product_id)
 
     def action_add(self):
+        if self.quantity <= 0 or self.price_unit < 0:
+            raise UserError(self.env._("Enter a quantity above zero and a price of zero or more."))
         self.booking_id._hotel_add_service(self.product_id, self.quantity, self.price_unit, self.service_date)
 
 

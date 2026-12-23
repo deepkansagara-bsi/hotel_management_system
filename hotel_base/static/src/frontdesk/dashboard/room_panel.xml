@@ -20,6 +20,9 @@
                 </t>
             </header>
 
+            <section t-if="props.waiting.length" class="o_hms_waiting_here" aria-label="Waiting here">
+                <ul><WaitingItem t-foreach="props.waiting" t-as="item" t-key="item.key" item="item" desk="desk"/></ul>
+            </section>
             <section t-foreach="props.bookings" t-as="booking" t-key="booking.id" class="o_hms_panel_stay">
                 <p t-if="!booking_first" class="o_hms_next">Next guest today</p>
                 <div class="o_hms_guest">

@@ -2,13 +2,12 @@ import { Interaction } from "@web/public/interaction";
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { rpc } from "@web/core/network/rpc";
-import { moonPath, skyColours, skyRibbon, sunHeight } from "@hotel_base/stay/sky_ribbon";
+import { moonPath, ms, skyColours, skyRibbon, sunHeight } from "@hotel_base/stay/sky_ribbon";
 
 const HOUR = 3600e3;
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const clamp = (value, low = 0, high = 1) => Math.min(Math.max(value, low), high);
 const smooth = (value, from, to) => ((t) => t * t * (3 - 2 * t))(clamp((value - from) / (to - from)));
-const ms = (iso) => Date.parse(iso + "Z"); // hotel time, read as UTC like the ribbon does
 const words = (options) => new Intl.DateTimeFormat(document.documentElement.lang || "en", { timeZone: "UTC", ...options });
 /** The ribbon shows an hour and a half around the stay. */
 const edges = (story) => [ms(story.start) - 1.5 * HOUR, ms(story.end) + 1.5 * HOUR];
@@ -50,7 +49,7 @@ export class HotelHeaven extends Interaction {
     static selector = ".hw-heaven";
     dynamicContent = {
         "input": { "t-on-input": this.onDrag },
-        _document: { "t-on-hotel-search": this.debounced(this.onSearch, 250), "t-on-hotel-sky": (ev) => this.toSky(ev.detail) },
+        _document: { "t-on-hotel-search": this.debounced(this.onSearch, 250), "t-on-hotel-sky": () => this.range && this.moveTo(this.rest(), 1600) },
     };
 
     setup() {
@@ -73,12 +72,12 @@ export class HotelHeaven extends Interaction {
             return;
         }
         this.setRange();
-        this.show(calm() ? this.sunset() : edges(this.story)[0] + 1.5 * HOUR);
+        this.show(calm() ? this.rest() : edges(this.story)[0] + 1.5 * HOUR);
         this.addListener(window, "resize", () => this.show(this.time));
         const observer = new IntersectionObserver(([entry]) => {
             if (entry.isIntersecting) {
                 observer.disconnect();
-                this.toSunset();
+                this.moveTo(this.rest());
             }
         }, { threshold: 0.45 });
         observer.observe(this.el);
@@ -89,11 +88,13 @@ export class HotelHeaven extends Interaction {
         const [start, end] = edges(this.story);
         this.range.max = Math.round((end - start) / 60e3);
     }
-    /** Just after the first sunset of the stay, or its last hour when the guest leaves by daylight. */
-    sunset() {
-        const [start, end] = edges(this.story);
-        const times = this.story.days.map((day) => ms(`${day.date}T${day.sunset || "18:00"}`) + HOUR / 5);
-        return times.find((time) => time > start && time < end) || end - 1.5 * HOUR;
+    /** Where the hours come to rest, under the sky chosen in the header: by day in the last sun before the first sunset of the
+     * stay, by night just after it. A guest who leaves by daylight sees the last hour. */
+    rest() {
+        const [start, end] = [ms(this.story.start), ms(this.story.end)];
+        const from = document.documentElement.dataset.sky === "day" ? -0.75 * HOUR : HOUR / 5;
+        const times = this.story.days.map((day) => ms(`${day.date}T${day.sunset || "18:00"}`) + from);
+        return times.find((time) => time > start && time < end) || end - HOUR;
     }
     moveTo(time, length = 5200) {
         this.halt?.();
@@ -102,17 +103,6 @@ export class HotelHeaven extends Interaction {
         }
         const from = this.time;
         this.halt = glide(length, (t) => this.show(from + (time - from) * t));
-    }
-    toSunset() {
-        this.moveTo(this.sunset());
-    }
-    /** The switch in the header turns this sky too. */
-    toSky(sky) {
-        if (!this.range) {
-            return;
-        }
-        const noon = Math.max(edges(this.story)[0] + 1.5 * HOUR, ms(`${this.story.days[0].date}T12:00`));
-        this.moveTo(sky === "day" ? noon : this.sunset() + 1.5 * HOUR, 1600);
     }
 
     onDrag() {
@@ -167,7 +157,7 @@ export class HotelHeaven extends Interaction {
         if (this.range) {
             this.setRange();
             this.time = edges(story)[0] + 1.5 * HOUR;
-            this.toSunset();
+            this.moveTo(this.rest());
         }
     }
 }
@@ -361,17 +351,16 @@ export class YourStay extends Interaction {
         const height = sunHeight(story, time);
         const [top, middle, low] = skyColours(story, time);
         const [start, end] = edges(story);
-        const { style } = this.stage;
+        const { style } = this.el;
         style.setProperty("--sky-1", top);
         style.setProperty("--sky-2", middle);
         style.setProperty("--sky-3", low);
         style.setProperty("--night", smooth(-height, 0.05, 0.5).toFixed(3));
         style.setProperty("--now", ((time - start) / (end - start)).toFixed(5));
-        // Sun and moon cross the sky from left to right, on wide screens in the gap between the text and the phone
+        // Sun and moon cross the sky from left to right, in the gap between the text and the phone
         const hour = (time / HOUR) % 24;
         const [sun, moon] = [(hour - 6) / 12, ((hour + 6) % 24) / 12];
-        const [left, room, deep] = this.wide.matches ? [0.5, 0.18, 0.46] : [0.12, 0.76, 0.22];
-        const at = (part, lift) => `translate(${(left + clamp(part) * room) * this.stage.clientWidth}px, ${(deep - lift * (deep - 0.16)) * innerHeight}px)`;
+        const at = (part, lift) => `translate(${(0.5 + clamp(part) * 0.18) * this.stage.clientWidth}px, ${(0.46 - lift * 0.3) * innerHeight}px)`;
         style.setProperty("--light", smooth(height, -0.15, 0.1).toFixed(3));
         this.el.querySelector(".hw-ys__sun").style.transform = at(sun, height);
         const disc = this.el.querySelector(".hw-ys__moon");

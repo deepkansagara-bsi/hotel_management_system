@@ -28,6 +28,7 @@
     > section { padding-top: 20px; }
     > section + section { margin-top: 20px; border-top: 1px solid var(--hms-border); }
 }
+.o_hms_waiting_here { margin-inline: -10px; padding-top: 10px !important; ul { margin: 0; padding: 0; list-style: none; } img { display: none; } .o_hms_wait_mark .fa { position: static; width: 30px; height: 30px; box-shadow: none; font-size: .86rem; } + section { margin-top: 10px !important; } }
 .o_hms_place { margin: 4px 0 0; color: var(--hms-on-night-muted); }
 @keyframes o_hms_panel_in { from { transform: translateX(40px); opacity: 0; } }
 

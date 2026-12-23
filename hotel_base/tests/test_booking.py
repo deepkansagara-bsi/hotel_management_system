@@ -226,6 +226,10 @@ class TestBooking(TransactionCase):
         self.assertEqual(dialog.price_unit, 20)
         dialog.save().action_add()
         self.assertEqual(booking.amount_total, 20)
+        for wrong in ({'quantity': 0}, {'price_unit': -5}):
+            with self.assertRaises(UserError):
+                self.env['hotel.add.service.wizard'].create(
+                    {'booking_id': booking.id, 'product_id': self.service.id, **wrong}).action_add()
 
     def test_suggested_payment_includes_taxes(self):
         tax = self.env['account.tax'].create({'name': 'Test 10%', 'amount': 10, 'company_id': self.company.id})
@@ -297,6 +301,49 @@ class TestBooking(TransactionCase):
         self.assertEqual(booking.amount_paid, 200)
         self.assertEqual(booking.amount_to_pay, 0)
 
+    def test_no_cent_left_over_with_taxes(self):
+        self.deluxe.product_id.list_price = 137.7
+        tax = self.env['account.tax'].create({'name': 'Test 15%', 'amount': 15, 'company_id': self.company.id})
+        (self.deluxe.product_id | self.service).taxes_id = tax
+        self.service.list_price = 40
+        for bill_to, guest_pays in ((self.env['res.partner'], 362.71), (self.corporate, 46.0)):
+            booking = self._in_house(nights=2, booking_vals={'bill_to_partner_id': bill_to.id})
+            self.env['hotel.add.service.wizard'].create({'booking_id': booking.id, 'product_id': self.service.id}).action_add()
+            self.assertEqual(booking.amount_stay, 362.71)
+            self.assertAlmostEqual(self._pay_and_check_out(booking), guest_pays)
+            own = booking.folio_id.invoice_ids.filtered(lambda move: move.partner_id == self.guest)
+            self.assertTrue(own.currency_id.is_zero(own.amount_residual))
+            self.assertTrue(own.currency_id.is_zero(booking.amount_to_pay))
+            booking.line_ids.room_id.housekeeping_state = 'clean'
+
+    def test_refund_only_what_was_paid_too_much(self):
+        booking = self._book(self._at(30, 14), self._at(32, 12))  # a 200 stay
+        booking._hotel_register_payment(50, self.journal)
+        with self.assertRaises(UserError):
+            booking._hotel_register_payment(-5, self.journal)
+        booking.action_cancel()
+        with self.assertRaises(UserError):
+            booking._hotel_register_payment(-60, self.journal)
+        booking._hotel_register_payment(-50, self.journal)
+        self.assertEqual(booking.amount_paid, 0)
+
+    def test_agreed_price_that_does_not_divide(self):
+        booking = self._book(self._at(0, 14), self._at(3, 12), confirm=False)
+        booking.line_ids.price_total = 100
+        booking.action_confirm()
+        booking.line_ids._hotel_post_nights(self.today + timedelta(days=3))
+        self.assertEqual(booking.folio_id.amount_untaxed, 100)
+
+    def test_day_close_lists_who_is_still_there(self):
+        booking = self._in_house(nights=2)
+
+        def in_house():
+            return self.env['report.hotel_base.report_night_audit']._get_report_values(
+                [], {'audit_date': fields.Date.to_string(self.today)})['in_house']
+        self.assertIn(booking, in_house())
+        self._pay_and_check_out(booking)
+        self.assertNotIn(booking, in_house(), "Left early: not in the house tonight")
+
     def test_blacklisted_guest_needs_a_managers_override(self):
         self.guest.write({'hotel_is_blacklisted': True, 'hotel_blacklist_reason': 'Damage'})
         booking = self._book(self._at(0, 14), room=self.room_1, confirm=False)
@@ -332,6 +379,11 @@ class TestBooking(TransactionCase):
         with self.assertRaises(AccessError):
             booking.deposit_payment_ids.with_user(receptionist).write({'memo': 'edited'})
 
+    def test_night_audit_is_for_managers(self):
+        receptionist = new_test_user(self.env, 'desk_audit', groups='hotel_base.group_hotel_receptionist')
+        with self.assertRaises(AccessError):
+            self.env['hotel.booking'].with_user(receptionist).action_run_night_audit()
+
     def test_manager_edits_hotel_settings_only(self):
         manager = new_test_user(self.env, 'mgr_settings', groups='hotel_base.group_hotel_manager')
         receptionist = new_test_user(self.env, 'desk_settings', groups='hotel_base.group_hotel_receptionist')
@@ -350,6 +402,33 @@ class TestBooking(TransactionCase):
         booking.action_mark_no_show()
         self.assertEqual(booking.state, 'no_show')
         self.assertEqual(booking.folio_id.invoice_ids.amount_total, 100, "50% of a 200 stay")
+        with self.assertRaises(UserError, msg="Not before the arrival date"):
+            self._book(self._at(3, 14), self._at(4, 12)).action_mark_no_show()
+
+    def test_no_show_not_before_the_arrival_day(self):
+        booking = self._book(self._at(1, 14), room=self.room_1)
+        with self.assertRaises(UserError):
+            booking.action_mark_no_show()
+
+    def test_check_in_waits_until_the_room_is_left(self):
+        overdue = self._in_house()
+        arrival = self._book(self._at(3, 14), room=self.room_2)
+        line = arrival.line_ids
+        line.write({'check_in': self._at(0, 14), 'check_out': self._at(1, 12)})
+        line.room_id = False
+        overdue.line_ids.write({'check_in': self._at(-2, 14), 'check_out': self._at(-1, 12)})
+        line.room_id = self.room_1
+        self.guest.hotel_id_number = 'ID-1'
+        self.assertIn("has not left", arrival.next_step)
+        with self.assertRaises(ValidationError):
+            arrival.action_check_in()
+
+    def test_one_room_once_in_a_booking(self):
+        stay = {'room_type_id': self.deluxe.id, 'room_id': self.room_1.id,
+                'check_in': self._at(5, 14), 'check_out': self._at(6, 12)}
+        with self.assertRaises(ValidationError):
+            self.env['hotel.booking'].create({
+                'partner_id': self.guest.id, 'line_ids': [Command.create(dict(stay)), Command.create(dict(stay))]})
 
     # ------------------------------------------------------------------
     # Room move and stay change

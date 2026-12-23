@@ -117,11 +117,6 @@
 @keyframes o_hms_channel_blink {
     to { opacity: .35; }
 }
-@media (prefers-reduced-motion: reduce) {
-    .o_hms_channel_alarm .fa {
-        animation: none;
-    }
-}
 
 // Form: banners that carry a status colour, and the feed addresses
 .o_hms_channel_banner {

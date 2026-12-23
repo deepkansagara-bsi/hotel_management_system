@@ -98,7 +98,7 @@
 
             <div t-if="state.receipt" class="o_hkp_receipt" role="status">
                 <i class="fa fa-check-circle"/>
-                <span t-esc="state.receipt.text"/>
+                <span><t t-esc="state.receipt.text"/><t t-if="state.offline"> No signal yet: it is sent later.</t></span>
                 <button t-if="state.receipt.token" type="button" t-on-click="undoSale">Undo</button>
             </div>
 

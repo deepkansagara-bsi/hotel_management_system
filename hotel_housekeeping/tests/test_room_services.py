@@ -78,3 +78,30 @@ class TestRoomServices(TransactionCase):
         report.with_context(hotel_match_id=find.id).action_hotel_match()
         self.assertEqual((find.state, report.active), ('told', False))
         self.assertIn('blue frame', find.guest_report)
+
+    def test_housekeepers_only_take_the_steps_of_a_request(self):
+        request = self.booking._hotel_request_submit(self.env.ref('hotel_base.request_type_towels').id)
+        mine = request.with_user(self.housekeeper)
+        with self.assertRaises(AccessError):
+            mine.write({'price_unit': 100})
+        mine.action_accept()
+        mine.action_done()
+        self.assertEqual((request.state, request.user_id), ('done', self.housekeeper))
+
+    def test_repair_and_request_follow_each_other(self):
+        request = self.booking._hotel_request_submit(self.env.ref('hotel_base.request_type_broken').id, note='Tap drips')
+        repair = request.maintenance_request_id
+        request.action_done()
+        self.assertTrue(repair.done)
+        request.action_reopen()
+        self.assertFalse(repair.done)
+        other = self.env['hotel.room'].create({'name': 'MBT2', 'room_type_id': self.room_type.id})
+        self.booking.line_ids.room_id = other
+        self.assertEqual(request.room_id, self.room, "the repair stays where it is")
+        repair.archive = True
+        self.assertEqual(request.state, 'cancelled')
+
+    def test_email_of_a_find_without_a_stay(self):
+        item = self.env['hotel.lost.item'].create({'name': 'Umbrella'})
+        body = self.env.ref('hotel_base.mail_template_hotel_lost_found')._render_field('body_html', item.ids)
+        self.assertIn('Umbrella', body[item.id])

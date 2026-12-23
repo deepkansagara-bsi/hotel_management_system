@@ -76,13 +76,13 @@
             <t t-set="hw_overlay" t-value="True"/>
         </xpath>
         <xpath expr="//div[@id='wrap']" position="attributes">
-            <attribute name="class">hw hw-lost</attribute>
+            <attribute name="class">hw hw-404</attribute>
         </xpath>
         <xpath expr="//section[hasclass('s_text_image')]" position="replace">
-            <section class="hw-lost__body">
-                <img t-att-src="website.hotel_picture('hotel-dusk')" alt="" class="hw-lost__picture"/>
+            <section class="hw-404__body">
+                <img t-att-src="website.hotel_picture('hotel-dusk')" alt="" class="hw-404__picture"/>
                 <div class="hw-wrap">
-                    <p class="hw-lost__code" aria-hidden="true">4<img src="/hotel/lantern/7c1f0a93be5d2468.svg" alt="" width="240" height="360"/>4</p>
+                    <p class="hw-404__code" aria-hidden="true">4<img src="/hotel/lantern/7c1f0a93be5d2468.svg" alt="" width="240" height="360"/>4</p>
                     <h1>No light on this page</h1>
                     <p class="hw-lead">We can't find it. The link may be old, or the page has moved. Everything else is where you left it.</p>
                     <div class="hw-actions">
@@ -125,6 +125,45 @@
         <xpath expr="//div[@id='error_message']/h2" position="replace">
             <h2 class="container mt32">Something went wrong on our side<span>Error <t t-esc="status_code"/>: <t t-esc="status_message"/></span></h2>
             <p class="container">Please try again in a moment. If it keeps happening, call or email the hotel.</p>
+        </xpath>
+    </template>
+
+    <!-- "Send us a message" leads here: Odoo's form on the hotel's page -->
+    <template id="contactus" inherit_id="website.contactus" name="Hotel: message page">
+        <xpath expr="//div[@id='wrap']" position="before">
+            <t t-set="hw_overlay" t-value="True"/>
+        </xpath>
+        <xpath expr="//div[@id='wrap']" position="attributes">
+            <attribute name="class">hw</attribute>
+        </xpath>
+        <xpath expr="//section[hasclass('s_title')]" position="replace">
+            <t t-call="hotel_website.cover" image="website.hotel_picture('lobby')" title.translate="Write to the front desk">A booking, a late arrival, a table for dinner: ask us anything about your stay. We answer by email.</t>
+        </xpath>
+        <xpath expr="//section[hasclass('s_text_block')]/div" position="attributes">
+            <attribute name="class">hw-wrap</attribute>
+        </xpath>
+        <xpath expr="//section[hasclass('s_text_block')]" position="attributes">
+            <attribute name="class">hw-message</attribute>
+        </xpath>
+        <xpath expr="//form/../../.." position="attributes">
+            <attribute name="class">col-lg-7 hw-panel</attribute>
+        </xpath>
+        <xpath expr="//p[hasclass('lead')]" position="replace"/>
+        <xpath expr="//input[@name='name']/.." position="attributes">
+            <attribute name="class" add="col-lg-12" remove="col-lg-6" separator=" "/>
+        </xpath>
+        <xpath expr="//input[@name='company']/.." position="replace"/>
+        <xpath expr="//a[hasclass('s_website_form_send')]" position="replace" mode="inner">Send the message</xpath>
+        <xpath expr="//h5/.." position="replace">
+            <div class="col-lg-4 offset-lg-1">
+                <h2>Or talk to us</h2>
+                <dl class="hw-dl">
+                    <t t-if="res_company.phone"><dt>Phone</dt><dd><a t-attf-href="tel:{{res_company.phone}}" t-out="res_company.phone"/></dd></t>
+                    <t t-if="res_company.email"><dt>Email</dt><dd><a t-attf-href="mailto:{{res_company.email}}" t-out="res_company.email"/></dd></t>
+                </dl>
+                <p class="hw-muted mt-4">About a booking you already have? Its own page answers most things at once.</p>
+                <div class="hw-actions mt-0"><a href="/my-booking" class="hw-link">Find my booking</a><a href="/your-stay#answers" class="hw-link">Good to know</a></div>
+            </div>
         </xpath>
     </template>
 

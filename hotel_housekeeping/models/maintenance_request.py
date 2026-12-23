@@ -35,10 +35,18 @@ class MaintenanceRequest(models.Model):
         if BLOCK_FIELDS & vals.keys():
             self._hotel_sync_block()
         if 'stage_id' in vals and (repaired := self.filtered('done')):
-            # The guest who reported it sees "Done" on the phone. sudo: technicians have no rights on requests
-            self.env['hotel.request'].sudo().search([
-                ('maintenance_request_id', 'in', repaired.ids), ('state', 'in', OPEN_STATES)]).action_done()
+            repaired._hotel_guest_requests().action_done()  # the guest who reported it sees "Done" on the phone
+        if vals.get('archive') and (dropped := self._hotel_guest_requests()):
+            dropped.action_cancel()
+            for request in dropped:
+                request._hotel_live_note(
+                    'request', self.env._("Repair cancelled: tell the guest"), 'warning', 'hotel_base.group_hotel_receptionist')
         return res
+
+    def _hotel_guest_requests(self):
+        """The open requests of guests these repairs were made from. sudo: technicians have no rights on requests."""
+        return self.env['hotel.request'].sudo().search([
+            ('maintenance_request_id', 'in', self.ids), ('state', 'in', OPEN_STATES)])
 
     def _hotel_sync_block(self):
         """Keep one open-ended out-of-order block while the room must stay blocked; release it otherwise."""

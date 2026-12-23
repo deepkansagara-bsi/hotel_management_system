@@ -60,6 +60,16 @@ class TestStayPage(HttpCase):
     def _offers(self, booking):
         return {offer['key'].split('-')[0]: offer for offer in booking._website_offers()}
 
+    def test_bill_adds_up_to_what_is_charged(self):
+        self.company.tax_calculation_rounding_method = 'round_globally'
+        self.small.product_id.list_price = 131.22  # a night is 150.903 with tax: two are 301.81, not 2 x 150.90
+        booking = self._in_house()
+        bill = booking._website_bill()
+        self.assertAlmostEqual(bill['due'], booking._hotel_amount_to_pay())
+        self.assertAlmostEqual(sum(row['amount'] for _day, rows in bill['days'] for row in rows), bill['due'])
+        self.env['sale.order.line'].create(booking.line_ids._hotel_checkout_vals(fields.Datetime.now()))
+        self.assertAlmostEqual(booking._hotel_amount_to_pay(), bill['due'], msg="Nothing is asked twice once the nights are posted")
+
     def test_upgrade_price_and_undo(self):
         booking = self._booking()
         self.assertEqual(booking._hotel_amount_to_pay(), 345)
@@ -85,11 +95,14 @@ class TestStayPage(HttpCase):
         self.assertEqual(booking.line_ids.room_type_id, self.small)
 
     def test_hours_follow_the_neighbours(self):
+        self.small.cleaning_buffer_minutes = 120
         booking = self._booking()
         self.assertEqual(self._offers(booking)['late']['to'], '16:00')
         self._booking(first=3, room='S1')
         self._booking(first=3, room='S2')
-        self.assertNotIn('late', self._offers(booking), "The next guest needs the room at 14:00, and no other is free")
+        self.assertEqual(self._offers(booking)['late']['to'], '13:00', "The next guest comes at 14:00 and the room is cleaned first")
+        self.small.cleaning_buffer_minutes = 120
+        self.assertNotIn('late', self._offers(booking))
 
     def test_early_is_charged_once(self):
         booking = self._booking()
@@ -132,6 +145,19 @@ class TestStayPage(HttpCase):
         booking.bill_to_partner_id = self.env['res.partner'].create({'name': 'Payer', 'is_company': True})
         self.assertFalse(booking._website_change_rules()[0])
         self.assertNotIn('upgrade', self._offers(booking))
+
+    def test_company_room_is_shown_as_paid_by_them(self):
+        booking = self._booking()
+        booking.bill_to_partner_id = self.env['res.partner'].create({'name': 'Payer', 'is_company': True})
+        bill = booking._website_bill()
+        self.assertEqual((bill['company'], bill['due']), (bill['total'], 0))
+
+    def test_two_rooms_for_two_nights_are_two_nights(self):
+        booking = self._booking(nights=2)
+        line = booking.line_ids
+        booking.line_ids = [Command.create({'room_type_id': self.big.id, 'adults': 2, 'room_id': self.big.room_ids.id,
+                                            'check_in': line.check_in, 'check_out': line.check_out})]
+        self.assertEqual(booking._website_open_rows()[0][0], "Small, Big, 2 nights")
 
     def test_checkout_only_when_paid(self):
         booking = self._in_house()

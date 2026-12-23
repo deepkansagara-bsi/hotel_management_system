@@ -1,7 +1,10 @@
 from datetime import date, datetime
 
+from psycopg2 import IntegrityError
+
 from odoo.fields import Command
 from odoo.tests import TransactionCase, tagged
+from odoo.tools import mute_logger
 
 
 @tagged('post_install', '-at_install')
@@ -92,3 +95,34 @@ class TestSetupRates(TransactionCase):
         self.assertEqual(self.env['hotel.room']._get_available_rooms(self.room_type, start, end), self.rooms[1])
         later = self.room_type._get_availability(datetime(2030, 2, 5, 14), datetime(2030, 2, 6, 12))
         self.assertEqual(later[self.room_type.id], 2)
+
+    def test_amenity_cards_read_the_icon(self):
+        # The cards draw record.icon: a kanban only knows the fields its arch names.
+        self.assertIn('name="icon"', self.env['hotel.amenity'].get_view(view_type='kanban')['arch'])
+
+    def test_wrong_settings_are_refused(self):
+        for values in ({'hotel_checkin_time': 30}, {'hotel_checkout_time': -1}, {'hotel_lost_keep_days': -1}):
+            with self.assertRaises(IntegrityError), mute_logger('odoo.sql_db'), self.env.cr.savepoint():
+                self.env.company.write(values)
+                self.env.flush_all()
+        for values in ({'penalty_value': -1}, {'penalty_type': 'percent', 'penalty_value': 300}, {'free_cancel_days': -2}):
+            with self.assertRaises(IntegrityError), mute_logger('odoo.sql_db'), self.env.cr.savepoint():
+                self.env['hotel.cancel.policy'].create({'name': 'Wrong', **values})
+                self.env.flush_all()
+
+    def test_room_with_bookings_is_not_deleted(self):
+        room = self.rooms[0]
+        self.env['hotel.booking'].create({
+            'partner_id': self.env['res.partner'].create({'name': 'Stays'}).id,
+            'line_ids': [Command.create({'room_type_id': self.room_type.id, 'room_id': room.id,
+                                         'check_in': datetime(2030, 6, 3, 14), 'check_out': datetime(2030, 6, 4, 12)})]})
+        with self.assertRaises(IntegrityError), mute_logger('odoo.sql_db'), self.env.cr.savepoint():
+            room.unlink()
+
+    def test_floors_belong_to_their_hotel(self):
+        other = self.env['res.company'].create({'name': 'Second Hotel'})
+        floor = self.env['hotel.floor'].create({'name': 'Theirs', 'company_id': other.id})
+        manager = self.env['res.users'].create({
+            'name': 'M', 'login': 'floor_manager',
+            'group_ids': [Command.link(self.env.ref('hotel_base.group_hotel_manager').id)]})
+        self.assertNotIn(floor, self.env['hotel.floor'].with_user(manager).search([]))

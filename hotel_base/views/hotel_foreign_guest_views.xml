@@ -6,7 +6,7 @@
         <field name="model">hotel.foreign.guest</field>
         <field name="arch" type="xml">
             <list string="Foreign Guests" create="0" default_order="due" expand="1"
-                  decoration-danger="urgency == '1_overdue'" decoration-warning="urgency == '2_soon'" decoration-muted="urgency == '4_done'">
+                  decoration-muted="urgency == '4_done'">
                 <header>
                     <button name="action_print_register" type="object" string="Print" icon="fa-print" display="always"/>
                     <button name="action_export_csv" type="object" string="CSV" icon="fa-download" display="always"/>
@@ -42,34 +42,53 @@
                     <field name="state" widget="statusbar"/>
                 </header>
                 <sheet>
-                    <div class="oe_title">
-                        <label for="partner_id"/>
-                        <h1><field name="partner_id" options="{'no_create': True}"/></h1>
+                    <field name="urgency" invisible="1"/>
+                    <div class="o_hms_hero">
+                        <div class="o_hms_hero_body">
+                            <field name="guest_lantern" widget="hotel_lantern"/>
+                            <div class="o_hms_hero_who">
+                                <div class="o_hms_hero_ref"><field name="booking_id"/></div>
+                                <h1><field name="partner_id"/></h1>
+                                <div class="o_hms_hero_facts">
+                                    <span invisible="not nationality_id"><i class="fa fa-globe me-1" title="Nationality"/><field name="nationality_id" readonly="1" options="{'no_open': True}"/></span>
+                                    <span invisible="not room_names"><i class="fa fa-key me-1" title="Room"/><field name="room_names"/></span>
+                                    <span><i class="fa fa-calendar me-1" title="Stay"/><field name="arrived_on" options="{'show_time': False}"/> to <field name="departure" options="{'show_time': False}"/></span>
+                                </div>
+                            </div>
+                            <div class="o_hms_hero_money">
+                                <span invisible="state == 'submitted'">Register by</span>
+                                <strong class="o_hms_hero_link" invisible="state == 'submitted'"><field name="due" options="{'show_seconds': False}"/></strong>
+                                <div invisible="urgency != '1_overdue'"><i class="fa fa-clock-o me-1"/>The time has passed</div>
+                                <span invisible="state != 'submitted'">Submitted</span>
+                                <strong class="o_hms_hero_link" invisible="state != 'submitted'"><field name="submitted_on" options="{'show_seconds': False}"/></strong>
+                            </div>
+                        </div>
+                        <div class="o_hms_next_step mb-0" invisible="state == 'submitted'">
+                            <strong>Next</strong>
+                            <span invisible="state != 'incomplete'">Fill in what is missing below.</span>
+                            <span invisible="state != 'ready'">Copy it into the portal, then write down the reference and press Typed into the Portal.</span>
+                        </div>
                     </div>
-                    <div class="alert alert-warning" role="alert" invisible="not missing">
-                        <i class="fa fa-pencil me-1" title="Missing"/><strong>Still missing:</strong>
-                        <field name="missing" class="d-inline ms-1"/>
+                    <div class="o_hms_todo">
+                        <div invisible="not missing">
+                            <i class="fa fa-pencil" title="Missing"/><span>Still missing</span>
+                            <span class="o_hms_muted"><field name="missing"/></span>
+                        </div>
                     </div>
-                    <div class="alert alert-danger" role="alert" invisible="urgency != '1_overdue'">
-                        <i class="fa fa-clock-o me-1" title="Overdue"/>The time to register this guest has passed. Submit it now.
+                    <div class="o_hms_fields" invisible="state == 'incomplete'">
+                        <div>
+                            <label for="submitted_ref"/>
+                            <field name="submitted_ref" readonly="state == 'submitted'" placeholder="From the portal, after typing it in"/>
+                        </div>
+                        <div invisible="not submitted_by">
+                            <label for="submitted_by"/>
+                            <field name="submitted_by" widget="many2one_avatar_user"/>
+                        </div>
                     </div>
-                    <group>
-                        <group>
-                            <field name="booking_id"/>
-                            <field name="room_names"/>
-                            <field name="arrived_on"/>
-                            <field name="departure"/>
-                        </group>
-                        <group>
-                            <field name="due" invisible="state == 'submitted'"/>
-                            <field name="submitted_ref" readonly="state == 'submitted'" placeholder="From the portal, after typing it in"
-                                   invisible="state == 'incomplete'"/>
-                            <field name="submitted_on" invisible="not submitted_on"/>
-                            <field name="submitted_by" invisible="not submitted_on" widget="many2one_avatar_user"/>
-                            <field name="urgency" invisible="1"/>
-                        </group>
-                    </group>
                     <notebook>
+                        <page string="Copy for the Portal" name="sheet" invisible="state == 'incomplete'">
+                            <field name="sheet" widget="hotel_copy_sheet" nolabel="1" readonly="1"/>
+                        </page>
                         <page string="Details" name="details">
                             <group>
                                 <group string="Guest">
@@ -100,9 +119,6 @@
                                     <field name="next_destination" readonly="state == 'submitted'"/>
                                 </group>
                             </group>
-                        </page>
-                        <page string="Copy for the Portal" name="sheet">
-                            <field name="sheet" widget="hotel_copy_sheet" nolabel="1" readonly="1"/>
                         </page>
                     </notebook>
                 </sheet>

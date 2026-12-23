@@ -59,8 +59,8 @@ class HotelCompanion(HotelPortal):
         links, in_house = booking._hotel_guest_links(), stage in ('house', 'leaving')
         mode, why = booking._website_change_rules()
         change = booking._website_change(_day(params.get('first')), _day(params.get('last'))) if params.get('last') and mode else {}
-        kept = [{**taken, 'can_undo': booking._website_can_undo(taken)} for taken in booking.offers_taken or []]
-        Lost = request.env.get('hotel.lost.item')
+        # In house what was taken is on the bill
+        kept = [{**taken, 'can_undo': booking._website_can_undo(taken)} for taken in booking.offers_taken or [] if stage == 'ahead']
         says = request.session.get('hotel_says') or {}
         if says.get('booking') == booking.id:
             del request.session['hotel_says']
@@ -75,6 +75,7 @@ class HotelCompanion(HotelPortal):
             'checkin_open': booking._hotel_online_checkin_open(), 'checkin_opens': booking._website_checkin_opens(),
             'room_ready': booking.state == 'confirmed' and booking.check_in <= now and booking.line_ids.room_id
             and all(state in ('clean', 'inspected') for state in booking.line_ids.room_id.mapped('housekeeping_state')),
+            'overdue': stage == 'leaving' and booking._website_days_to(booking.check_out) < 0,
             'late': stage == 'leaving' and now > booking.check_out, 'late_price': booking._website_late_price() if in_house else 0,
             'offers': booking._website_offers(), 'kept': kept,
             'bill': booking._website_bill(self._leaving_at(booking)), 'outlets': booking._hotel_open_outlets() if in_house else [],
@@ -82,11 +83,13 @@ class HotelCompanion(HotelPortal):
             'preview': booking._website_cancel_preview() if booking.state == 'confirmed' else {},
             'links': links, 'wifi_code': self._wifi_code(company) if in_house and company.hotel_wifi_name else '',
             'companions': booking.guest_ids.mapped('name'),
-            'invoices': booking.folio_id.invoice_ids.filtered(
-                lambda move: move.state == 'posted' and move.partner_id == booking.partner_id),
-            'requests': booking._hotel_request_page() if in_house and hasattr(booking, '_hotel_request_page') else {},
+            'invoices': booking._hotel_guest_invoices(),
+            'requests': booking._hotel_request_page() if in_house else {},
             'requests_url': f'/my/bookings/{booking.id}/requests/{token}',
-            'can_report': stage in ('leaving', 'after') and hasattr(Lost, '_hotel_report_lost'),
+            'can_report': stage in ('leaving', 'after'),
+            # What was reported here, and what the hotel wrote to the guest about
+            'lost': request.env['hotel.lost.item'].sudo().search([
+                ('booking_id', '=', booking.id), ('state', 'in', ('reported', 'told', 'returned', 'sent'))]),
             'says': says if says.get('booking') == booking.id else {},
         }
 

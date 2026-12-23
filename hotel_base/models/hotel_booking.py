@@ -5,7 +5,7 @@ from urllib.parse import urlencode
 from pytz import UTC
 
 from odoo import Command, api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 from odoo.fields import Domain
 from odoo.tools import format_amount, format_date, format_datetime, hmac, html2plaintext
 from odoo.tools.translate import LazyTranslate
@@ -226,9 +226,20 @@ class HotelBooking(models.Model):
     def _compute_amount_guest_due(self):
         """The guest's share of the balance: room charges belong to the bill-to company, if any."""
         for booking in self:
-            company_share = sum(booking.folio_id.order_line.filtered('hotel_booking_line_id').mapped(
-                'price_total')) if booking.bill_to_partner_id else 0.0
-            booking.amount_guest_due = booking.amount_due - company_share
+            due = booking.amount_due
+            if booking.bill_to_partner_id:  # the folio's part of it is what the guest's own invoice will say
+                due += booking._hotel_lines_total(booking.folio_id.order_line.filtered(
+                    lambda line: not line.display_type and not line.hotel_booking_line_id)) - booking.folio_id.amount_total
+            booking.amount_guest_due = booking.currency_id.round(due)
+
+    def _hotel_lines_total(self, lines):
+        """Folio ``lines`` with their taxes, rounded together as the folio and the invoice round them. Adding up each
+        line's own rounded total can be a cent off."""
+        AccountTax = self.env['account.tax']
+        base_lines = [line._prepare_base_line_for_taxes_computation() for line in lines]
+        AccountTax._add_tax_details_in_base_lines(base_lines, self.company_id)
+        AccountTax._round_base_lines_tax_details(base_lines, self.company_id)
+        return AccountTax._get_tax_totals_summary(base_lines, self.currency_id, self.company_id)['total_amount_currency']
 
     @api.depends('state', 'amount_guest_due', 'line_ids.price_total')
     def _compute_amount_to_pay(self):
@@ -251,9 +262,18 @@ class HotelBooking(models.Model):
     def _hotel_unposted_total(self):
         """Charges of the stay that are agreed but not on the folio yet, taxes included."""
         self.ensure_one()
-        posted = sum(self.folio_id.order_line.filtered(
-            lambda line: line.product_id.hotel_product_type in ('room_night', 'day_use')).mapped('price_total'))
-        return max(sum(line._hotel_price_taxed() for line in self.line_ids) - posted, 0.0)
+        total = 0.0
+        for line in self.line_ids:
+            posted = self.folio_id.order_line.filtered(
+                lambda sol: sol.hotel_booking_line_id == line and sol.product_id.hotel_product_type in ('room_night', 'day_use'))
+            # Compared before taxes, night by night: the folio rounds each posted night, which must not leave a cent open
+            if len(posted) >= (line.nights or 1):
+                continue
+            billed = sum(sol.price_unit * sol.product_uom_qty for sol in posted)
+            if billed:
+                billed = self._hotel_taxed(line.room_type_id.product_id, billed)
+            total += max(line._hotel_price_taxed() - billed, 0.0)
+        return total
 
     def _hotel_amount_to_pay(self):
         """What the guest still has to pay for the whole stay. Negative on a closed booking: a refund is due."""
@@ -346,6 +366,7 @@ class HotelBooking(models.Model):
             if fields.Datetime.context_timestamp(self, booking.check_in).date() > today:
                 raise UserError(self.env._(
                     "%(booking)s arrives later. Change the dates to check in early.", booking=booking.name))
+        self.line_ids._check_room_vacated()
         self.write({'state': 'checked_in'})
         self._hotel_tell_desk('check_in', self.env._("Checked in"))
         now = fields.Datetime.now()
@@ -389,6 +410,11 @@ class HotelBooking(models.Model):
 
     def action_mark_no_show(self):
         self._hotel_check_state('confirmed')
+        today = fields.Date.context_today(self)
+        if early := self.filtered(lambda b: fields.Datetime.context_timestamp(b._hotel_tz(), b.check_in).date() > today):
+            raise UserError(self.env._(
+                "%(booking)s arrives later: it cannot be a no-show yet. Cancel it if the guest is not coming.",
+                booking=early[0].name))
         for booking in self:
             booking._hotel_close(booking._hotel_penalty(no_show=True), self.env._("No-show charge"))
         self.write({'state': 'no_show', 'closed_on': fields.Datetime.now()})
@@ -515,7 +541,16 @@ class HotelBooking(models.Model):
         self.ensure_one()
         if self.currency_id.is_zero(amount):
             raise UserError(self.env._("Enter a payment amount."))
-        if self.currency_id.compare_amounts(amount, self.amount_to_pay) > 0:
+        if amount < 0:
+            # Only money paid above what the whole stay costs the guest goes back to them
+            owed = self.amount_guest_due
+            if self.state not in ('checked_out', 'cancelled', 'no_show') and not self.bill_to_partner_id:
+                owed += self._hotel_unposted_total()
+            if self.currency_id.compare_amounts(-amount, max(-owed, 0.0)) > 0:
+                raise UserError(self.env._(
+                    "%(amount)s is more than can be refunded (%(most)s). Enter at most that.",
+                    amount=self._hotel_money(-amount), most=self._hotel_money(max(-owed, 0.0))))
+        elif self.currency_id.compare_amounts(amount, self.amount_to_pay) > 0:
             raise UserError(self.env._(
                 "%(amount)s is more than the guest owes (%(due)s). Enter at most the amount due.",
                 amount=format_amount(self.env, amount, self.currency_id),
@@ -558,6 +593,9 @@ class HotelBooking(models.Model):
 
     @api.model
     def action_run_night_audit(self):
+        # The menu is the managers' only; a direct call must be refused as well
+        if not self.env.su and not self.env.user.has_group('hotel_base.group_hotel_manager'):
+            raise AccessError(self.env._("Only a hotel manager can run the night audit."))
         audit_date = fields.Date.context_today(self)
         self._hotel_night_audit(audit_date)
         return self.env.ref('hotel_base.action_report_night_audit').report_action(
@@ -638,13 +676,14 @@ class HotelBooking(models.Model):
         return self.state == 'confirmed' and fields.Date.context_today(booking) >= (
             arrival - timedelta(days=self.company_id.hotel_online_checkin_days))
 
+    def _hotel_guest_invoices(self):
+        """The posted invoices made out to the guest, not those of a company that pays."""
+        self.ensure_one()
+        return self.folio_id.invoice_ids.filtered(lambda move: move.state == 'posted' and move.partner_id == self.partner_id)
+
     def _hotel_message_attachments(self, key):
         """[(file name, content)] to attach to a guest message: the thank-you carries the guest's own invoices."""
-        self.ensure_one()
-        if key != 'thankyou':
-            return []
-        invoices = self.folio_id.invoice_ids.filtered(
-            lambda move: move.state == 'posted' and move.partner_id == self.partner_id)
+        invoices = self._hotel_guest_invoices() if key == 'thankyou' else ()
         return [(f"{invoice.name.replace('/', '-')}.pdf",
                  self.env['ir.actions.report'].sudo()._render_qweb_pdf('account.account_invoices', invoice.ids)[0])
                 for invoice in invoices]
@@ -660,7 +699,8 @@ class HotelBooking(models.Model):
             if template in booking.sent_template_ids:
                 continue
             booking.sent_template_ids = [Command.link(template.id)]
-            booking.message_post_with_source(template, subtype_xmlid='mail.mt_comment', attachment_ids=[
+            # A guest who books, cancels or checks out online is the author of their own message: it must still reach them.
+            booking.message_post_with_source(template, subtype_xmlid='mail.mt_comment', notify_author_mention=True, attachment_ids=[
                 Command.create({'name': name, 'raw': raw, 'res_model': 'mail.compose.message'})
                 for name, raw in booking._hotel_message_attachments(key)])
 
@@ -726,19 +766,23 @@ class HotelBooking(models.Model):
         rooms = ", ".join(self.line_ids.room_id.mapped('name'))
         moments = [{'at': self.check_in, 'key': 'arrival', 'icon': 'fa-key', 'label': _("Check-in"), 'detail': rooms and _("Room %s", rooms)},
                    {'at': self.check_out, 'key': 'departure', 'icon': 'fa-sign-out', 'label': _("Check-out"), 'detail': ''}]
-        # Services put on the bill during the stay, at that minute; what was added together is one moment
-        services = self.folio_id.order_line.filtered(
-            lambda line: line.product_id.hotel_product_type == 'service' and self.check_in < line.create_date < self.check_out)
-        for minute, lines in services.grouped(lambda line: line.create_date.replace(second=0, microsecond=0)).items():
-            moments.append({'at': minute, 'key': f'service-{lines[0].id}', 'icon': 'fa-plus', 'label': lines[0].product_id.name,
-                            'detail': _("and %s more", len(lines) - 1) if len(lines) > 1 else ''})
         # Requests with a time of their own, those still open and those of the last day: the ribbon stays readable
         yesterday = fields.Datetime.now() - timedelta(days=1)
         requests = self.request_ids.filtered(lambda request: request.state != 'cancelled' and (
             request.wanted_at or request.state in OPEN_STATES or request.done_on > yesterday))
         moments += [{'at': request.wanted_at or request.create_date, 'key': f'request-{request.id}', 'icon': request.type_id.icon,
                      'label': request._hotel_label(), 'detail': ''} for request in requests]
+        # Services put on the bill during the stay, at that minute; what was added together is one moment
+        services = self._hotel_service_lines() - requests.folio_line_id
+        for minute, lines in services.grouped(lambda line: line.create_date.replace(second=0, microsecond=0)).items():
+            moments.append({'at': minute, 'key': f'service-{lines[0].id}', 'icon': 'fa-plus', 'label': lines[0].product_id.name,
+                            'detail': _("and %s more", len(lines) - 1) if len(lines) > 1 else ''})
         return moments
+
+    def _hotel_service_lines(self):
+        """Folio lines pinned on the ribbon at the minute they were added. Extension point: a module that pins one better drops it."""
+        return self.folio_id.order_line.filtered(
+            lambda line: line.product_id.hotel_product_type == 'service' and self.check_in < line.create_date < self.check_out)
 
     def _hotel_sky_story(self):
         """Data of the sky ribbon for this stay."""
@@ -805,6 +849,8 @@ class HotelBooking(models.Model):
             rooms = ", ".join(self.room_ids.mapped('name'))
             return _("Arrives tomorrow, room %s is set aside.", rooms) if (arrival - today).days == 1 else _(
                 "Arrives in %(days)s days, room %(rooms)s is set aside.", days=(arrival - today).days, rooms=rooms)
+        if taken := self.room_ids.filtered(lambda room: room.occupancy_state in ('occupied', 'departing')):
+            return _("The last guest has not left room %s yet.", ", ".join(taken.mapped('name')))
         if waiting := self.room_ids.filtered(lambda room: room.housekeeping_state in ('dirty', 'cleaning')):
             return _("Room %s is not clean yet.", ", ".join(waiting.mapped('name')))
         return _("Everything is ready: check the guest in.")
@@ -831,18 +877,24 @@ class HotelBooking(models.Model):
 
         def rooms(records):
             return ", ".join(records.mapped('name'))
-        items = [item(
-            booking, 'late', 'warning', 'fa-sign-out', _("%s not left yet", rooms(booking.line_ids.room_id)),
-            " · ".join(filter(None, [booking.partner_id.name, booking.amount_guest_due > 0 and _(
-                "%s to pay", booking._hotel_money(booking.amount_guest_due))])),
-            booking.check_out, {'method': 'action_check_out', 'label': _("Check out")})
-            for booking in self.search([('state', '=', 'checked_in'), ('check_out', '<', now)])]
-        for booking in self.search([('state', '=', 'confirmed'), ('check_in', '<', midnight), ('check_out', '>', now)]):
+        arrivals = self.search([('state', '=', 'confirmed'), ('check_in', '<', midnight), ('check_out', '>', now)], order='check_in')
+        items = []
+        for booking in self.search([('state', '=', 'checked_in'), ('check_out', '<', now)]):
+            next_guest = arrivals.filtered(lambda arrival: arrival.line_ids.room_id & booking.line_ids.room_id)[:1]
+            items.append(item(
+                booking, 'late', 'danger' if next_guest else 'warning', 'fa-sign-out', _("%s not left yet", rooms(booking.line_ids.room_id)),
+                " · ".join(filter(None, [
+                    next_guest and _("%s needs the room", next_guest.partner_id.name), booking.partner_id.name,
+                    booking.amount_guest_due > 0 and _("%s to pay", booking._hotel_money(booking.amount_guest_due))])),
+                booking.check_out, {
+                    'method': 'action_check_out', 'label': _("Check out"), 'done': _("%s checked out", booking.partner_id.name)}))
+        for booking in arrivals:
             tone = 'warning' if booking.check_in < now + timedelta(hours=1) else 'info'
             waiting = booking.line_ids.room_id.filtered(lambda room: room.housekeeping_state in ('dirty', 'cleaning'))
             if booking.unassigned_count:
                 items.append(item(booking, 'room', tone, 'fa-key', _("No room number yet"), booking.partner_id.name, booking.check_in,
-                                  {'method': 'action_auto_assign_rooms', 'label': _("Assign")}))
+                                  {'method': 'action_auto_assign_rooms', 'label': _("Assign"),
+                                   'done': _("Room assigned to %s", booking.partner_id.name)}))
             elif waiting:
                 items.append(item(booking, 'clean', tone, 'fa-paint-brush', _("%s is not clean", rooms(waiting)),
                                   _("%s arrives", booking.partner_id.name), booking.check_in))
@@ -872,13 +924,16 @@ class HotelBooking(models.Model):
 
     def _hotel_request_page(self, room=None):
         """What template hotel_base.guest_requests and its JavaScript show, as plain JSON: the types on offer, and the open
-        and recent requests of the stay. ``room`` (hotel.room) limits it to one room of the booking (its QR card)."""
+        and recent requests of the stay. ``room`` (hotel.room) limits it to one room of the booking (its QR card);
+        a repair asked for before a room move shows on every page of the stay."""
         self.ensure_one()
         booking = self.sudo()
         now = fields.Datetime.now()
         refusal = booking._hotel_request_refusal()
         rooms = room or booking.line_ids.room_id
-        requests = booking.request_ids.filtered(lambda request: request.room_id in rooms and (
+        requests = booking.request_ids.filtered(lambda request: (
+            not room or request.room_id == room or request.room_id not in booking.line_ids.room_id
+        ) and (
             request.state in OPEN_STATES or (request.done_on or request.write_date) > now - timedelta(hours=6)))
         return {
             'message': refusal,

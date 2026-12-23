@@ -38,8 +38,8 @@ class ProductProduct(models.Model):
         return {'night': nights, 'guest_night': nights * max(guests, 1)}.get(self.hotel_charge_per, 1.0)
 
     def _hotel_moments(self, start, end, detail=''):
-        """Moments of a stay from ``start`` to ``end`` (naive UTC) this service is pinned to on the sky ribbon: every
-        morning, or once with the word that it is for every night. Times are the hotel's (timezone of the context)."""
+        """Moments of a stay from ``start`` to ``end`` (naive UTC) this service is pinned to on the sky ribbon: once,
+        with the word that it is for every morning or night. Times are the hotel's (timezone of the context)."""
         self.ensure_one()
         _, Line = self.env._, self.env['hotel.booking.line']
         first, last = Line._hotel_local_date(start), Line._hotel_local_date(end)
@@ -48,9 +48,9 @@ class ProductProduct(models.Model):
         def when(day, text):
             return f"{format_date(self.env, day, date_format='EEE d MMM')}, {text}"
         if self.hotel_moment == 'morning' and last > first:
-            days = [first + timedelta(days=offset) for offset in range(1, (last - first).days + 1)]
-            days = days if self.hotel_charge_per != 'once' else days[:1]
-            return [{**moment, 'at': min(Line._hotel_datetime(day, 8), end), 'when': when(day, _("morning"))} for day in days]
+            day = first + timedelta(days=1)
+            text = _("morning") if self.hotel_charge_per == 'once' or day == last else _("and every morning")
+            return [{**moment, 'at': min(Line._hotel_datetime(day, 8), end), 'when': when(day, text)}]
         if self.hotel_moment == 'evening' and last > first:
             text = _("evening") if self.hotel_charge_per == 'once' else _("and every night")
             return [{**moment, 'at': Line._hotel_datetime(first, 20), 'when': when(first, text)}]

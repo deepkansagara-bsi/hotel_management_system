@@ -64,6 +64,7 @@ export class HotelCheckedForm extends Interaction {
         };
     }
     start() {
+        this.el.noValidate = true; // the browser's own messages are for pages without scripts
         this.el.querySelector(".is-invalid, .hw-note--bad")?.focus();
     }
     /** Show or clear the mistake of a field. An empty field is only named when the guest wants to go on (`strict`). */

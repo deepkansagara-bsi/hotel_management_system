@@ -37,9 +37,10 @@ class HotelBookingReport(models.Model):
         return SQL("""
             SELECT row_number() OVER (ORDER BY line.id, night.day) AS id,
                    night.day::date AS date,
-                   booking.create_date::date AS booked_on,
+                   (booking.create_date AT TIME ZONE 'UTC' AT TIME ZONE hotel.tz)::date AS booked_on,
                    CASE WHEN booking.state IN ('cancelled', 'no_show')
-                        THEN COALESCE(booking.closed_on, booking.write_date)::date END AS closed_on,
+                        THEN (COALESCE(booking.closed_on, booking.write_date) AT TIME ZONE 'UTC' AT TIME ZONE hotel.tz)::date
+                   END AS closed_on,
                    line.booking_id, booking.partner_id, line.room_type_id, line.room_id, room.floor_id,
                    booking.source, booking.pricelist_id, booking.state, line.stay_type,
                    booking.company_id, company.currency_id,
@@ -50,6 +51,8 @@ class HotelBookingReport(models.Model):
               FROM hotel_booking_line line
               JOIN hotel_booking booking ON booking.id = line.booking_id
               JOIN res_company company ON company.id = booking.company_id
+        CROSS JOIN LATERAL (
+                   SELECT COALESCE((SELECT tz FROM res_partner WHERE id = company.partner_id), 'UTC') AS tz) AS hotel
          LEFT JOIN hotel_room room ON room.id = line.room_id
         CROSS JOIN LATERAL generate_series(
                    line.check_in::date::timestamp,

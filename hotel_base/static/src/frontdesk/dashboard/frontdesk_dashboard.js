@@ -7,7 +7,7 @@ import { useDebounced } from "@web/core/utils/timing";
 import { useHotelLive } from "@hotel_base/live/hotel_live";
 import { useSetupAction } from "@web/search/action_hook";
 import { standardActionServiceProps } from "@web/webclient/actions/action_service";
-import { formatMoney, formatStay, openRecord, trendInfo, useDesk, usePolling } from "../frontdesk_utils";
+import { formatMoney, formatStay, trendInfo, useDesk, usePolling } from "../frontdesk_utils";
 import { HotelBuilding } from "./hotel_building";
 import { HotelChart, token } from "./hotel_chart";
 import { HotelHero } from "./hotel_hero";
@@ -51,6 +51,7 @@ export class FrontDeskDashboard extends Component {
         useHotelLive((event) => {
             this.signal(event);
             reload();
+            return this.main.el?.querySelector(".o_hms_now").getBoundingClientRect().bottom > 200; // the list of what happens is in sight
         });
     }
 
@@ -138,6 +139,7 @@ export class FrontDeskDashboard extends Component {
         const bookings = (room ? room.stays : [view.bookingId]).map((id) => data.bookings[id]).filter(Boolean);
         return (room || bookings.length) && {
             room, bookings,
+            waiting: data.attention.filter((item) => (room && item.room_id === room.id) || bookings.some((booking) => booking.id === item.booking_id)),
             floorName: room && data.floors.find((floor) => floor.rooms.includes(room)).name,
             roomType: room && data.room_types.find((type) => type.id === room.type_id),
         };
@@ -181,10 +183,10 @@ export class FrontDeskDashboard extends Component {
         const booking = this.state.data.bookings[item.booking_id];
         if (booking) {
             this.showBooking(booking);
-        } else if (item.room_id) {
+        } else if (item.res_model === "hotel.room") {
             this.openRoom(item.room_id);
         } else {
-            openRecord(this.action, item.res_model, item.res_id);
+            this.desk.openItem(item);
         }
     }
 

@@ -3,10 +3,9 @@ import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { standardFieldProps } from "@web/views/fields/standard_field_props";
-import { skyColours, skyRibbon } from "@hotel_base/stay/sky_ribbon";
+import { ms, skyColours, skyRibbon } from "@hotel_base/stay/sky_ribbon";
 
 const HOUR = 3600e3;
-const time = (iso) => Date.parse(iso + "Z"); // hotel time, see sky_ribbon.js
 
 /** The sky ribbon (stay/sky_ribbon.js) as a component. */
 export class SkyRibbon extends Component {
@@ -69,7 +68,7 @@ export class SkyStripField extends Component {
         if (!story) {
             return false;
         }
-        const start = time(story.start), end = time(story.end), now = time(story.now);
+        const start = ms(story.start), end = ms(story.end), now = ms(story.now);
         const at = (moment) => ((moment - start) / (end - start)) * 100;
         const stops = Math.min(Math.ceil((end - start) / (2 * HOUR)), 90);
         const colours = Array.from({ length: stops + 1 }, (_, i) => skyColours(story, start + ((end - start) * i) / stops));
@@ -78,7 +77,7 @@ export class SkyStripField extends Component {
         return {
             nights,
             style: `--sky: ${band(0)}; --glow: ${band(2)}`,
-            moons: nights > 10 ? [] : story.days.slice(0, -1).map((day) => at(time(day.date) + 24 * HOUR)),
+            moons: nights > 10 ? [] : story.days.slice(0, -1).map((day) => at(ms(day.date) + 24 * HOUR)),
             now: now > start && now < end && at(now),
             title: nights === 1 ? _t("1 night") : nights ? _t("%s nights", nights) : _t("Day use"),
         };

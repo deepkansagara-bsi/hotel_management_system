@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <t t-name="hotel_base.HotelCalls">
-        <aside t-if="state.ringing.length" class="o_hrq_calls" role="alertdialog" aria-label="Wake-up calls">
+        <button t-if="state.ringing.length and state.small" class="o_hrq_calls o_hrq_calls_small" t-on-click="() => this.state.small = false">
+            <img t-att-src="state.ringing[0].lantern.url" alt=""/><b>Call room <t t-esc="[...new Set(state.ringing.map((call) => call.room))].join(', ')"/></b>
+        </button>
+        <aside t-elif="state.ringing.length" class="o_hrq_calls" role="alertdialog" aria-label="Wake-up calls">
             <article t-foreach="state.ringing" t-as="call" t-key="call.id">
                 <img t-att-src="call.lantern.url" alt=""/>
                 <div>
@@ -14,9 +17,7 @@
                     <button t-on-click="() => this.step(call, 'action_snooze')">No answer, again in 5 min</button>
                 </footer>
             </article>
-            <button class="o_hrq_mute" t-on-click="() => this.state.muted = !this.state.muted">
-                <i class="fa" t-att-class="state.muted ? 'fa-bell-slash-o' : 'fa-bell'"/><t t-if="state.muted">Sound off on this screen</t><t t-else="">Sound off</t>
-            </button>
+            <button class="o_hrq_mute" t-on-click="() => this.state.small = true"><i class="fa fa-bell-slash-o"/>Quiet, and out of the way</button>
         </aside>
     </t>
 </templates>

@@ -70,8 +70,8 @@
                                     <span t-if="row.state === 'confirmed' and row.online_checkin" class="o_hms_chip o_hms_tone_clean"><i class="fa fa-check-circle"/>Checked in online</span>
                                 </button>
                                 <div class="o_hms_row_stay"><t t-esc="stay(row)"/><small><i class="fa fa-user" title="Adults"/> <t t-esc="row.adults"/><t t-if="row.children"><i class="fa fa-child ms-2" title="Children"/> <t t-esc="row.children"/></t></small></div>
-                                <div class="o_hms_row_due" t-att-class="{ o_hms_owing: row.amount_due > 0 }">
-                                    <t t-esc="money(Math.abs(row.amount_due))"/><small t-esc="row.amount_due > 0 ? 'due' : row.amount_due &lt; 0 ? 'credit' : row.bill_to ? 'billed to ' + row.bill_to : 'settled'"/>
+                                <div class="o_hms_row_due" t-att-class="{ o_hms_owing: row.amount_to_pay > 0 }">
+                                    <t t-esc="money(row.amount_to_pay)"/><small t-esc="row.amount_to_pay > 0 ? 'to pay' : row.bill_to ? 'billed to ' + row.bill_to : 'settled'"/>
                                 </div>
                                 <div class="o_hms_row_steps">
                                     <button t-if="row.state === 'confirmed' and row.id_missing" class="btn btn-secondary" t-on-click.stop="() => desk.editGuest(row)"><i class="fa fa-id-card-o"/>Add ID</button>

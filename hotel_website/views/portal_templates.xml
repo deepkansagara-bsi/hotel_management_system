@@ -18,11 +18,11 @@
         <article class="hw-sheet hw-stay">
             <t t-set="b" t-value="booking._hotel_tz()"/>
             <t t-set="line" t-value="b.line_ids[:1]"/>
-            <img t-if="line.room_type_id.image_128" t-att-src="'/web/image/hotel.room.type/%s/image_512' % line.room_type_id.id" t-att-alt="line.room_type_id.name" loading="lazy"/><span t-else=""/>
+            <img t-if="line.room_type_id.image_128" t-att-src="'/web/image/hotel.room.type/%s/image_512' % line.room_type_id.id" t-att-alt="line.room_type_id.name" loading="lazy"/><span t-else="" class="d-none d-md-block"/>
             <div>
                 <h3 t-out="', '.join(b.line_ids.room_type_id.mapped('name'))"/>
                 <t t-call="hotel_website.booking_dates"/>
-                <p class="mt-2"><t t-call="hotel_website.status_tag"/> <span class="ms-2 hw-num" t-out="booking.name"/></p>
+                <p class="mt-2 d-flex flex-wrap align-items-center gap-2"><t t-call="hotel_website.status_tag"/><span class="hw-num" t-out="booking.name"/></p>
             </div>
             <a class="hw-stay__lantern" t-att-href="booking.access_url"><img t-att-src="b._hotel_lantern()['url']" alt="" loading="lazy"/><span>Open<span class="visually-hidden"> <t t-out="booking.name"/></span></span></a>
             <div class="hw-stay__sky" t-att-data-story="json.dumps(b._hotel_sky_story())"/>

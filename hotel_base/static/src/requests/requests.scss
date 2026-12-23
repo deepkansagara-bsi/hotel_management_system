@@ -182,6 +182,7 @@
     img { width: 24px; height: 34px; object-fit: contain; }
     b { font: 600 1.15rem var(--hms-font-head); }
     span { overflow: hidden; color: var(--hms-text-muted); text-overflow: ellipsis; white-space: nowrap; }
+    @media (max-width: 575px) { max-height: none; }
 }
 .o_hrq_for { display: flex; align-items: center; gap: 12px; img { width: 32px; height: 46px; object-fit: contain; } b { display: block; font: 600 1.25rem var(--hms-font-head); } .btn { margin-inline-start: auto; } }
 .o_hrq_types {
@@ -225,12 +226,22 @@
     .o_hrq_awake { color: var(--hms-ink); background: var(--hms-sun); &:hover { background: var(--hms-sun); filter: brightness(1.05); } }
     .o_hrq_mute { min-height: 36px; background: none; color: var(--hms-on-night-muted); font-weight: 400; }
     @media (max-width: 575px) { inset: auto 12px 12px; }
+    &.o_hrq_calls_small {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: auto;
+        padding: 8px 20px 8px 12px;
+        border: 0;
+        img { width: 26px; height: 38px; }
+        &:focus-visible { outline: 3px solid var(--hms-gold); }
+        @media (max-width: 575px) { left: auto; }
+    }
 }
 
 @keyframes o_hrq_fresh { from { transform: translateY(-14px) scale(.97); opacity: 0; } }
 @keyframes o_hrq_late { from { opacity: .45; } }
 @keyframes o_hrq_swing { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
-@media (prefers-reduced-motion: reduce) { .o_hrq_card, .o_hrq_ring svg, .o_hrq_calls, .o_hrq_calls img { animation: none !important; } }
 
 // ----------------------------------------------------------------------
 // A team's requests on its own work screen, for the thumb

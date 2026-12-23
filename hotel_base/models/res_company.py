@@ -93,6 +93,16 @@ class ResCompany(models.Model):
     _hotel_upgrade_share_range = models.Constraint(
         'CHECK(hotel_offer_upgrade_share BETWEEN 1 AND 100)', "The share of the price difference goes from 1 to 100%.")
 
+    _hotel_times_of_day = models.Constraint(
+        'CHECK(hotel_checkin_time >= 0 AND hotel_checkin_time < 24 AND hotel_checkout_time >= 0 AND hotel_checkout_time < 24'
+        ' AND hotel_offer_early_hour >= 0 AND hotel_offer_early_hour < 24 AND hotel_offer_late_hour >= 0'
+        ' AND hotel_offer_late_hour < 24 AND hotel_owner_report_time >= 0 AND hotel_owner_report_time < 24)',
+        "A time of day goes from 00:00 to 23:59.")
+    _hotel_waiting_times = models.Constraint(
+        'CHECK(hotel_dayuse_grace_minutes >= 0 AND hotel_register_hours >= 0 AND hotel_online_checkin_days >= 0'
+        ' AND hotel_unfinished_hours >= 0 AND hotel_waitlist_hours >= 0 AND hotel_lost_keep_days >= 0)',
+        "Minutes, hours and days cannot be negative.")
+
     @api.constrains('hotel_owner_report_emails')
     def _check_hotel_owner_report_emails(self):
         for company in self.filtered('hotel_owner_report_emails'):

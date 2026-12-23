@@ -7,20 +7,21 @@
         <field name="arch" type="xml">
             <list default_order="create_date desc" decoration-danger="escalated and state in ('new', 'accepted')" decoration-muted="state == 'cancelled'">
                 <field name="escalated" column_invisible="1"/>
-                <field name="create_date" string="Asked" widget="datetime" options="{'show_seconds': False}"/>
-                <field name="room_id" decoration-bf="1"/>
-                <field name="type_id"/>
-                <field name="quantity" optional="show"/>
-                <field name="partner_id" string="Guest"/>
-                <field name="note" optional="show"/>
-                <field name="team" optional="show"/>
-                <field name="user_id" widget="many2one_avatar_user" optional="show"/>
-                <field name="wanted_at" options="{'show_seconds': False}" optional="show"/>
+                <field name="create_date" string="Asked" width="140px" widget="datetime" options="{'show_seconds': False}"/>
+                <field name="room_id" width="64px" decoration-bf="1"/>
+                <field name="type_id" width="150px"/>
+                <field name="quantity" optional="hide"/>
+                <field name="partner_id" string="Guest" width="150px"/>
+                <field name="note" width="160px" optional="show"/>
+                <field name="team" optional="hide"/>
+                <field name="user_id" width="125px" widget="many2one_avatar_user" optional="show"/>
+                <field name="wanted_at" width="125px" options="{'show_seconds': False}" optional="show"/>
                 <field name="deadline" optional="hide"/>
-                <field name="minutes_to_take" string="Taken After (min)" digits="[6, 0]" avg="Average" optional="hide"/>
-                <field name="minutes_to_done" string="Done After (min)" digits="[6, 0]" avg="Average" optional="show"/>
+                <field name="minutes_to_take" string="Taken (min)" digits="[6, 0]" optional="hide" invisible="not accepted_on"/>
+                <field name="accepted_on" column_invisible="1"/>
+                <field name="minutes_to_done" string="Took (min)" digits="[6, 0]" optional="show" invisible="state != 'done'" width="90px"/>
                 <field name="source" optional="hide"/>
-                <field name="state" widget="badge" decoration-warning="state == 'new'" decoration-info="state == 'accepted'" decoration-success="state == 'done'"/>
+                <field name="state" widget="badge" width="125px" decoration-warning="state == 'new'" decoration-info="state == 'accepted'" decoration-success="state == 'done'"/>
             </list>
         </field>
     </record>
@@ -40,14 +41,17 @@
                     <field name="state" widget="statusbar" statusbar_visible="new,accepted,done"/>
                 </header>
                 <sheet>
-                    <div class="oe_title">
-                        <label for="type_id"/>
+                    <div class="o_hms_hero">
                         <h1><field name="type_id" options="{'no_create': True, 'no_open': True}" readonly="id" placeholder="What does the guest need?"/></h1>
+                        <div class="o_hms_hero_facts" invisible="not booking_id">
+                            <span invisible="not room_id"><i class="fa fa-key me-1" title="Room"/><field name="room_id" readonly="1" options="{'no_open': True}"/></span>
+                            <span><i class="fa fa-user me-1" title="Guest"/><field name="partner_id"/></span>
+                            <span invisible="state not in ('new', 'accepted')"><i class="fa fa-clock-o me-1" title="Promised by"/>by <field name="deadline" options="{'show_seconds': False}"/></span>
+                        </div>
                     </div>
                     <group>
                         <group string="Guest">
                             <field name="booking_id" readonly="id" domain="[('state', 'in', ('confirmed', 'checked_in'))]" options="{'no_create': True}"/>
-                            <field name="partner_id"/>
                             <field name="room_id" options="{'no_create': True}"/>
                             <field name="quantity" readonly="state in ('done', 'cancelled')"/>
                             <field name="note" readonly="id and source != 'desk'"/>
@@ -57,7 +61,6 @@
                             <field name="team"/>
                             <field name="user_id" widget="many2one_avatar_user" readonly="1"/>
                             <field name="wanted_at" readonly="state in ('done', 'cancelled')"/>
-                            <field name="deadline"/>
                             <field name="accepted_on" invisible="not accepted_on"/>
                             <field name="done_on" invisible="not done_on"/>
                             <field name="price_unit" invisible="not price_unit"/>
@@ -166,10 +169,10 @@
                 <field name="name" decoration-bf="1"/>
                 <field name="description"/>
                 <field name="team" widget="badge"/>
-                <field name="target_minutes"/>
-                <field name="ask_time"/>
-                <field name="ask_quantity"/>
-                <field name="ask_note"/>
+                <field name="target_minutes" string="Minutes"/>
+                <field name="ask_time" string="Time"/>
+                <field name="ask_quantity" string="Quantity"/>
+                <field name="ask_note" string="Note"/>
                 <field name="product_id"/>
                 <field name="company_id" groups="base.group_multi_company" optional="hide"/>
             </list>

@@ -2,7 +2,7 @@ from odoo import api, fields, models
 from odoo.fields import Domain
 from odoo.tools import format_date
 
-FRONT_DESK = 'hotel_base.group_hotel_receptionist'  # identity data is for the front desk only
+FRONT_DESK = 'hotel_base.group_hotel_receptionist'  # identity, spending and blacklist reasons are for the front desk only
 
 
 class ResPartner(models.Model):
@@ -21,15 +21,15 @@ class ResPartner(models.Model):
     hotel_visa_expiry = fields.Date(string="Visa Expiry", groups=FRONT_DESK)
     hotel_is_vip = fields.Boolean(string="VIP")
     hotel_is_blacklisted = fields.Boolean(string="Blacklisted")
-    hotel_blacklist_reason = fields.Char(string="Blacklist Reason")
+    hotel_blacklist_reason = fields.Char(string="Blacklist Reason", groups=FRONT_DESK)
     hotel_preferences = fields.Text(string="Guest Preferences")
     hotel_booking_ids = fields.One2many('hotel.booking', 'partner_id', string="Hotel Bookings")
     hotel_stay_count = fields.Integer(string="Bookings", compute='_compute_hotel_stay_count')
     hotel_lanterns = fields.Json(string="Lanterns", compute='_compute_hotel_lanterns', groups=FRONT_DESK)
     # Stay history of completed stays, the base of the loyalty tier
-    hotel_stays = fields.Integer(string="Stays", compute='_compute_hotel_history', store=True)
-    hotel_nights = fields.Integer(string="Nights Stayed", compute='_compute_hotel_history', store=True)
-    hotel_spend = fields.Monetary(string="Total Spend", compute='_compute_hotel_history', store=True)
+    hotel_stays = fields.Integer(string="Stays", compute='_compute_hotel_history', store=True, groups=FRONT_DESK)
+    hotel_nights = fields.Integer(string="Nights Stayed", compute='_compute_hotel_history', store=True, groups=FRONT_DESK)
+    hotel_spend = fields.Monetary(string="Total Spend", compute='_compute_hotel_history', store=True, groups=FRONT_DESK)
     hotel_tier_id = fields.Many2one(
         'hotel.loyalty.tier', string="Loyalty Tier", compute='_compute_hotel_tier_id', search='_search_hotel_tier_id',
         compute_sudo=True)

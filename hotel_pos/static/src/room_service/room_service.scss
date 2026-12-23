@@ -89,7 +89,10 @@ body.o_hrs {
 }
 
 // Requests, and below them the ribbon of the stay
-.o_hrs_home { width: calc(100% - 2rem); max-width: 760px; margin: -1.5rem auto 0; position: relative; }
+.o_hrs_home {
+    width: calc(100% - 2rem); max-width: 760px; margin: -1.5rem auto 0; position: relative;
+    > main:only-child { padding-top: 2.25rem; } // no tabs to lift onto the water
+}
 .o_hrs_stay { margin-top: 2rem; h2 { margin-bottom: .9rem; font-size: 1.35rem; } }
 
 // Menu

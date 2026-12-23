@@ -43,7 +43,7 @@
     i { width: 1.75rem; height: 1.75rem; flex: none; display: grid; place-items: center; border-radius: 50%; background: rgba(255, 194, 122, .18); color: #ffd49b; }
     b, small { display: block; line-height: 1.25; }
     b { font-weight: 600; }
-    small { color: #c6bfe0; }
+    small { color: #c6bfe0; white-space: pre-line; }
 }
 .o_sky--compact {
     border-radius: 10px;

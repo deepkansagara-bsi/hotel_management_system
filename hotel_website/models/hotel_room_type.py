@@ -31,8 +31,9 @@ class HotelRoomType(models.Model):
                        for image in self.sudo().website_gallery_ids]
 
     def _website_example_stay(self, nights=2):
-        """The stay the website tells its stories with: a real room (the best with one large bed that is no suite) and what
-        ``nights`` in it, a dinner and a breakfast would cost. Empty without rooms."""
+        """The stay the website tells its stories with: a real room (the best with one large bed that is no suite), what
+        ``nights`` in it, a dinner and a breakfast would cost, and the best room it could be moved to, at the price the guest's
+        page would ask for it. Empty without rooms."""
         kinds = self.filtered('room_ids').sorted('list_price')
         kind = (kinds.filtered(lambda kind: kind.bed_type != 'twin' and kind.size_sqm < 45) or kinds)[-1:]
         if not kind:
@@ -45,8 +46,11 @@ class HotelRoomType(models.Model):
             'breakfast': meals.compute_all(max(round(kind.list_price * 0.08), 1), company.currency_id),
         }
         total = sum(bill['total_included'] for bill in bills.values())
+        better = kinds.filtered(lambda other: company.hotel_offer_upgrade and other.list_price > kind.list_price)[-1:]
+        upgrade = company.currency_id.round((better.list_price - kind.list_price) * company.hotel_offer_upgrade_share / 100)
         return {
             'kind': kind, 'nights': nights, **bills, 'total': total,
             'room': kind.room_ids.sorted(lambda room: (room.floor_id.sequence, room.name))[-1:],
             'tax': total - sum(bill['total_excluded'] for bill in bills.values()),
+            'better': better, 'upgrade': kind.product_id._hotel_taxed(upgrade, nights),
         }

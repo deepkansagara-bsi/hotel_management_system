@@ -9,7 +9,7 @@ const REPEAT = 4000;
 
 /**
  * Wake-up calls ring on every screen of the front desk, wherever its user is in the system, at the second the guest chose, until
- * someone has called. The screen keeps the time itself; a change by a colleague stops it everywhere.
+ * someone has called. Made small it is silent and out of the way until the next call is due. The screen keeps the time itself; a change by a colleague stops it everywhere.
  */
 export class HotelCalls extends Component {
     static template = "hotel_base.HotelCalls";
@@ -17,7 +17,7 @@ export class HotelCalls extends Component {
 
     setup() {
         this.orm = useService("orm");
-        this.state = useState({ calls: [], ringing: [], muted: false });
+        this.state = useState({ calls: [], ringing: [], small: false });
         this.load = this.load.bind(this);
         useRequestChanges(() => this.isDesk && this.load());
         onWillStart(async () => {
@@ -41,7 +41,7 @@ export class HotelCalls extends Component {
         const now = Date.now() + this.skew;
         const ringing = this.state.calls.filter((call) => call.start <= now);
         if (ringing.some((call) => !this.state.ringing.some((known) => known.id === call.id))) {
-            this.state.muted = false;
+            this.state.small = false;
         }
         this.state.ringing = ringing;
         const next = this.state.calls.find((call) => call.start > now);
@@ -55,7 +55,7 @@ export class HotelCalls extends Component {
     }
 
     sound() {
-        if (!this.state.muted) {
+        if (!this.state.small) {
             chime.call();
         }
     }

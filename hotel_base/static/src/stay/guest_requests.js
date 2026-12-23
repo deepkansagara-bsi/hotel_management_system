@@ -2,13 +2,12 @@
  * Guest requests on the phone (template hotel_base.guest_requests, which also describes the server's side): tap a tile, choose
  * how many or when, send, and follow it until it is done. The chosen time is set on the real sky over the hotel.
  */
-import { skyColours, sunHeight } from "./sky_ribbon";
+import { ms, skyColours, sunHeight } from "./sky_ribbon";
 import { timeRing } from "./time_ring";
 
 const POLL = 6000; // while something is on its way
 const POLL_IDLE = 45000;
 const DAY = 1440;
-const ms = (iso) => Date.parse(iso + "Z"); // hotel time read as UTC, like the sky ribbon
 const clock = (minute) => `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 const minuteOf = (value) => +value.slice(0, 2) * 60 + +value.slice(3, 5);
 const icon = (node, name) => (node.className = `fa ${name}`);
@@ -197,7 +196,7 @@ export function guestRequests(root) {
         const distance = Math.round((ms(day) - ms(days()[0])) / (DAY * 60e3));
         const name = distance < 2
             ? new Intl.RelativeTimeFormat(language, { numeric: "auto" }).format(distance, "day")
-            : new Intl.DateTimeFormat(language, { timeZone: "UTC", weekday: "short", day: "numeric" }).format(ms(day));
+            : `${new Intl.DateTimeFormat(language, { timeZone: "UTC", weekday: "short" }).format(ms(day))} ${+day.slice(8)}`;
         return name.charAt(0).toUpperCase() + name.slice(1);
     }
 

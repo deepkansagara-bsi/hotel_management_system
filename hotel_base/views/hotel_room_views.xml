@@ -44,6 +44,7 @@
         <field name="model">hotel.amenity</field>
         <field name="arch" type="xml">
             <kanban sample="1">
+                <field name="icon"/>
                 <templates>
                     <t t-name="card" class="flex-row align-items-center">
                         <i t-attf-class="fa fa-fw fa-2x me-3 text-primary {{ record.icon.raw_value or 'fa-star' }}"

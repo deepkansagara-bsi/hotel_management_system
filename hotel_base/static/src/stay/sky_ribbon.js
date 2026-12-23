@@ -14,7 +14,9 @@ const SKIES = [
     [0.5, "#3f97e6", "#7cc0f7", "#d6efff"],
     [1, "#2f8be0", "#6bb8f7", "#c6e8ff"],
 ];
-const ms = (iso) => Date.parse(iso + "Z"); // hotel time, read as UTC so the visitor's own timezone never interferes
+/** Hotel time ("2026-12-23" or "2026-12-23T18:10") read as UTC, so the visitor's own timezone never interferes. A date alone is UTC
+ *  as it is; with a Z behind it not every browser reads it. */
+export const ms = (iso) => Date.parse(iso.includes("T") ? iso + "Z" : iso);
 const minutes = (clock, fallback) => (clock ? +clock.slice(0, 2) * 60 + +clock.slice(3) : fallback);
 
 function make(tag, attributes = {}, parent = null) {
@@ -65,7 +67,7 @@ export function moonPath(lit, waxing, r) {
  * floats over it). A moment is shown with its date and time, or with its own words in `when`. Returns {update(story), destroy()} and
  * timeAt(x): the time of the stay under a place on the screen, for pages that follow the finger along the sky.
  */
-export function skyRibbon(root, story, { height = 190, top = 0, compact = false, dayWidth = compact ? 24 : 170 } = {}) {
+export function skyRibbon(root, story, { height = 190, top = 0, compact = false, dayWidth = compact ? 24 : 130 } = {}) {
     const id = "sky" + Math.random().toString(36).slice(2, 8);
     const format = (options) => new Intl.DateTimeFormat(document.documentElement.lang || "en", { timeZone: "UTC", ...options });
     const clock = format({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -163,16 +165,16 @@ export function skyRibbon(root, story, { height = 190, top = 0, compact = false,
         }
         const moments = document.createElement("ol");
         moments.className = "o_sky_moments";
-        let edge = [-Infinity, -Infinity, -Infinity];
+        const edge = []; // where the last pin of each row ends
         for (const moment of story.moments) {
             const item = document.createElement("li");
-            const at = x(ms(moment.at));
+            const at = x(Math.min(Math.max(ms(moment.at), ms(story.start)), ms(story.end))); // a taxi after check-out hangs at the end
             item.dataset.key = moment.key;
             item.innerHTML = `<i class="fa" aria-hidden="true"></i><span><b></b><small></small></span>`;
             item.querySelector("i").classList.add(...(moment.icon || "fa-circle").split(" "));
             item.querySelector("b").textContent = moment.label;
             const when = new Date(ms(moment.at));
-            item.querySelector("small").textContent = [moment.when || `${dateOf(when)}, ${clock.format(when)}`, moment.detail].filter(Boolean).join(" · ");
+            item.querySelector("small").textContent = [moment.when || `${dateOf(when)}, ${clock.format(when)}`, moment.detail].filter(Boolean).join("\n");
             item.style.setProperty("--x", `${at}px`);
             item.classList.toggle("is-end", at > width - 150);
             item.classList.toggle("is-past", ms(moment.at) < now);
@@ -182,7 +184,9 @@ export function skyRibbon(root, story, { height = 190, top = 0, compact = false,
                 // Pins that would touch each other go to the next row
                 const from = at > width - 150 ? at - 170 : at;
                 let row = edge.findIndex((right) => right < from);
-                row = row < 0 ? edge.indexOf(Math.min(...edge)) : row;
+                if (row < 0) {
+                    row = edge.length < 6 ? edge.length : edge.indexOf(Math.min(...edge));
+                }
                 edge[row] = from + 172;
                 item.style.setProperty("--row", row);
             }
@@ -191,7 +195,7 @@ export function skyRibbon(root, story, { height = 190, top = 0, compact = false,
         const scroll = document.createElement("div");
         scroll.className = "o_sky_scroll";
         scroll.append(svg, moments);
-        scroll.style.setProperty("--rows", edge.filter((right) => right > 0).length || 1);
+        scroll.style.setProperty("--rows", edge.length || 1);
         if (width > shown) {
             scroll.tabIndex = 0;
         }

@@ -507,6 +507,3 @@
     .o_hms_rc_type { padding: 10px; span { font-size: .86rem; } }
     .o_hms_rc_lead { font-size: .88rem; }
 }
-@media (prefers-reduced-motion: reduce) {
-    .o_hms_rc *, .o_hms_rc *::before { transition: none !important; animation: none !important; }
-}

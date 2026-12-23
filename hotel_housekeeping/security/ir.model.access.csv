@@ -5,7 +5,7 @@ access_hotel_housekeeping_checklist_item_housekeeper,hotel.housekeeping.checklis
 access_hotel_housekeeping_checklist_item_manager,hotel.housekeeping.checklist.item manager,model_hotel_housekeeping_checklist_item,hotel_base.group_hotel_manager,1,1,1,1
 access_hotel_room_internal,hotel.room internal user,hotel_base.model_hotel_room,base.group_user,1,0,0,0
 access_hotel_room_type_housekeeper,hotel.room.type housekeeper,hotel_base.model_hotel_room_type,group_hotel_housekeeper,1,0,0,0
-access_hotel_request_housekeeper,hotel.request housekeeper,hotel_base.model_hotel_request,group_hotel_housekeeper,1,1,0,0
+access_hotel_request_housekeeper,hotel.request housekeeper,hotel_base.model_hotel_request,group_hotel_housekeeper,1,0,0,0
 access_hotel_floor_housekeeper,hotel.floor housekeeper,hotel_base.model_hotel_floor,group_hotel_housekeeper,1,0,0,0
 access_hotel_room_sale_receptionist,hotel.room.sale receptionist,model_hotel_room_sale,hotel_base.group_hotel_receptionist,1,1,0,0
 access_hotel_room_sale_manager,hotel.room.sale manager,model_hotel_room_sale,hotel_base.group_hotel_manager,1,1,1,1

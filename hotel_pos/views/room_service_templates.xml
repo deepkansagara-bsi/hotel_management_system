@@ -50,7 +50,7 @@
             <h1>Your room</h1>
             <p class="o_hrs_lede" t-out="message"/>
             <a t-if="company.phone" class="o_hrs_call" t-att-href="'tel:%s' % company.phone">
-                Call the front desk · <span t-out="company.phone"/>
+                <span>Call the front desk · <t t-out="company.phone"/></span>
             </a>
         </t>
     </template>

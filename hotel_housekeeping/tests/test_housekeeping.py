@@ -281,6 +281,49 @@ class TestHousekeeping(TransactionCase):
             task.with_user(self.housekeeper).action_report_issue_photos('Door', [], True)
         task.with_user(self.housekeeper).action_report_issue_photos('Door', [], True, True)
 
+    def test_staff_see_the_issues_of_every_room(self):
+        repair = self.env['maintenance.request'].create({'name': 'Lamp', 'hotel_room_id': self.room1.id})
+        for user in (self.housekeeper, self.receptionist):
+            self.assertIn(repair, self.env['maintenance.request'].with_user(user).search([]))
+        with self.assertRaises(AccessError):
+            repair.with_user(self.housekeeper).write({'name': 'Mine now'})
+        repair.with_user(self.receptionist).stage_id = self.env['maintenance.stage'].search([('done', '=', True)], limit=1)
+        self.assertTrue(repair.done)
+
+    def test_late_tap_leaves_finished_work(self):
+        task = self.Task.create({'room_id': self.room1.id, 'user_id': self.housekeeper.id})
+        task.action_done()
+        task.action_inspect()
+        task.with_user(self.housekeeper).action_done()
+        task.with_user(self.housekeeper).action_start()
+        self.assertEqual((task.state, self.room1.housekeeping_state), ('inspected', 'inspected'))
+
+    def test_colleague_room_is_refused_in_plain_words(self):
+        task = self.Task.create({'room_id': self.room1.id})
+        task.with_user(self.housekeeper2).action_start()
+        for step in ('action_start', 'action_done'):
+            with self.assertRaisesRegex(AccessError, "Room HKT1 is with"):
+                getattr(task.with_user(self.housekeeper), step)()
+
+    def test_phone_without_signal(self):
+        booking = self._in_house_booking(self.room2)
+        task = self.Task.create({'room_id': self.room2.id, 'task_type': 'stayover', 'user_id': self.housekeeper.id})
+        phone = task.with_user(self.housekeeper)
+        self.assertTrue(phone.action_toggle_dnd(True))
+        self.assertTrue(phone.action_toggle_dnd(True), "Sent twice, the sign stays on")
+        request = self.env['maintenance.request'].browse(phone.action_report_issue_photos('Door', [], True, None))
+        self.assertTrue(request.exists(), "The report is kept")
+        self.assertFalse(request.hotel_block_id, "A room with a guest is not blocked without a yes")
+        self.assertIn(booking.name, request.message_ids[0].body)
+
+    def test_arrivals_of_the_hotels_day(self):
+        """One in the morning at the hotel is still the evening before in UTC."""
+        hotel = dict(self.env.context, tz='Asia/Kolkata')
+        Line = self.env['hotel.booking.line'].with_context(hotel)
+        day = fields.Date.context_today(Line)
+        self._booking(self.room1, Line._hotel_datetime(day, 1.0), Line._hotel_datetime(day + timedelta(days=1), 11)).action_confirm()
+        self.assertEqual(self.room1.with_context(hotel)._get_arriving_today(), self.room1)
+
     # ------------------------------------------------------------------
     # Guest requests
     # ------------------------------------------------------------------

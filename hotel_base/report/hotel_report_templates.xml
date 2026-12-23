@@ -447,10 +447,14 @@
                                 </td>
                                 <td class="text-end"><span t-out="payment.amount if payment.payment_type == 'inbound' else -payment.amount" t-options='{"widget": "monetary", "display_currency": currency}'/></td>
                             </tr>
+                            <tr t-if="doc.bill_to_partner_id">
+                                <td>Billed to <t t-out="doc.bill_to_partner_id.name"/></td>
+                                <td class="text-end"><span t-out="doc.amount_guest_due - doc.amount_due" t-options='{"widget": "monetary", "display_currency": currency}'/></td>
+                            </tr>
                             <tr class="o_total fw-bold">
-                                <td t-if="doc.amount_due &lt; 0">Refund Due</td>
+                                <td t-if="doc.amount_guest_due &lt; 0">Refund Due</td>
                                 <td t-else="">Balance Due</td>
-                                <td class="text-end"><span t-out="abs(doc.amount_due)" t-options='{"widget": "monetary", "display_currency": currency}'/></td>
+                                <td class="text-end"><span t-out="abs(doc.amount_guest_due)" t-options='{"widget": "monetary", "display_currency": currency}'/></td>
                             </tr>
                         </table>
                     </div>
@@ -537,7 +541,7 @@
                                 <td t-out="booking.partner_id.name"/>
                                 <td t-out="', '.join(booking.line_ids.room_id.mapped('name'))"/>
                                 <td><span t-field="booking.check_out" t-options="{'widget': 'datetime', 'format': 'EEE d MMM y, HH:mm'}"/></td>
-                                <td class="text-end"><span t-field="booking.amount_due"/></td>
+                                <td class="text-end"><span t-field="booking.amount_guest_due"/></td>
                             </tr>
                         </tbody>
                     </table>

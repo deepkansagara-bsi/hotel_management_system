@@ -19,7 +19,7 @@
             <div class="hw-journey__wrap">
                 <div class="row align-items-end mb-4 hw-rise">
                     <div class="col-lg-7"><h2>Follow one guest from the car to the goodbye</h2></div>
-                    <div class="col-lg-5"><p class="hw-lead mb-0">Twelve scenes over three days, and what the hotel's software does in each.</p></div>
+                    <div class="col-lg-5"><p class="hw-lead mb-0">Twelve scenes over three days, and what the hotel does behind each of them.</p></div>
                 </div>
                 <div class="hw-journey__intro">
                     <img src="/hotel_website/static/src/img/journey/1.webp" alt="A car stops in front of the lantern-lit entrance" loading="lazy" width="1280" height="720"/>
@@ -63,7 +63,7 @@
                             <t t-call="hotel_website.journey_step" number="6" title.translate="Sea view" tag.translate="In house" alt.translate="The guest stands at the balcony rail and watches the sun go down over the bay" text.translate="Step out on the balcony as the sun goes down. If you need anything, tap it on your phone and see who is bringing it.">
                                 <dt>Front desk</dt><dd>Maya Fernandes, in house</dd>
                                 <dt>Departure</dt><dd>In <t t-out="nights"/> nights</dd>
-                                <dt>Her booking page</dt><dd>Requests, bill and dates</dd>
+                                <dt>Her booking page</dt><dd>Requests and the bill so far</dd>
                             </t>
                             <t t-call="hotel_website.journey_step" number="7" title.translate="Dinner" tag.translate="On the room" alt.translate="The guest is served at a table by the arch, with the moonlit sea behind her" text.translate="Your table is by the arch, with the sea behind you. Dinner goes on the room bill, so there is nothing to pay now.">
                                 <dt t-if="has_pos">Restaurant till</dt><dt t-else="">Added by</dt><dd><t t-if="has_pos">Charge to room <t t-out="room.name"/></t><t t-else="">The front desk</t></dd>
@@ -81,12 +81,13 @@
                                 <dt>Breakfast</dt><dd t-out="stay.money(example['breakfast']['total_excluded'])"/>
                                 <dt>With tax</dt><dd t-out="stay.money(example['breakfast']['total_included'], exact=True)"/>
                             </t>
-                            <t t-call="hotel_website.journey_step" number="10" title.translate="Check out" tag.translate="Checked Out" alt.translate="The guest settles the bill at the desk, the suitcase packed beside her" text.translate="One bill for everything: the room, dinner and breakfast. You pay once and leave, at the desk or on your phone.">
+                            <t t-call="hotel_website.journey_step" number="10" title.translate="Check out" tag.translate="Checked Out" alt.translate="The guest settles the bill at the desk, the suitcase packed beside her" text.translate="One bill for everything: the room, dinner and breakfast. You pay once and leave.">
                                 <dt>Room, <t t-out="nights"/> nights</dt><dd t-out="stay.money(example['stay']['total_excluded'], exact=True)"/>
                                 <dt>Dinner</dt><dd t-out="stay.money(example['dinner']['total_excluded'], exact=True)"/>
                                 <dt>Breakfast</dt><dd t-out="stay.money(example['breakfast']['total_excluded'], exact=True)"/>
                                 <t t-if="example['tax']"><dt>Tax</dt><dd t-out="stay.money(example['tax'], exact=True)"/></t>
                                 <dt class="is-total">Paid</dt><dd class="is-total" t-out="stay.money(example['total'], exact=True)"/>
+                                <t t-if="'check-out' not in switched_off"><dt>Where</dt><dd>At the desk or on her phone</dd></t>
                                 <dt>Invoice</dt><dd>Posted</dd>
                             </t>
                             <t t-call="hotel_website.journey_step" number="11" title.translate="Goodbye" tag.translate="Thank you" alt.translate="The bellhop and the receptionist wave from the porch as the car leaves at dawn" text.translate="Your car is at the door and the team waves you off. A thank-you email is already on its way.">

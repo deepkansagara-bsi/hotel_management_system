@@ -35,7 +35,9 @@ class HotelBookingLine(models.Model):
     currency_id = fields.Many2one(related='booking_id.currency_id')
     partner_id = fields.Many2one('res.partner', string="Guest", help="Guest staying in this room.")
     room_type_id = fields.Many2one('hotel.room.type', required=True, index=True)
-    room_id = fields.Many2one('hotel.room', index=True, domain="[('room_type_id', '=', room_type_id)]")
+    room_id = fields.Many2one(
+        'hotel.room', index=True, ondelete='restrict',  # a room with bookings is archived, never deleted
+        domain="[('room_type_id', '=', room_type_id)]")
     stay_type = fields.Selection(STAY_TYPES, default='night', required=True)
     check_in = fields.Datetime(required=True, index=True, default=lambda self: self._hotel_default_check_in())
     check_out = fields.Datetime(
@@ -141,8 +143,12 @@ class HotelBookingLine(models.Model):
         """{date: price} per night: the rate plan's nightly prices, or an even split if the price was overridden."""
         self.ensure_one()
         nights = self._hotel_quote()['nights']
-        if self.currency_id.compare_amounts(sum(price for _day, price in nights), self.price_total):
-            return dict.fromkeys((day for day, _price in nights), self.price_total / (len(nights) or 1))
+        if nights and self.currency_id.compare_amounts(sum(price for _day, price in nights), self.price_total):
+            share = self.currency_id.round(self.price_total / len(nights))
+            prices = dict.fromkeys((day for day, _price in nights), share)
+            # the last night takes the cents that do not divide, so the bill says the agreed price
+            prices[nights[-1][0]] = self.currency_id.round(self.price_total - share * (len(nights) - 1))
+            return prices
         return dict(nights)
 
     def _hotel_freeze_prices(self):
@@ -157,9 +163,10 @@ class HotelBookingLine(models.Model):
         before = {line: line.room_id for line in self} if 'room_id' in vals else {}
         res = super().write(vals)
         for line, room in before.items():
-            if room and room != line.room_id:  # what the guest asked for follows them to the new room
-                line.booking_id.request_ids.filtered(
-                    lambda request: request.room_id == room and request.state in OPEN_STATES).room_id = line.room_id
+            if room and room != line.room_id:  # what the guest asked for follows them; a repair stays with the old room
+                line.booking_id.request_ids.filtered(lambda request: (
+                    request.room_id == room and request.state in OPEN_STATES and request.team != 'maintenance'
+                )).room_id = line.room_id
         if vals.keys() & {'room_type_id', 'stay_type', 'check_in', 'check_out', 'price_total'}:
             self._hotel_freeze_prices()
         return res
@@ -203,6 +210,17 @@ class HotelBookingLine(models.Model):
                 "Room %(room)s is not a %(type)s room.",
                 room=mismatch[0].room_id.name, type=mismatch[0].room_type_id.name))
         self.filtered(lambda line: line.state in BLOCKING_STATES)._check_availability()
+        self.filtered(lambda line: line.state == 'checked_in')._check_room_vacated()
+
+    def _check_room_vacated(self):
+        """A guest goes into a room only when the last one has left it, however late that is."""
+        for line in self.filtered('room_id'):
+            if stay := self.search([
+                    ('room_id', '=', line.room_id.id), ('state', '=', 'checked_in'),
+                    ('booking_id', '!=', line.booking_id.id)], limit=1):
+                raise ValidationError(self.env._(
+                    "Room %(room)s is still taken by %(guest)s. Check them out first, or give another room.",
+                    room=line.room_id.name, guest=(stay.partner_id or stay.booking_id.partner_id).name))
 
     @api.model
     def _search_overlapping(self, start, end, exclude_line_ids=None):
@@ -224,7 +242,8 @@ class HotelBookingLine(models.Model):
             others = (self - line).ids
             if line.room_id:
                 busy = self.env['hotel.room']._get_busy_room_ids(line.check_in, line.check_out, [line.id] + others)
-                if line.room_id.id in busy:
+                if line.room_id.id in busy or (self - line).filtered(
+                        lambda other: other.room_id == line.room_id and other._overlaps(line.check_in, line.check_out)):
                     raise ValidationError(self.env._(
                         "Room %(room)s is not available for these dates.", room=line.room_id.name))
             free = line.room_type_id._get_availability(line.check_in, line.check_out, [line.id] + others)

@@ -3,16 +3,18 @@ import { useHotkey } from "@web/core/hotkeys/hotkey_hook";
 import { _t } from "@web/core/l10n/translation";
 import { StaySky } from "../../widgets/sky";
 import { formatMoney, formatStay, leavesToday } from "../frontdesk_utils";
+import { WaitingItem } from "./now_stream";
 
 /** What the desk needs to know about a room (or a booking still without one) and the next steps for it. */
 export class RoomPanel extends Component {
     static template = "hotel_base.RoomPanel";
-    static components = { StaySky };
+    static components = { StaySky, WaitingItem };
     static props = {
         room: { optional: true },
         floorName: { type: String, optional: true },
         roomType: { optional: true },
         bookings: Array, // the guest in the room before the one still to come
+        waiting: Array, // for the staff here (hotel.frontdesk._attention)
         labels: Object,
         currencyId: Number,
         desk: Object, // see useDesk

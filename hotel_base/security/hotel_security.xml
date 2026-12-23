@@ -35,6 +35,11 @@
         <field name="model_id" ref="model_hotel_booking_line"/>
         <field name="domain_force">[('company_id', 'in', company_ids)]</field>
     </record>
+    <record id="hotel_floor_company_rule" model="ir.rule">
+        <field name="name">Hotel floor: multi-company</field>
+        <field name="model_id" ref="model_hotel_floor"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
     <record id="hotel_room_company_rule" model="ir.rule">
         <field name="name">Hotel room: multi-company</field>
         <field name="model_id" ref="model_hotel_room"/>

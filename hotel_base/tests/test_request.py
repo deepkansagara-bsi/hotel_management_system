@@ -111,6 +111,7 @@ class TestGuestRequest(TransactionCase):
         self.assertEqual((free.state, free.done_on), ('accepted', False))
 
     def test_late_is_told_once(self):
+        self.env['hotel.request'].search([]).escalated = True  # the demo hotel has late requests of its own
         request = self.stay._hotel_request_submit(self.towels.id)
         Request, Frontdesk = self.env['hotel.request'], type(self.env['hotel.frontdesk'])
         with patch.object(Frontdesk, '_hotel_live') as live:

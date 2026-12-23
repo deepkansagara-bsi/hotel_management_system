@@ -16,18 +16,23 @@
     h2 { margin: 0; font-size: 1.12rem; font-weight: 600; }
     h3 {
         margin: 0;
-        padding: 10px 18px 4px;
+        padding: 8px 18px 2px;
         color: var(--hms-text-muted);
         font-family: inherit;
         font-size: .8rem;
         font-weight: 600;
+        display: flex;
+        align-items: baseline;
         b { margin-left: 7px; color: var(--hms-ink); font-variant-numeric: tabular-nums; }
+        button { margin-left: auto; padding: 0 2px; border: 0; color: var(--hms-primary); background: none; font: inherit; &:hover { text-decoration: underline; } }
     }
     ul, ol { margin: 0; padding: 0 8px 6px; list-style: none; }
-    small { display: block; overflow: hidden; color: var(--hms-text-muted); font-size: .8rem; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+    ol small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+.o_hms_now, .o_hms_waiting_here {
+    small { display: block; color: var(--hms-text-muted); font-size: .8rem; font-weight: 400; }
     li button:not(.btn) { min-width: 0; padding: 0; border: 0; color: inherit; background: none; text-align: start; }
 }
-.o_hms_more { margin-left: 8px; padding: 4px 10px; font-size: .86rem; }
 .o_hms_live {
     display: inline-flex;
     align-items: center;
@@ -39,8 +44,9 @@
 }
 @keyframes o_hms_beat { 50% { opacity: .35; transform: scale(.75); } }
 .o_hms_now_scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
-// Below the picture the panel is as tall as it needs
-@media (max-width: 1199px) { .o_hms_now_scroll { flex: none; max-height: 460px; } }
+.o_hms_now_today { flex: none; max-height: 150px; border-top: 1px solid var(--hms-border); } // always in sight: what happens shows here first
+// Above the picture the panel is as tall as it needs
+@media (max-width: 1199px) { .o_hms_now_scroll { flex: none; max-height: 460px; } .o_hms_now_today { max-height: 150px; } }
 .o_hms_calm { margin: 0; padding: 2px 18px 8px; color: var(--hms-text-muted); font-size: .86rem; .fa { margin-right: 8px; color: var(--hms-vacant); } }
 
 .o_hms_wait {
@@ -48,19 +54,20 @@
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 10px;
-    padding: 7px 10px;
+    padding: 5px 10px;
     border-radius: var(--hms-radius-sm);
     transition: background .2s;
     &:hover { background: var(--hms-surface-muted); }
     + .o_hms_wait { box-shadow: 0 -1px 0 var(--hms-surface-sunk); }
+    &.o_first { margin-top: 3px; padding-block: 8px; background: color-mix(in srgb, var(--urgent) 11%, var(--hms-surface)); }
 
     &_what { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; gap: 12px; b { font-weight: 600; } }
     &_mark {
         position: relative;
         display: grid;
         place-items: center;
-        min-height: 46px;
-        img { width: 32px; }
+        min-height: 42px;
+        img { width: 29px; }
         .fa {
             display: grid;
             place-items: center;

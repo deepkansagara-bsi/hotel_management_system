@@ -22,6 +22,7 @@
 
     &::before {
         content: "";
+        flex: none;
         width: 7px;
         height: 7px;
         border-radius: 50%;
@@ -119,6 +120,9 @@
     .o_field_widget, .o_form_uri, .o_form_uri > span:first-child {
         margin: 0;
         color: inherit;
+    }
+    a:hover, a:focus, .o_form_uri:hover, .o_form_uri:focus, .o_form_uri > span:first-child:hover {
+        color: var(--hms-gold);
     }
     .o_input {
         color: inherit;
@@ -275,6 +279,11 @@
         font-size: 1.3rem;
         font-weight: 600;
     }
+}
+.o_hms_hero_find { // the photo of a found thing
+    flex: none;
+    margin: 0;
+    img { border: 0; border-radius: 14px; background: #fff; box-shadow: 0 0 0 2px var(--hms-brass); }
 }
 .o_hms_hero_picture {
     flex: none;

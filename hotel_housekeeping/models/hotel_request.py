@@ -32,6 +32,13 @@ class HotelRequest(models.Model):
         if repairs:
             repairs.stage_id = self.env['maintenance.stage'].sudo().search([('done', '=', True)], limit=1)
 
+    def action_reopen(self):
+        super().action_reopen()
+        # A "Done" tapped by mistake: the repair is open again too
+        repairs = self.sudo().filtered(lambda request: request.state == 'accepted').maintenance_request_id.filtered('done')
+        if repairs:
+            repairs.stage_id = self.env['maintenance.stage'].sudo().search([('done', '=', False)], limit=1)
+
     def action_cancel(self):
         cancelled = self.filtered(lambda request: request.state in OPEN_STATES)
         super().action_cancel()

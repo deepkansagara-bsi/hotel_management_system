@@ -14,6 +14,8 @@ SOLD_STATES = ('confirmed', 'checked_in', 'checked_out')
 FORECAST_DAYS = 14
 WEEKEND_DAYS = {'fri_sat': [5, 6], 'sat_sun': [6, 7], 'fri_sun': [5, 6, 7]}  # ISO weekdays of weekend nights
 TONES = ('danger', 'warning', 'info')  # of what waits for the staff, most urgent first
+# Kinds of waiting items (the start of their key) where a guest stands or sits and waits: before all paperwork, however late that is
+GUEST_WAITS = ('request', 'room', 'clean', 'late')
 
 
 class HotelFrontdesk(models.AbstractModel):
@@ -124,13 +126,26 @@ class HotelFrontdesk(models.AbstractModel):
     def _attention(self):
         """What waits for the staff, most urgent first. Every model with ``_hotel_attention()`` that the user may read adds
         its own: [{'key', 'tone', 'icon', 'title', 'text', 'due', 'room_id', 'booking_id', 'res_model', 'res_id'}], and the
-        one step that settles it, if there is one: 'action': {'method', 'label'}."""
-        items = [item for name, model in self.env.registry.items() if hasattr(model, '_hotel_attention')
-                 and self.env[name].has_access('read') for item in self.env[name]._hotel_attention()]
-        for item in items:
-            item['due'] = item['due'] and fields.Datetime.to_string(fields.Datetime.to_datetime(item['due']))
-            item['lantern'] = item['booking_id'] and self.env['hotel.booking'].browse(item['booking_id']).guest_lantern
-        return sorted(items, key=lambda item: (TONES.index(item['tone']), item['due'] or '9'))
+        one step that settles it, if there is one: 'action': {'method', 'label', 'done': what is said after it}.
+        Each gets the 'group' it is listed under."""
+        _ = self.env._
+        groups = {
+            'request': _("Guests are asking"), 'room': _("Rooms for arrivals"), 'clean': _("Rooms for arrivals"),
+            'late': _("Should have left"), 'foreign_guest': self.env.company.hotel_register_name,
+        }
+        items = []
+        for name, model in self.env.registry.items():
+            if hasattr(model, '_hotel_attention') and self.env[name].has_access('read'):
+                for item in self.env[name]._hotel_attention():
+                    kind = item['key'].split('-')[0]
+                    items.append({
+                        **item, 'group': groups.get(kind) or self.env['ir.model']._get(name).name,
+                        'rank': GUEST_WAITS.index(kind) if kind in GUEST_WAITS else len(GUEST_WAITS),
+                        'due': item['due'] and fields.Datetime.to_string(fields.Datetime.to_datetime(item['due'])),
+                        'lantern': item['booking_id'] and self.env['hotel.booking'].browse(item['booking_id']).guest_lantern,
+                    })
+        return sorted(items, key=lambda item: (
+            item['rank'] == len(GUEST_WAITS), TONES.index(item['tone']), item['rank'], item['due'] or '9'))
 
     def _events_today(self):
         """Today's live events for the groups of this user, newest first; the bus keeps them for a day."""
@@ -142,7 +157,8 @@ class HotelFrontdesk(models.AbstractModel):
             ('message', '=like', '{"type":"hotel.live"%'), ('create_date', '>=', start)], order='id desc', limit=40)
         events = [{**json.loads(message.message)['payload'], 'id': message.id, 'at': fields.Datetime.to_string(message.create_date)}
                   for message in messages]
-        return [event for event in events if event['company_id'] in self.env.companies.ids]
+        # A room free to clean is for the housekeepers: here its check-out is listed already
+        return [event for event in events if event['company_id'] in self.env.companies.ids and event['kind'] != 'housekeeping']
 
     def _handover(self, arrivals, departures, rooms):
         """The day in a sentence for whoever takes over the desk: today until the evening, then the night and tomorrow."""
@@ -309,21 +325,24 @@ class HotelFrontdesk(models.AbstractModel):
                 'model': records._name, 'ids': records.ids, **extra,
             }
 
-        def progress(key, waiting):
+        def progress(key, waiting, field, text):
+            if overdue := len(waiting.filtered(lambda booking: booking[field] < fields.Datetime.now())):
+                return _("%s overdue", overdue)
             total = planned(today_hours, key)
-            return {'done': max(total - len(waiting), 0), 'total': total}
+            return text % {'done': max(total - len(waiting), 0), 'total': total}
         ready = rooms.filtered(lambda room: room.occupancy_state in ('vacant', 'arriving')
                                and room.housekeeping_state in ('clean', 'inspected'))
         dirty = rooms.filtered(lambda room: room.housekeeping_state == 'dirty')
         needed = dirty.filtered(lambda room: room.occupancy_state == 'arriving')
         out_of_order = rooms.filtered(lambda room: room.occupancy_state == 'out_of_order')
-        owing = in_house.filtered(lambda booking: booking.currency_id.compare_amounts(booking.amount_due, 0) > 0)
+        # guests only: what a company pays is collected by its invoice, not at the desk
+        owing = in_house.filtered(lambda booking: booking.currency_id.compare_amounts(booking.amount_guest_due, 0) > 0)
         overbooked = self.env['hotel.channel.reservation'].search([('state', '=', 'overbooked')])
         return [
             kpi('arrivals', _("To arrive"), 'fa-sign-in', 'arriving', arrivals, trend=trend('arrivals'),
-                hint=_("%(done)s of %(total)s in", **progress('arrivals', arrivals))),
+                hint=progress('arrivals', arrivals, 'check_in', _("%(done)s of %(total)s in"))),
             kpi('departures', _("To leave"), 'fa-sign-out', 'departing', departures, trend=trend('departures'),
-                hint=_("%(done)s of %(total)s out", **progress('departures', departures))),
+                hint=progress('departures', departures, 'check_out', _("%(done)s of %(total)s out"))),
             kpi('in_house', _("In house"), 'fa-bed', 'occupied', in_house,
                 hint=_("%s guests", sum(booking.adults + booking.children for booking in in_house))),
             kpi('ready', _("Ready rooms"), 'fa-check-circle', 'vacant', ready, hint=_("clean and free")),
@@ -331,7 +350,7 @@ class HotelFrontdesk(models.AbstractModel):
                 hint=_("%s needed today", len(needed)) if needed else ''),
             kpi('out_of_order', _("Out of order"), 'fa-wrench', 'out_of_order', out_of_order),
             kpi('balance', _("To collect"), 'fa-money', 'tentative', owing,
-                value=sum(owing.mapped('amount_due')), format='monetary', hint=_("%s guests", len(owing))),
+                value=sum(owing.mapped('amount_guest_due')), format='monetary', hint=_("%s guests", len(owing))),
         ] + ([kpi('overbooked', _("Overbooked"), 'fa-exclamation-triangle', 'no_show', overbooked,
                   hint=_("site reservations without a room"))] if overbooked else [])
 
@@ -515,7 +534,9 @@ class HotelFrontdesk(models.AbstractModel):
             dayuse_product = self._dayuse_variant(room_type, hours) if stay_type == 'day_use' else False
             if stay_type == 'day_use' and not dayuse_product:
                 continue
-            rooms = room_type.room_ids.filtered(lambda room: room.id not in busy) if free_counts[room_type.id] > 0 else []
+            rooms = room_type.room_ids.filtered(  # a guest who should have left is still in the room
+                lambda room: room.id not in busy and room.occupancy_state not in ('occupied', 'departing')
+            ) if free_counts[room_type.id] > 0 else []
             quote = room_type._hotel_quote(check_in, check_out, pricelist, stay_type, dayuse_product)
             options.append({
                 'id': room_type.id, 'name': room_type.name, 'has_image': bool(room_type.image_128),

@@ -119,7 +119,7 @@ class HotelRoomSale(models.Model):
             return []
         kinds = dict(self._fields['kind']._description_selection(self.env))
         return [{
-            'key': f'room_sale_{sale.id}', 'tone': 'warning', 'icon': 'fa-glass',
+            'key': f'room_sale-{sale.id}', 'tone': 'warning', 'icon': 'fa-glass',
             'title': self.env._("Room %(room)s: %(kind)s not on the bill", room=sale.room_id.name, kind=kinds[sale.kind]),
             'text': " · ".join((sale.partner_id.name, f"{sale.quantity} × {sale.product_id.name}",
                                 format_amount(self.env, sale.amount, sale.currency_id))),

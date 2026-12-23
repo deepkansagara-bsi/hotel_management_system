@@ -201,7 +201,7 @@ class TestFrontdeskApi(FrontdeskCommon):
         to_string = fields.Datetime.to_string
         options = self.frontdesk.get_walkin_options(to_string(start), to_string(end), adults=2)
         deluxe = next(option for option in options['room_types'] if option['id'] == self.deluxe.id)
-        self.assertEqual([room['name'] for room in deluxe['rooms']], ['102', '104'], "101 is booked, 103 blocked")
+        self.assertEqual([room['name'] for room in deluxe['rooms']], ['104'], "101 is booked, 102 not left yet, 103 blocked")
         self.assertTrue(deluxe['fits'])
         self.assertEqual(options['slab_hours'], [3.0, 6.0])
         self.assertEqual((deluxe['quote'], deluxe['quote_taxed']), (100.0, 100.0))
@@ -304,6 +304,28 @@ class TestLivingDesk(FrontdeskCommon):
         self.assertEqual(items[homeless.id]['action']['method'], 'action_auto_assign_rooms')
         self.assertEqual(items[late.id]['due'], fields.Datetime.to_string(late.check_out))
         self.assertEqual(items[late.id]['lantern']['name'], late.guest_lantern['name'])
+
+    def test_guests_come_before_paperwork(self):
+        self.company.write({'country_id': self.env.ref('base.in').id, 'hotel_register_enabled': True, 'hotel_register_hours': 24})
+        self.guest.hotel_nationality_id = self.env.ref('base.br')
+        late = self._book(self.r101, -9, 2, 'checked_in')
+        late.foreign_guest_ids.arrived_on = self._at(-9, 14)  # its form is long overdue
+        asking = self._book(self.r102, 0, 3, 'checked_in')
+        towels = self.env['hotel.request.type'].create({'name': 'Desk towels', 'team': 'housekeeping', 'target_minutes': 15})
+        request = self.env['hotel.request'].create({'booking_id': asking.id, 'type_id': towels.id})
+        desk = self._desk(self._clerk())
+
+        def waiting():
+            return [(item['key'].split('-')[0], item['booking_id'], item['tone']) for item in desk._attention()[:3]]
+        self.assertEqual(waiting(), [
+            ('request', asking.id, 'warning'), ('late', late.id, 'warning'), ('foreign_guest', late.id, 'danger')])
+        self.assertEqual(desk._attention()[0]['action']['method'], 'action_accept')
+        self._book(self.r101, 0, 1)
+        self.assertEqual(waiting()[0], ('late', late.id, 'danger'), "the next guest needs this room")
+        request.with_user(desk.env.user).action_accept()
+        request.deadline = fields.Datetime.now() - timedelta(minutes=1)
+        action = next(item['action'] for item in desk._attention() if item['key'] == f'request-{request.id}')
+        self.assertEqual(action['method'], 'action_done')
 
     def test_events_stay_in_their_company(self):
         other = self.env['res.company'].create({'name': 'Hotel Next Door'})

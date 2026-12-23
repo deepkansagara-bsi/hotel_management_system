@@ -38,19 +38,31 @@
                 <header>
                     <button name="action_tell_guest" type="object" string="Email the Guest" class="btn-primary"
                             invisible="state != 'found' or not booking_id"/>
-                    <button name="action_returned" type="object" string="Returned" invisible="state not in ('found', 'told')"/>
-                    <button name="action_sent" type="object" string="Sent" invisible="state not in ('found', 'told')"/>
-                    <button name="action_disposed" type="object" string="Disposed" invisible="state not in ('found', 'told')"
+                    <button name="action_returned" type="object" string="Returned" invisible="not id or state not in ('found', 'told')"/>
+                    <button name="action_sent" type="object" string="Sent" invisible="not id or state not in ('found', 'told')"/>
+                    <button name="action_disposed" type="object" string="Disposed" invisible="not id or state not in ('found', 'told')"
                             confirm="Mark this item as disposed?"/>
                     <field name="state" widget="statusbar" statusbar_visible="found,told,returned"/>
                 </header>
                 <sheet>
                     <field name="active" invisible="1"/>
                     <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
-                    <field name="image_1920" widget="image" class="oe_avatar" options="{'preview_image': 'image_256'}"/>
-                    <div class="oe_title">
-                        <label for="name"/>
-                        <h1><field name="name" placeholder="Black reading glasses"/></h1>
+                    <div class="o_hms_hero">
+                        <div class="o_hms_hero_body">
+                            <div class="o_hms_hero_who">
+                                <div class="o_hms_hero_ref">
+                                    <span invisible="state != 'reported'">A guest is missing</span>
+                                    <span invisible="state == 'reported'">Found in the hotel</span>
+                                </div>
+                                <h1><field name="name" placeholder="Black reading glasses"/></h1>
+                                <div class="o_hms_hero_facts">
+                                    <span invisible="not room_id"><i class="fa fa-key me-1" title="Room"/><field name="room_id" readonly="1" options="{'no_open': True}"/></span>
+                                    <span invisible="not partner_id"><i class="fa fa-user me-1" title="Guest"/><field name="partner_id"/></span>
+                                    <span invisible="not location"><i class="fa fa-archive me-1" title="Kept at"/><field name="location" readonly="1"/></span>
+                                </div>
+                            </div>
+                            <field name="image_1920" widget="image" class="o_hms_hero_find" options="{'preview_image': 'image_512', 'size': [150, 130]}"/>
+                        </div>
                     </div>
                     <group>
                         <group>
@@ -58,7 +70,6 @@
                             <field name="room_id" options="{'no_create': True}"/>
                             <field name="location" placeholder="Desk drawer, safe, store room..."/>
                             <field name="booking_id" options="{'no_create': True}"/>
-                            <field name="partner_id" invisible="not booking_id"/>
                         </group>
                         <group>
                             <field name="found_by" invisible="state == 'reported'" options="{'no_create': True}"/>

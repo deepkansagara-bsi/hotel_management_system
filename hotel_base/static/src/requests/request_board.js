@@ -3,6 +3,7 @@ import { useHotkey } from "@web/core/hotkeys/hotkey_hook";
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
+import { useHotelLive } from "../live/hotel_live";
 import { useSetupAction } from "@web/search/action_hook";
 import { standardActionServiceProps } from "@web/webclient/actions/action_service";
 import { openRecord } from "../frontdesk/frontdesk_utils";
@@ -33,6 +34,7 @@ export class RequestBoard extends Component {
         this.view = useState({ team: this.props.state?.team || "", column: "new", chime: chime.isOn });
         this.requests = useRequests({ onNew: () => chime.play() });
         this.data = this.requests.state;
+        useHotelLive((event) => event.res_model === "hotel.request"); // its card is right here
         useSetupAction({ getLocalState: () => ({ team: this.view.team }) });
 
         this.root = useRef("root");

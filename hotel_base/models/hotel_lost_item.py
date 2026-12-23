@@ -172,7 +172,7 @@ class HotelLostItem(models.Model):
         for item in items:
             reported = item.state == 'reported'
             result.append({
-                'key': f'lost_{item.id}', 'tone': 'warning' if reported else 'info',
+                'key': f'lost-{item.id}', 'tone': 'warning' if reported else 'info',
                 'icon': 'fa-search' if reported else 'fa-hourglass-end',
                 'title': self.env._("Guest is missing: %s", item.name) if reported else
                 self.env._("Kept long enough: %s", item.name),

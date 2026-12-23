@@ -9,7 +9,7 @@
                 <attribute name="string">Website</attribute>
             </page>
             <field name="description" position="before">
-                <field name="website_tagline" placeholder="One line, e.g. A king bed and the bay below"/>
+                <field name="website_tagline" class="w-100" placeholder="One line, e.g. A king bed and the bay below"/>
             </field>
             <field name="description" position="after">
                 <group string="Photos">

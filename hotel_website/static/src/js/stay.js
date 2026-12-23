@@ -1,11 +1,10 @@
-import { moonPath, skyColours, skyRibbon, sunHeight } from "@hotel_base/stay/sky_ribbon";
+import { ms, moonPath, skyColours, skyRibbon, sunHeight } from "@hotel_base/stay/sky_ribbon";
 import { rpc } from "@web/core/network/rpc";
 import { registry } from "@web/core/registry";
 import { Interaction } from "@web/public/interaction";
 
 const HOUR = 3600e3;
 const HORIZON = 0.3; // of the height of the sky, from below
-const ms = (iso) => Date.parse(iso + "Z"); // hotel time, read as UTC (see sky_ribbon.js)
 const iso = (time) => new Date(time).toISOString().slice(0, 10);
 const format = (options) => new Intl.DateTimeFormat(document.documentElement.lang || "en", { timeZone: "UTC", ...options });
 const CLOCK = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
@@ -59,7 +58,8 @@ void main() {
         float rows = 7. / (deep + .06);
         float wave = sin(rows * 9. + clock * .9 + sin(p.x * 7. + clock * .3) * 1.4) + sin(p.x * 26. * (1.3 - deep) + rows * 5. - clock * 1.2) * .6;
         vec2 seen = vec2(p.x + wave * .014 * (deep + .12), H + (H - p.y) * 1.5 + wave * .035 * (deep + .1));
-        colour = mix(air(seen), vec3(.03, .15, .36), .34 + deep * .22);
+        colour = mix(air(seen), mix(vec3(.03, .15, .36), vec3(.16, .52, .7), smoothstep(H + .04, H + .22, sunAt.y)), .34 + deep * .22);
+        colour = mix(colour, air(vec2(p.x, H)), .55 * exp(-deep * 26.)); // haze where the sea meets the sky
         colour += low * pow(max(wave * .5, 0.), 4.) * .16;
     }
     colour += (random(gl_FragCoord.xy) - .5) / 128.;
@@ -132,7 +132,7 @@ function skyPainter(canvas) {
 export class HotelCompanion extends Interaction {
     static selector = ".hw-comp";
     dynamicContent = {
-        _root: { "t-on-submit": this.onSubmit, "t-on-click": this.onClick, "t-on-input": this.onInput, "t-on-change": this.onChange },
+        _root: { "t-on-submit": this.onSubmit, "t-on-click": this.onClick, "t-on-input": this.onInput, "t-on-change": this.onChange, "t-on-hotel-requests": this.onRequests },
         ".hw-comp__lantern": { "t-on-pointerdown": () => this.push(2.4) },
         ".hw-comp__ribbon": { "t-on-pointermove": this.onRibbon, "t-on-pointerleave": this.backToNow },
         _document: { "t-on-visibilitychange": this.onVisible },
@@ -151,7 +151,7 @@ export class HotelCompanion extends Interaction {
     start() {
         this.read();
         this.measure();
-        this.push(1.6);
+        this.push(1.1);
         this.watcher = new IntersectionObserver(([entry]) => (this.seen = entry.isIntersecting));
         this.watcher.observe(this.stage);
         this.registerCleanup(() => this.watcher.disconnect());
@@ -205,6 +205,15 @@ export class HotelCompanion extends Interaction {
         clearTimeout(this.back);
         this.target = null;
         this.touched = false;
+    }
+
+    /** What was asked for, or has just been done, is pinned on the sky too (guest_requests.js). */
+    onRequests({ detail: { story } }) {
+        if (JSON.stringify(story.moments) !== JSON.stringify(this.story.moments)) {
+            this.story = story;
+            this.loaded = Date.now();
+            this.ribbon.update(story);
+        }
     }
 
     onRibbon(ev) {
@@ -313,6 +322,7 @@ export class HotelCompanion extends Interaction {
         this.ribbon.update(this.story);
         this.fill();
         this.push(changed ? 3 : 1.2);
+        this.el.querySelector(".hw-comp__live").textContent = this.el.querySelector(".hw-comp__says")?.textContent || "";
         if (changed && spoken) {
             this.lantern.classList.add("is-rising");
             this.waitForTimeout(() => this.lantern.classList.remove("is-rising"), 2600);
@@ -343,7 +353,7 @@ export class HotelCompanion extends Interaction {
 
     // -- checking out: press and hold, so a slip of the finger does nothing. Keyboard and screen readers press as usual.
     hold(ev) {
-        const button = ev.target.closest(".hw-hold");
+        const button = ev.target.closest(".hw-press");
         if (button && ev.detail && !button.dataset.held) {
             ev.preventDefault();
         }
@@ -371,7 +381,10 @@ export class HotelCompanion extends Interaction {
 
     /** What needs JavaScript inside the thread; again after every swap. */
     fill() {
-        this.el.querySelectorAll(".hw-hold").forEach((button) => this.holdable(button));
+        // What was done is said where the guest is looking, then goes back to its place above the first knot
+        const says = this.el.querySelector(".hw-comp__says");
+        says && this.waitForTimeout(() => says.classList.add("is-read"), 7000);
+        this.el.querySelectorAll(".hw-press").forEach((button) => this.holdable(button));
         const moons = this.el.querySelector(".hw-moons");
         if (moons) {
             moons.querySelector(".hw-moons__sky").hidden = false;
@@ -393,6 +406,7 @@ export class HotelCompanion extends Interaction {
         }
         const hour = this.el.querySelector("#post_hour");
         if (hour) {
+            this.el.querySelector(".hw-post").hidden = false;
             const first = this.story.days[0];
             const start = ms(this.story.start), end = ms(this.story.end);
             hour.value = Math.max(((ms(`${first.date}T${first.sunset || "18:00"}`) + 0.2 * HOUR - start) / (end - start)) * 1000, 0);
@@ -435,7 +449,8 @@ export class HotelCompanion extends Interaction {
         this.el.querySelector(".hw-moons__head strong").textContent = format({ month: "long", year: "numeric" }).format(this.month);
         const today = iso(ms(this.story.now));
         this.el.querySelector(".hw-moons [data-step='-1']").disabled = iso(this.month) <= today;
-        grid.replaceChildren(...days.map((day, i) => {
+        const monday = iso(ms(today) - ((new Date(ms(today)).getUTCDay() + 6) % 7) * 24 * HOUR); // weeks that are over take no room
+        grid.replaceChildren(...days.filter((day) => day.date >= monday).map((day, i) => {
             const button = document.createElement("button");
             Object.assign(button, { type: "button", value: day.date, disabled: day.date < today });
             button.classList.toggle("is-full", !day.free);

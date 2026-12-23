@@ -16,8 +16,8 @@ const hotelLiveService = {
             if (!user.activeCompanies.some((company) => company.id === event.company_id)) {
                 return;
             }
-            listeners.forEach((listener) => listener(event));
-            if (event.quiet) {
+            const onScreen = [...listeners].map((listener) => listener(event)).includes(true);
+            if (event.quiet || onScreen) {
                 return;
             }
             notification.add(event.text || event.room, {
@@ -38,7 +38,7 @@ const hotelLiveService = {
 };
 registry.category("services").add("hotel_live", hotelLiveService);
 
-/** Call `callback(event)` for every live event while the component is on screen. */
+/** Call `callback(event)` for every live event while the component is on screen. It returns true when its user sees the event there: no note then. */
 export function useHotelLive(callback) {
     const live = useService("hotel_live");
     useEffect(() => live.listen(callback), () => []);
