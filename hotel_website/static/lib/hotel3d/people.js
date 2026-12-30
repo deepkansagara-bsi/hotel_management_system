@@ -12,16 +12,18 @@ const { clamp, lerp, smoothstep } = THREE.MathUtils, V = (x = 0, y = 0, z = 0) =
 const peopleLight = Object.fromEntries(['sky', 'ground', 'key', 'rim'].map((k) => [k, { value: new THREE.Color() }]).concat(['keyDir', 'rimDir'].map((k) => [k, { value: V(0, 1, 0) }])));
 const LIGHT = { // sky, ground, key, key direction, rim, rim direction
     garden: [0x6a62b0, .34, 0x5a3a3c, .25, 0xffc58e, .75, [-.2, .5, -1], 0xff9a6a, .9, [.5, .4, -1]],
-    hall: [0xffdcb4, .44, 0x9a6a48, .22, 0xffe0bd, .8, [.4, .8, .7], 0xffb877, .7, [-.2, .3, -1]],
-    cab: [0xffdcb0, .42, 0xc98a50, .3, 0xffe2bc, .6, [0, 1, -.5], 0xffb060, .5, [0, .2, 1]],
-    corridor: [0xffdcb4, .46, 0x8a5c40, .2, 0xffe2c0, .75, [.2, .9, -.6], 0xffb877, .7, [0, .5, 1]],
+    hall: [0xffe9d6, .44, 0x9a7c66, .24, 0xffeedd, .8, [.4, .8, .7], 0xffb877, .7, [-.2, .3, -1]],
+    cab: [0xffe8d0, .42, 0xc09870, .3, 0xffecd4, .62, [0, 1, -.5], 0xffb060, .5, [0, .2, 1]],
+    corridor: [0xffe8d2, .46, 0x8a6c58, .22, 0xffecd6, .75, [.2, .9, -.6], 0xffb877, .7, [0, .5, 1]],
     balcony: [0x8a78b8, .42, 0x9a6a58, .26, 0xffa468, .95, [.95, .25, .25], 0xffc08a, .8, [-.6, .5, 0]],
-    dining: [0xffd2a4, .36, 0xc07a48, .4, 0xffd6a4, .85, [-.7, .55, .5], 0xa9b8f0, .7, [1, .4, -.3]],
+    dining: [0xffe6d0, .4, 0xa8846c, .3, 0xffe8d2, .8, [-.7, .55, .5], 0xa9b8f0, .7, [1, .4, -.3]],
     morning: [0xffe6d2, .5, 0xa8806a, .26, 0xffe0cc, .75, [.8, .6, .1], 0xffd0b0, .5, [-1, .4, .2]],
     dawn: [0xc4b4e0, .62, 0x7a5a5c, .3, 0xffd8c4, .8, [.2, .5, 1], 0xffbe88, .8, [0, .5, -1]],
     noon: [0xb8d4ff, .6, 0xb8a078, .4, 0xfff2da, 1, [-.4, .8, .7], 0xfff0d8, .5, [.5, .5, -1]],
-    room: [0xffdcb8, .44, 0x9a7058, .22, 0xffe2c4, .75, [-.7, .7, .2], 0xc9b4ea, .42, [1, .3, 0]],
+    room: [0xffe8d4, .44, 0x9a7e6c, .22, 0xffecd8, .75, [-.7, .7, .2], 0xc9b4ea, .42, [1, .3, 0]],
 };
+/** The main light on everybody comes from ``dir``: whoever stands before a looking glass is lit by the lamps beside it. */
+export const lightFrom = (dir) => { peopleLight.keyDir.value.copy(dir).normalize(); };
 /** Lights everybody for a place of the hotel. */
 export const lightPeople = (place) => {
     const [sky, a, ground, b, key, c, keyDir, rim, d, rimDir] = LIGHT[place];
@@ -55,8 +57,9 @@ const DRESS = `
         vec3 c = diffuseColor.rgb; float up = 1. - vMapUv.y, side = abs(vMapUv.x - .5), bright = dot(c, vec3(.3, .5, .2)), red = smoothstep(1.15, 1.6, c.r / max(c.b, .001));
         float cloth = (1. - living) * (cold.r + cold.g + cold.b > 0. ? smoothstep(1.3, 1.9, c.b / max(c.r, .001)) : warm.r + warm.g + warm.b > 0. ? red * (1. - step(up, .3) * step(.29, side)) : 0.);
         c = mix(mix(c, c * skin, red * (1. - cloth)), bright * (cold + warm), cloth);
-        float hair = living * crop * smoothstep(.93, 1.07, length(vec2(side / .27, (up - .32) / .215))) * smoothstep(.44, .38, up) * (1. - smoothstep(.2, .22, side) * smoothstep(.3, .28, side) * smoothstep(.255, .275, up));
-        diffuseColor.rgb = mix(c, vec3(.012, .009, .008), hair * .93);
+        float stubble = fract(sin(dot(floor(vMapUv * 700.), vec2(12.9898, 78.233))) * 43758.5453);
+        float hair = living * crop * smoothstep(.84, 1.3, stubble * .16 + length(vec2(side / .27, (up - .32) / .215))) * smoothstep(.44, .38, up) * (1. - smoothstep(.2, .22, side) * smoothstep(.3, .28, side) * smoothstep(.255, .275, up));
+        diffuseColor.rgb = mix(c, vec3(.014, .011, .010), hair * (.72 + .2 * stubble));
     }`;
 function worn(cloth, part, { skin = [1, 1, 1], cold = [0, 0, 0], warm = [0, 0, 0], crop = 0 } = {}) {
     cloth.onBeforeCompile = (shader) => {
@@ -125,6 +128,16 @@ const MANNER = {
     waiter: { tall: .965, smile: .8, speed: 1.12, step: .68, sway: .55, swing: .5, bob: .55, lean: .01, chin: -.02 }, // smooth, nothing may spill
     housekeeper: { tall: .95, smile: .6, speed: 1.15, step: .67, sway: 1, swing: .95, bob: 1, lean: .06, chin: .03 },
 };
+/**
+ * How a hand holds a thing. ``at``: where the thing is in the hand, in metres out of the palm, along the fingers and towards the thumb.
+ * ``joints``: thumb to little finger, each [sideways, turn, close, close, close], worked out so that the pads touch what they hold.
+ */
+const HOLDS = {
+    stem: { at: [.04, .1, .018], joints: [[.13, .67, -.43, .32, .37], [.2, -.01, .53, 1.34, .77], [-.22, -.04, .48, 1.37, .83], [.03, -.09, .61, 1.09, .66], [-.22, -.05, .42, 1.09, .65]] }, // a wine glass, or anything thin across the fingers
+    knob: { at: [.034, .116, .018], joints: [[.25, 1, -.67, .17, .18], [.25, -.08, -.1, .87, .93], [.21, -.12, -.1, 1.08, 1.1], [-.22, .03, -.07, 1.22, .74], [-.19, -.1, .32, .83, .5]] }, // from above, with the fingertips
+    rim: { at: [.017, .112, .012], joints: [[.29, .11, -.7, .31, .3], [-.03, .1, -.03, 0, .01], [.01, -.02, -.08, .09, .02], [.01, .04, -.1, .1, 0], [.13, -.12, -.1, 0, 0]] }, // a plate or a card: thumb on top, fingers below
+    pen: { at: [.038, .112, .022], joints: [[0, 1.12, -.42, .21, .13], [.24, -.06, .14, 1.1, .66], [-.23, .06, .1, 1.44, .86], [-.09, -.04, .39, 1.36, .83], [0, -.1, .15, 1.38, .82]] },
+};
 /* Gait, in steps walked (b). The foot that takes step j strikes with its heel at j - STRIKE, stands flat while the body
    passes over it, peels its heel and leaves the toe at j + OFF, then swings to step j + 2. Both feet are down between
    j + 1 - STRIKE and j + OFF: that is where a walker comes to rest. */
@@ -162,10 +175,14 @@ export class Actor {
         this.moves.push({ t0: t, t1: t + seconds, N, at: () => end, yaw: (b) => from + by * soft(b / N) * .5 + by * clamp(b / N, 0, 1) * .5, end, face: from + by, lead: by > 0 ? 1 : 0, progress: (T) => N * clamp((T - t) / seconds, 0, 1) });
         return t + seconds;
     }
-    /** Lead a hand to ``target`` (Vector3 or f(T), world). ``palm`` / ``fingers``: directions in the body's frame, ``grip`` 0…1, ``pole``: where the elbow goes. */
+    /** Lead a hand to ``target`` (Vector3 or f(T), world). ``palm`` / ``fingers``: directions in the body's frame, ``grip`` 0…1 or ``hold``: see HOLDS (then the thing itself is at ``target``), ``pole``: where the elbow goes. */
     hand(at, from, to, target, options = {}) { this.gestures[at].push({ from, to, target, ease: .6, grip: .35, ...options }); return this; }
     /** Carry something heavy that hangs from this hand: see ``palm`` for where it is. */
     carry(at, from, to, ease = .45) { this.carries[at].push({ from, to, ease }); return this; }
+    /** Hold a plate at both sides of its rim while ``middle(T)`` moves. */
+    bear(from, to, middle, r = .16) { for (const [at, s] of [['L', 1], ['R', -1]]) this.hand(at, from, to, (T) => middle(T).clone().addScaledVector(side(this.stance(T).yaw), s * (r - .014)).add(V(0, .016, 0)), { hold: 'rim', fingers: [-s, -.05, .62], palm: [0, 1, 0], pole: [s * .5, -1, -.35] }); return this; }
+    /** Stand like a waiter who has done his part: this arm behind the back. */
+    behind(at, from, to, ease = .6) { const s = at === 'L' ? 1 : -1; return this.hand(at, from, to, () => this.joint('spine', V(s * .03, 0, -.175)), { fingers: [-s * .8, -.3, 0], palm: [0, 0, -1], grip: .4, ease }); }
     look(from, to, target, ease = .45, amount) { this.looks.push({ from, to, target, ease, amount }); return this; }
     /** Bend forward by ``angle`` at the hips and sink on bent knees by ``dip`` metres. */
     lean(from, to, angle, dip = 0, ease = .55) { this.leans.push({ from, to, angle, dip, ease }); return this; }
@@ -227,7 +244,7 @@ export class Actor {
         this.mesh.visible = !this.shows.length || this.shows.some(([a, z]) => T >= a && T < z);
         if (!this.mesh.visible) return;
         const { m, b, pos, yaw } = this.stance(T), facing = turned(0, yaw, 0);
-        const moving = m.N ? smoothstep(Math.min(b, m.N - b), 0, .8) : 0, pace = m.walks ? moving : moving * .15, still = 1 - moving;
+        const moving = m.effort ?? (m.N ? smoothstep(Math.min(b, m.N - b), 0, .8) : 0), pace = m.walks ? moving : moving * .15, still = 1 - moving;
         // which leg is forward (+1 left, -1 right) and which one the body is over
         const s = m.lead ? 1 : -1, forward = s * Math.sin(Math.PI * b) * pace, over = -s * Math.cos(Math.PI * b) * pace, twist = forward * (.8 + .2 * manner.sway);
         const seat = this.seats.find(([a, z]) => T >= a && T < z)?.[2];
@@ -274,7 +291,7 @@ export class Actor {
         turnBy(bones.head.quaternion, bones.neck.getWorldQuaternion(new THREE.Quaternion()), head);
         // face: blinking, words on the lips, a smile that warms up in company, eyes a little ahead of the head
         const blink = (clock + seed * 1.37) % 3.9, word = talk.say * (.5 + .5 * Math.sin(clock * 1.7 + seed)) ** .5, glance = Math.sin(Math.floor(clock * .7 + seed) * 12.9) * .07 * still;
-        this.mesh.morphTargetInfluences = [blink < .17 ? Math.sin(blink / .17 * Math.PI) : 0, word * Math.max(0, Math.sin(clock * 11.3) * .45 + Math.sin(clock * 7.1 + 1) * .25), word * Math.max(0, Math.sin(clock * 5.3 + 2)) * .45, manner.smile * (.75 + .5 * Math.max(talk.hear, talk.say * .6))];
+        this.mesh.morphTargetInfluences = [blink < .17 ? Math.sin(blink / .17 * Math.PI) : 0, word * Math.max(0, Math.sin(clock * 11.3) * .3 + Math.sin(clock * 7.1 + 1) * .18), word * Math.max(0, Math.sin(clock * 5.3 + 2)) * .45, manner.smile * (.75 + .5 * Math.max(talk.hear, talk.say * .6))];
         for (const L of ['L', 'R']) bones['eye' + L].rotation.set(clamp(gaze.pitch * .15, -.1, .1), clamp(gaze.yaw * .2, -.2, .2) + glance, 0, 'YXZ');
         // legs
         feet.forEach(({ at, yaw: toe, pitch }, i) => {
@@ -289,14 +306,17 @@ export class Actor {
             const bend = .1 + breathe * .008 + .14 * pace * (1 + swing) - heft * .14, out = .17 + heft * .38; // the elbow folds as the hand comes forward
             const local = V(s_ * out, -Math.cos(a), Math.sin(a)).normalize().multiplyScalar(this.reach[0]).add(V(-s_ * (.03 - heft * .1), -Math.cos(a + bend), Math.sin(a + bend)).normalize().multiplyScalar(this.reach[1]));
             const offset = local.applyQuaternion(facing), pole = V(s_ * .45, -.2, -1);
-            let grip = lerp(.22, .95, heft), palm = V(-s_, 0, -.25).applyQuaternion(facing), fingers = null, turnIn = 0;
+            let grip = lerp(.22, .95, heft), palm = V(-s_, 0, -.25).applyQuaternion(facing), fingers = null, turnIn = 0, joints = null, closed = 0;
             const reaches = [...this.gestures[L]];
             if (talk.say && s_ < 0 && !heft) reaches.unshift({ amount: () => talk.say, fingers: [.25, .45, 1], palm: [.4, .9, -.2], grip: .15, pole: [-.9, -.7, -.3],
                 target: () => this.joint('chest', V(-.14 + .045 * Math.sin(clock * 2.2), -.02 + .05 * Math.sin(clock * 3.4 + 1), .3)) });
             for (const g of reaches) {
                 const k = much(T, g); if (!k) continue;
                 const goal = (typeof g.target === 'function' ? g.target(T) : g.target).clone();
-                if (g.fingers) goal.addScaledVector(V(...g.fingers).normalize().applyQuaternion(facing), -.075 * tall); // the palm goes to the target, not the wrist
+                if (g.hold) { // the wrist goes where the thing lies between the fingers
+                    const along = V(...g.fingers).normalize(), out = V(...g.palm).addScaledVector(along, -along.dot(V(...g.palm))).normalize(), [x, y, z] = HOLDS[g.hold].at;
+                    goal.sub(out.clone().multiplyScalar(x).addScaledVector(along, y).addScaledVector(V().crossVectors(out, along), z * s_).multiplyScalar(tall).applyQuaternion(facing)); joints = HOLDS[g.hold].joints; closed = k;
+                } else { closed *= 1 - k; if (g.fingers) goal.addScaledVector(V(...g.fingers).normalize().applyQuaternion(facing), -.075 * tall); } // the palm goes to the target, not the wrist
                 goal.sub(shoulder);
                 const from = offset.clone(), far = lerp(from.length(), goal.length(), k), spin = new THREE.Quaternion().setFromUnitVectors(from.clone().normalize(), goal.clone().normalize());
                 offset.applyQuaternion(new THREE.Quaternion().slerp(spin, k)).setLength(far);
@@ -311,8 +331,8 @@ export class Actor {
             turnBy(bones['hand' + L].quaternion, bones['fore' + L].getWorldQuaternion(new THREE.Quaternion()), aim(V(0, -1, 0), V(-s_, 0, 0), dir, palm));
             const wring = bones['hand' + L].quaternion, roll = 2 * Math.atan2(wring.y, wring.w); bones['roll' + L].rotation.y = wrap(roll) * .85; // the forearm turns with the hand
             for (let f = 0; f < 5; f++) for (let j = 0; j < 3; j++) { // each finger closes joint by joint, the little one first
-                const curl = f ? grip * [1.15, 1.35, .8][j] * (.86 + f * .07) + .06 : grip * [.25, .45, .5][j];
-                bones[`f${f}${j}${L}`].rotation.set(j ? 0 : f ? (2.5 - f) * .09 : grip * .35, 0, -s_ * curl);
+                const curl = f ? grip * [1.15, 1.35, .8][j] * (.86 + f * .07) + .06 : grip * [.25, .45, .5][j], [aside, turn, ...close] = joints?.[f] || [0, 0, 0, 0, 0];
+                bones[`f${f}${j}${L}`].rotation.set(j ? 0 : lerp(f ? (2.5 - f) * .09 : grip * .35, aside, closed), j ? 0 : -s_ * turn * closed, -s_ * lerp(curl, close[j], closed));
             }
         }
         this.mesh.updateMatrixWorld(true);
@@ -329,10 +349,10 @@ export class Actor {
     }
 }
 
-/** Soft dark spots on the floor under feet and wheels, set anew every frame. */
-export function footShadows(kit, scene, most = 24) {
+/** Soft dark spots on the floor under feet and wheels, set anew every frame. ``layer``: who sees them, see createVisitor. */
+export function footShadows(kit, scene, most = 24, layer = 0) {
     const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), kit.pool(0, 0, 0, 1, 1).children[0].material.clone(), most), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V(0, 1, 0);
-    Object.assign(mesh.material, { vertexColors: false, opacity: .5 }).color.set(0); mesh.frustumCulled = false; mesh.renderOrder = 1; scene.add(mesh);
+    Object.assign(mesh.material, { vertexColors: false, opacity: .5 }).color.set(0); mesh.frustumCulled = false; mesh.renderOrder = 1; mesh.layers.set(layer); scene.add(mesh);
     const shades = {
         clear() { mesh.count = 0; mesh.instanceMatrix.needsUpdate = true; },
         add(x, z, width, depth, yaw = 0) { if (mesh.count < most) mesh.setMatrixAt(mesh.count++, M.compose(V(x, .012, z), q.setFromAxisAngle(up, yaw), V(width, 1, depth))); },

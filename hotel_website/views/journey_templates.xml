@@ -22,7 +22,7 @@
                     <div class="col-lg-5"><p class="hw-lead mb-0">Twelve scenes over three days, and what the hotel does behind each of them.</p></div>
                 </div>
                 <div class="hw-journey__intro">
-                    <img src="/hotel_website/static/src/img/journey/1.webp" alt="A car stops in front of the lantern-lit entrance" loading="lazy" width="1280" height="720"/>
+                    <img src="/hotel_website/static/src/img/journey/1.webp" alt="A car stops in front of the lantern-lit entrance" loading="lazy" width="1920" height="1080"/>
                     <button class="hw-journey__open btn btn-primary hw-go" type="button" aria-expanded="false" aria-controls="hw-stay">See a stay, step by step</button>
                 </div>
                 <div class="hw-journey__track" id="hw-stay">
@@ -130,7 +130,7 @@
     <!-- ``number``, ``title``, ``tag``, ``alt``, ``text``, ``link`` to book; the body holds the rows of the card -->
     <template id="journey_step">
         <li class="hw-step">
-            <img t-attf-src="/hotel_website/static/src/img/journey/{{number}}.webp" t-att-alt="alt" loading="lazy" width="1280" height="720"/>
+            <img t-attf-src="/hotel_website/static/src/img/journey/{{number}}.webp" t-att-alt="alt" loading="lazy" width="1920" height="1080"/>
             <div class="hw-step__text">
                 <h3><span t-out="number" aria-hidden="true"/><t t-out="title"/></h3>
                 <p t-out="text"/>

@@ -1,12 +1,13 @@
 // A guest's whole stay, told by scrolling. Every frame is worked out from the story time alone, so it runs forwards
 // and backwards; the page says where in the story it should be and a light spring carries the picture there, never faster than people move. Three places: "down" (garden, lobby, desk, lift), "up" (lift, corridor, room, balcony) and the restaurant.
 import { can3D, createStage, THREE } from './kit.js';
-import { Actor, footShadows, heading, lightPeople, loadPeople } from './people.js';
+import { Actor, dressed, footShadows, heading, lightPeople, loadPeople } from './people.js';
 import { buildProps } from './props.js';
 import { buildLift } from './lift.js';
 import { buildCorridor } from './corridor.js';
 import { buildLobby } from './lobby.js';
 import { buildRestaurant } from './restaurant.js';
+import { STEM } from './table.js';
 import { buildRoom, roomStyle } from './room.js';
 import { buildBay } from './bay.js';
 
@@ -48,9 +49,9 @@ const SHOTS = [
     [61, 'room', 'balcony', view([1.1, 1.5, -10.6], [-.3, 1.47, -10.42], 40), view([.95, 1.52, -10.75], [-.3, 1.5, -10.45], 36)],
     [64, 'dining', 'dining', [12.7, 1.75, -8.1, 24, 1.95, -7.4, 58], [14.9, 1.65, -8.1, 24, 1.8, -7.3, 52]],
     [68.4, 'dining', 'dining', [15.9, 1.55, -8.35, 18.3, 1.3, -7.0, 44], [16.2, 1.52, -8.3, 18.4, 1.32, -6.9, 40]],
-    [71.4, 'dining', 'dining', [22.4, 1.45, -4.5, 25, 1.1, -6.35, 50], [22.75, 1.4, -4.6, 25, 1.08, -6.3, 45]],
-    [76.4, 'dining', 'dining', [23.35, 1.3, -4.95, 24.85, 1.02, -6.25, 48], [23.45, 1.28, -5.0, 24.9, 1.02, -6.2, 43]],
-    [79.2, 'dining', 'dining', [23.9, 1.3, -5.5, 25.1, 1.2, -6.24, 40], [24.0, 1.3, -5.45, 25.1, 1.2, -6.26, 34]],
+    [71.4, 'dining', 'dining', [22.3, 1.52, -5.35, 25, 1.02, -6.2, 48], [22.65, 1.5, -5.5, 25, 1.0, -6.22, 44]],
+    [76.4, 'dining', 'dining', [23.3, 1.46, -5.5, 24.95, .98, -6.22, 52], [23.42, 1.44, -5.55, 24.95, .97, -6.2, 47]],
+    [79.2, 'dining', 'dining', [23.7, 1.42, -5.5, 25.05, 1.02, -6.2, 46], [23.82, 1.38, -5.55, 25.05, 1.05, -6.22, 41]],
     [82, 'room', 'balcony', view([.35, 1.62, -9.3], [.9, 2.3, -16], 60), view([-.1, 1.7, -10.3], [.7, 2.9, -16], 56)],
     [94, 'room', 'morning', view([-.1, 1.55, -3.55], [-1.75, 1.22, -5.1], 46), view([-.3, 1.52, -3.8], [-1.75, 1.28, -5.1], 42)],
     [98, 'room', 'morning', view([-.85, 1.55, -8.4], [.15, 1.1, -2], 50), view([-.8, 1.5, -8.2], [.1, 1.05, -3], 46)],
@@ -101,7 +102,7 @@ export async function createJourney(canvas, data, { onTime } = {}) {
     scene.traverse((o) => { o.castShadow = false; }); // their light is baked; only people and props throw shadows
 
     // ---------------------------------------------------------------- cast and props
-    const cast = {}, role = (name, ...at) => { const actor = cast[name] = new Actor(people[name], name, ...at); scene.add(actor.mesh); return actor; };
+    const cast = {}, role = (name, ...at) => { const actor = cast[name] = new Actor(LOOKS[name] ? dressed(people[name], LOOKS[name]) : people[name], name, ...at); scene.add(actor.mesh); return actor; };
     const guest = role('guest', 1.28, 8.9, PI), clerk = role('receptionist', -.45, -14.02, 0), porter = role('bellhop', 2.2, -10.9, -1.9), waiter = role('waiter', ...R(0, 1.4), PI / 2), maid = role('housekeeper', ...R(0, .5), PI / 2);
     const extra = (name, x, z, yaw, seed) => { const actor = cast[`${name}2`] = new Actor(people[name], name, x, z, yaw, seed); scene.add(actor.mesh); return actor; }, barman = extra('waiter', 18.6, -14.62, .25, 3), diner = extra('receptionist', 17.31, -8.76, PI * .75, 8); // two more people at dinner
     const prop = buildProps(kit); scene.add(...Object.values(prop));
@@ -167,6 +168,8 @@ const R = (x, z) => [ROOM.x - z, ROOM.z + x]; // a spot on the floor of the room
 const spot = (x, y, z) => V(...inRoom(x, y, z));
 const TABLE = { x: 24.5, z: -5.65, taken: [7, 3] }; // by the arch over the sea; her seat is the one that looks inland
 
+const LOOKS = { waiter: { crop: 1, skin: [.82, .84, .9] } }; // in this story he has hair, unlike the barman
+
 /** Who does what when. Returns film(T), which places the props that follow from it. */
 function script({ guest, clerk, porter, waiter, maid, barman, diner, lobby, lift, corridor, entry, prop, floor }) {
     const face = (a) => V(Math.sin(a), 0, Math.cos(a)), left = (a) => V(Math.cos(a), 0, -Math.sin(a));
@@ -190,7 +193,7 @@ function script({ guest, clerk, porter, waiter, maid, barman, diner, lobby, lift
     for (const side of ['L', 'R']) clerk.hand(side, 15.5, 18.6, keys(side), { fingers: [-.2, -.25, 1], palm: [0, -1, 0], grip: .25 }); clerk.turn(15.2, -.3); clerk.turn(18.8, .1);
     const card = (T) => V(lerp(-.3, .12, ramp(T, 20.35, .7)), 1.106, lerp(-13.42, -12.74, ramp(T, 20.35, .7))), handover = 21.35;
     const shownCard = (T) => { const { pos, yaw } = guest.stance(T); return pos.addScaledVector(left(yaw), -.1).addScaledVector(face(yaw), .3).setY(1.2); };
-    guest.hand('R', 20.7, 23.4, (T) => card(T).add(V(0, .025, 0)).lerp(shownCard(T), ramp(T, handover, .8)), { fingers: [-.15, -.2, 1], palm: [.2, -1, 0], grip: .35, ease: .55 }).lean(20.7, 21.4, .3, 0, .6).look(20.3, 22.9, (T) => T < handover + .2 ? card(T) : shownCard(T), .3);
+    guest.hand('R', 20.7, 21.6, (T) => card(T).add(V(0, .025, 0)), { fingers: [-.15, -.2, 1], palm: [.2, -1, 0], grip: .35, ease: .55 }).hand('R', handover, 23.4, shownCard, { hold: 'rim', fingers: [.35, .25, 1], palm: [.55, .8, -.1], ease: .8 }).lean(20.7, 21.4, .3, 0, .6).look(20.3, 22.9, (T) => T < handover + .2 ? card(T) : shownCard(T), .3);
     clerk.hand('R', 18.9, 20.35, (T) => V(-.2, 1.3, -13.62).lerp(card(T).add(V(0, .03, -.02)), ramp(T, 19.4, .7)), { fingers: [.1, -.2, 1], palm: [0, -1, .1], grip: .2, ease: .5 }).lean(19.4, 20.8, .46, 0, .6);
     // 3 Bags
     const deck = { x: 1.18, z: -11.55, yaw: 1.1 - PI / 2 }, pick = 25.0, stow = 27.4, onDeck = V(deck.x, .8, deck.z);
@@ -205,13 +208,13 @@ function script({ guest, clerk, porter, waiter, maid, barman, diner, lobby, lift
     porter.place(31.4, -9.1, -13.98, -PI / 2); porter.walk(32.1, [[-12.78, -13.98]], { speed: 1.25 }); guest.place(31.4, -8.55, -13.15, -1.75); guest.walk(32.5, [[-10.6, -13.6], [-12.4, -13.75]]);
     guest.place(34.9, -.46, 1.2, PI); porter.place(34.9, .46, 1.24, PI); guest.look(35.2, 36.6, porter).look(36.9, 39, V(0, 2.5, .1)); porter.look(35.5, 36.8, guest).look(37, 39, V(0, 2.5, .1));
     porter.talk(35.6, 36.8, true); guest.talk(35.6, 36.8);
-    porter.hand('L', 34.9, 39.18, () => porter.joint('spine', V(.03, .0, -.17)), { fingers: [-.8, -.3, 0], palm: [0, 0, -1], grip: .4, ease: .02 }).hand('R', 34.9, 39.18, () => porter.joint('spine', V(-.03, .02, -.18)), { fingers: [.8, -.3, 0], palm: [0, 0, -1], grip: .4, ease: .02 });
+    porter.behind('L', 34.9, 39.18, .02).behind('R', 34.9, 39.18, .02);
     porter.place(39.2, -.28, 1.5, PI); porter.walk(39.9, [[-.36, -2.6]], { speed: 1.15 }); push(porter, 39, 45.4, .8, .44, 1.0, .17); guest.place(39.2, .5, 1.35, PI); guest.walk(40.2, [[.5, -2]], { speed: 1.15 });
     // 5 Your room
     porter.place(41, -.36, -3.2, PI); porter.walk(41, [[-.38, -7.4]], { speed: 1.2 }); guest.place(41, .46, -3.5, PI); guest.walk(41, [[.46, -7.9]], { speed: 1.2 }); guest.look(41.8, 44, porter).look(44.9, 46.2, V(1, 1.1, -9.6)); porter.look(42.2, 43.8, guest);
     porter.talk(42, 43.8, true); guest.talk(42, 43.8);
     porter.place(44.4, -.38, -7.1, PI); porter.walk(44.4, [[-.4, -7.7]], { speed: .8 }); guest.place(44.4, .42, -8.6, PI); guest.walk(44.4, [[.5, -9.62]], { speed: 1.1, face: PI * .52 });
-    const lock = V(.95, 1.14, -9.6); guest.hand('R', 45.2, 46.1, lock, { fingers: [0, .1, 1], palm: [-.3, -.6, 0], grip: .5, ease: .5 }).lean(45.2, 46.1, .12); guest.walk(46.4, [[1.5, -10.02], [2.6, -10.05]], { speed: 1.1 });
+    const lock = V(.95, 1.14, -9.6); guest.hand('R', 45.2, 46.1, lock, { hold: 'rim', fingers: [0, .05, 1], palm: [1, .25, 0], ease: .5 }).lean(45.2, 46.1, .12); guest.walk(46.4, [[1.5, -10.02], [2.6, -10.05]], { speed: 1.1 });
     guest.place(47.4, ...R(0, .2), PI / 2); guest.walk(47.6, [R(-.1, -1.7), R(-.45, -3.6)], { speed: 1.15 }); guest.look(48.4, 50.6, spot(.5, 1.5, -8)); porter.place(47.4, ...R(.05, 1.0), PI / 2); porter.walk(47.4, [R(.4, -1.0), R(.95, -2.75)], { speed: 1.35, face: PI / 2 });
     const rest = spot(1.24, .5, -2.83), drop = 52.2; porter.carry('R', 47.4, drop - .7).hand('R', drop - .85, drop + .2, rest, held).lean(drop - .9, drop + .1, .5, .28, .65).look(drop - .8, drop + .2, rest, .3).look(drop + .5, 54, guest); porter.show(22.6, 54).show(115.6, 126);
     porter.talk(52.9, 53.9, true); guest.talk(52.9, 53.9);
@@ -224,28 +227,30 @@ function script({ guest, clerk, porter, waiter, maid, barman, diner, lobby, lift
     waiter.place(64, 18.5, -7.0, -PI / 2 - .15); waiter.look(64, 71.4, guest).talk(68.6, 70.8, true); waiter.namaste(67, 68.5); waiter.hand('L', 69.3, 71.4, (T) => { const { pos, yaw } = waiter.stance(T); return pos.addScaledVector(left(yaw), .52).addScaledVector(face(yaw), .2).setY(1.12); }, { fingers: [.9, .05, .35], palm: [0, 1, .3], grip: .06, ease: .7 });
     barman.show(64, 71.4).look(64, 68, guest).lean(64, 71.4, .1); for (const side of ['L', 'R']) barman.hand(side, 64, 71.4, (T) => V(18.75 + (side === 'L' ? .14 : -.14) + (side === 'R' ? .05 * Math.sin(T * 5) : 0), 1.17, -14.05), { fingers: [side === 'L' ? -.4 : .4, -.2, 1], palm: [0, -1, 0], grip: .3 });
     diner.show(64, 71.4).sit(64, 71.4).talk(64, 71.4); for (const side of ['L', 'R']) diner.hand(side, 64, 71.4, () => { const { pos, yaw } = diner.stance(64); return pos.addScaledVector(face(yaw), .37).addScaledVector(left(yaw), side === 'L' ? .17 : -.17).setY(.79); }, { fingers: [side === 'L' ? -.4 : .4, 0, 1], palm: [0, -1, 0], grip: .25 });
-    const inland = -PI / 4, seat = V(TABLE.x + .6, 0, TABLE.z - .6), served = V(TABLE.x + .233, .775, TABLE.z - .233), at = (far, aside, y) => seat.clone().addScaledVector(face(inland), far).addScaledVector(left(inland), aside).setY(y);
-    guest.place(71.4, seat.x, seat.z, inland); guest.sit(71.4, 82); guest.look(71.6, 74.8, waiter).look(74.9, 76, served, .4).look(76.4, 77.3, waiter).look(77.3, 78.6, served, .4).look(78.6, 79.2, waiter).look(79.4, 80.4, V(23.2, 1.2, -5.1)); guest.talk(72.6, 74.6).talk(78.4, 79.2, true).talk(79.6, 82);
-    const raise = (T) => at(.42, -.2, .765).lerp(at(.36, -.2, .98), ramp(T, 79.6, 1.1)), stem = V(0, .1, 0); // her glass
-    guest.hand('L', 71.4, 82, at(.4, .19, .785), { fingers: [-.5, 0, 1], palm: [0, -1, 0], grip: .25 }).hand('R', 71.4, 78.8, at(.38, -.2, .785), { fingers: [.5, 0, 1], palm: [0, -1, 0], grip: .25 }).hand('R', 78.8, 82, (T) => raise(T).add(stem), { fingers: [.55, .1, .85], palm: [.75, -.1, -.6], grip: .72, pole: [-.7, -.8, -.2] });
-    const table = heading(V(24.3, 0, -6.98), served), tray = (T) => { const { pos, yaw } = waiter.stance(T); return pos.addScaledVector(face(yaw), .4).addScaledVector(left(yaw), .1).setY(1.12).lerp(served, ramp(T, 75, .9)); };
-    waiter.place(71.4, 21.6, -7.75, PI / 2); waiter.walk(71.4, [[23.4, -7.7], [24.3, -6.98]], { face: table }); waiter.look(72.4, 74.8, guest).look(74.9, 76, served, .3).look(76, 77.2, guest).look(77.2, 78.3, served, .3).look(78.3, 79.2, guest);
-    waiter.hand('L', 71, 76, (T) => tray(T).add(V(0, -.012, 0)).addScaledVector(left(waiter.stance(T).yaw), .1), { fingers: [-.5, 0, .9], palm: [0, 1, 0], grip: .12 }).hand('R', 71, 76, (T) => tray(T).add(V(0, .01, 0)).addScaledVector(left(waiter.stance(T).yaw), -.15), { fingers: [.5, 0, .9], palm: [.4, .7, 0], grip: .3 }).lean(74.9, 76, .46, .05, .6).lean(77, 78.2, .4, .04, .6);
-    const lid = (T) => { const { pos, yaw } = waiter.stance(T); return (T < 77.3 ? tray(T) : served.clone()).add(V(0, .006, 0)).lerp(pos.addScaledVector(face(yaw), .3).addScaledVector(left(yaw), -.3).setY(1.08), ramp(T, 77.35, 1)); };
-    waiter.hand('R', 76.6, 80, (T) => lid(T).add(V(0, .195, 0)), { fingers: [.1, -.9, .5], palm: [.2, -.4, -1], grip: .8, ease: .6 }); waiter.talk(76, 77, true).talk(78.2, 79.2, true);
+    const inland = -PI / 4, seat = V(TABLE.x + .6, 0, TABLE.z - .6), served = V(TABLE.x + .233, .756, TABLE.z - .233), at = (far, aside, y) => seat.clone().addScaledVector(face(inland), far).addScaledVector(left(inland), aside).setY(y);
+    guest.place(71.4, seat.x, seat.z, inland); guest.sit(71.4, 82); guest.look(71.6, 74.8, waiter).look(74.9, 76, served, .4).look(76.4, 77.3, waiter).look(77.3, 78.6, served, .4).look(78.6, 79.4, waiter).look(79.5, 80.2, at(.5, -.2, .9), .3).look(80.4, 82, V(23.4, 1.3, -5.3)); guest.talk(72.6, 74.6).talk(78.4, 79.2, true).talk(80.4, 82);
+    const glassAt = at(.47, -.24, .756), toast = (T) => { const up = ramp(T, 79.9, 1.1); return glassAt.clone().lerp(at(.42, -.22, 1.04 + .012 * Math.sin(T * 2.2)), up).add(V(0, .05 * Math.sin(up * PI), 0)); }; // her glass
+    guest.hand('L', 71.4, 82, at(.36, .19, .775), { fingers: [-.5, 0, 1], palm: [0, -1, 0], grip: .25 }).hand('R', 71.4, 79, at(.34, -.2, .775), { fingers: [.5, 0, 1], palm: [0, -1, 0], grip: .25 }).hand('R', 79, 83, (T) => toast(T).add(V(0, STEM, 0)), { hold: 'stem', fingers: [.3, .08, 1], palm: [1, 0, 0], pole: [-.55, -1, -.2], ease: .8 }).lean(79.1, 80.1, .16, 0, .5);
+    // the plate comes covered, is set down with both hands, and the cover goes up
+    const stand = [24.44, -6.66], table = heading(V(stand[0], 0, stand[1]), served), before = (actor, T, far, aside, y) => { const { pos, yaw } = actor.stance(T); return pos.addScaledVector(face(yaw), far).addScaledVector(left(yaw), aside).setY(y); }, KNOB = V(0, .16, 0);
+    const plate = (T) => before(waiter, T, .36, 0, 1.08).lerp(served, ramp(T, 75, 1)).add(V(0, .05 * Math.sin(PI * ramp(T, 75, 1)), 0));
+    const cover = (T, on, from, side) => { const up = ramp(T, from, 1.25); return on.clone().add(V(0, .013, 0)).lerp(before(waiter, T, .26, side, .94), up).add(V(0, .2 * Math.sin(PI * Math.min(1, up * 1.15)) ** 2, 0)); }, lid = (T) => cover(T, plate(T), 77.3, -.27);
+    const uncover = (from, to, where) => waiter.hand('R', from, to, (T) => where(T).add(KNOB), { hold: 'knob', fingers: [.25, -.1, 1], palm: [0, -1, 0], pole: [-.8, -.6, -.4], ease: .55 }).behind('L', from, to, .7);
+    waiter.place(71.4, 21.6, -7.75, PI / 2); waiter.walk(71.4, [[23.4, -7.6], stand], { face: table }); waiter.look(72.4, 74.8, guest).look(74.9, 76, served, .3).look(76, 76.8, guest).look(76.8, 78.3, served, .3).look(78.3, 79.2, guest);
+    waiter.bear(71, 75.9, plate).lean(74.9, 76, .42, .04, .6).lean(76.7, 77.7, .3, .02, .6); uncover(76.5, 80, lid); waiter.talk(76, 76.8, true).talk(78.3, 79.2, true);
     // 8 Night: nobody about, the bay goes round
     // 9 Breakfast
-    const desk = { base: spot(-2.14, .762, -4.66), stand: [-1.68, -4.95] }, ear = () => guest.joint('head', V(-.1, .035, -.005)); guest.place(94, ...R(...desk.stand), heading(spot(desk.stand[0], 0, desk.stand[1]), desk.base));
+    const desk = { base: spot(-2.14, .762, -4.66), stand: [-1.68, -4.95] }, ear = () => guest.joint('head', V(.086, .058, .05)); guest.place(94, ...R(...desk.stand), heading(spot(desk.stand[0], 0, desk.stand[1]), desk.base));
     const answer = (T) => desk.base.clone().add(V(0, .098, 0)).lerp(ear(), ramp(T, 94.75, .75) * (1 - ramp(T, 97.1, .7)));
-    guest.hand('R', 94, 97.9, answer, { fingers: [.05, 1, .15], palm: [1, 0, .3], grip: .8, ease: .4, pole: [-.8, -1, .1] }).lean(94, 94.75, .55, .12, .5).lean(97.3, 97.8, .55, .12, .5).look(94, 94.8, desk.base).look(95, 97.2, spot(.2, 1.45, -3.2)).hand('L', 95.2, 96.8, (T) => { const { pos, yaw } = guest.stance(T); return pos.addScaledVector(left(yaw), .2).addScaledVector(face(yaw), .2).setY(1.03 + .03 * Math.sin(T * 4)); }, { fingers: [-.2, .5, 1], palm: [-.2, .9, .2], grip: .2 });
+    guest.hand('L', 94, 97.9, (T) => answer(T).add(V(.034, 0, 0).applyAxisAngle(V(0, 1, 0), guest.stance(T).yaw)), { fingers: [-.05, .9, -.3], palm: [-1, 0, 0], grip: .72, ease: .4, pole: [.6, -1, .1] }).lean(94, 94.75, .55, .12, .5).lean(97.3, 97.8, .55, .12, .5).look(94, 94.8, desk.base).look(95, 97.2, spot(-2.27, 1.5, -3.57)).hand('R', 95.2, 96.8, (T) => { const { pos, yaw } = guest.stance(T); return pos.addScaledVector(left(yaw), -.2).addScaledVector(face(yaw), .2).setY(1.03 + .03 * Math.sin(T * 4)); }, { fingers: [.2, .5, 1], palm: [.2, .9, .2], grip: .2 });
     guest.place(98, ...R(.3, -7.1), -PI / 2); guest.place(102.4, ...R(-.35, -7.35), 0); guest.look(98.4, 107, waiter).look(103.6, 105.4, spot(.5, .9, -7.3)); waiter.show(64, 79.2).show(98, 107); waiter.place(98, ...R(.1, .5), PI / 2); waiter.walk(98.2, [R(.05, -1.6), R(-.05, -3.4)], { speed: 1.1 }); push(waiter, 97.6, 102.9, .86, .52, .9, .15);
     waiter.look(98.6, 103, guest).look(103, 104.6, spot(.5, .9, -7.3)).look(104.8, 107, guest); waiter.place(102.4, ...R(1.03, -7.22), PI);
-    const plate = { x: .5, z: -7.25, yaw: -PI / 2 }, opened = (T) => { const k = ramp(T, 103.6, 1.1); return spot(plate.x + .02 + k * .2, .8 + .24 * Math.sin(k * 1.9), plate.z + .06 + k * .3); };
-    waiter.hand('R', 102.8, 107, (T) => opened(T).add(V(0, .195, 0)), { fingers: [.1, -.9, .5], palm: [.2, -.4, -1], grip: .8, ease: .6 }).lean(102.8, 104.3, .42, .04, .6).lean(104.3, 106.6, .08); waiter.hand('L', 104.6, 106.4, (T) => { const { pos, yaw } = waiter.stance(T); return pos.addScaledVector(left(yaw), .28).addScaledVector(face(yaw), .3).setY(1.06); }, { fingers: [.3, .1, 1], palm: [-.1, 1, 0], grip: .08, ease: .6 });
+    const BREAKFAST = { x: .5, z: -7.25, yaw: -PI / 2 }, tray = spot(BREAKFAST.x, .8, BREAKFAST.z + .06), opened = (T) => cover(T, tray, 103.5, -.29);
+    uncover(102.8, 107, opened); waiter.lean(102.8, 104.2, .4, .04, .6).lean(104.3, 106.6, .06);
     waiter.talk(104.8, 106.4, true); guest.talk(103, 104.4, false); guest.talk(104.8, 106.6); guest.namaste(105.3, 106.5);
     // 10 Check out
     guest.place(107, .12, -12.2, PI); clerk.place(107, -.1, -13.98, .05); clerk.show(0, 39).show(107, 115.6).show(119, 126); clerk.look(107, 116, guest).look(107.6, 109, V(.05, 1.1, -13.0)); guest.look(107, 108, clerk).look(108, 110.2, V(.05, 1.1, -13.0)).look(110.2, 111.6, clerk);
-    const bill = (T) => V(.16, 1.104, lerp(-13.42, -12.8, ramp(T, 107.9, .5))); clerk.hand('R', 107, 107.9, (T) => bill(T).add(V(-.06, .05, -.1)), { fingers: [.2, -.1, 1], palm: [0, -1, 0], grip: .2 }).lean(107, 108.8, .5, 0, .6); guest.hand('R', 108.2, 110.2, (T) => bill(T).add(V(.02 + .03 * Math.sin(T * 8), .05, .06 + .015 * Math.cos(T * 11))), { fingers: [-.2, -.5, 1], palm: [-.5, -.8, 0], grip: .75, ease: .5 }).lean(108.2, 110.2, .3, 0, .5);
+    const bill = (T) => V(.16, 1.104, lerp(-13.42, -12.8, ramp(T, 107.9, .5))); clerk.hand('R', 107, 107.9, (T) => bill(T).add(V(-.06, .05, -.1)), { fingers: [.2, -.1, 1], palm: [0, -1, 0], grip: .2 }).lean(107, 108.8, .5, 0, .6); guest.hand('R', 108.1, 110.3, (T) => bill(T).add(V(.03 + .035 * Math.sin(T * 1.6) + .008 * Math.sin(T * 13), .043 + .02 * (1 - ramp(T, 108.3, .4)), .05 + .008 * Math.cos(T * 11))), { hold: 'pen', fingers: [.45, -.42, 1], palm: [.75, -.65, 0], pole: [-.8, -.8, -.4], ease: .5 }).lean(108.2, 110.2, .3, 0, .5);
     clerk.talk(108.8, 110.2, true); guest.talk(108.8, 110).talk(110.3, 110.9, true);
     clerk.namaste(110.4, 111.8);
     const leave = 111.3; guest.hand('R', leave - .8, 111.6, bag, held).lean(leave - .85, leave + .1, .42, .3, .6).carry('R', leave, 116, .25);
@@ -280,16 +285,17 @@ function script({ guest, clerk, porter, waiter, maid, barman, diner, lobby, lift
             const { pos, yaw } = T >= 34.9 && T < 39.2 ? { pos: V(0, 0, 1.86), yaw: PI / 2 } : ahead(porter, .8)(T); put('trolley', pos, yaw); put('suitcase', pos.clone().setY(.8), yaw);
         }
         // key card: clerk, guest, lock
-        if (T >= 19 && T < 20.1) inPalm('card', clerk, 'R', V(.024, -.09, .01), [PI / 2, 0, PI / 2]); else if (T >= 20.1 && T < handover) put('card', card(T), PI + .3); else if ((T >= handover && T < 23.4) || (T >= 44.6 && T < 46.6)) inPalm('card', guest, 'R', V(.026, -.145, .012), [PI / 2, 0, PI / 2]);
+        if (T >= 19 && T < 20.1) inPalm('card', clerk, 'R', V(.024, -.09, .01), [PI / 2, 0, PI / 2]); else if (T >= 20.1 && T < handover) put('card', card(T), PI + .3); else if ((T >= handover && T < 23.4) || (T >= 44.6 && T < 46.6)) inPalm('card', guest, 'R', V(.018, -.142, .012), [PI / 2, 0, PI / 2]);
         if (T >= 107 && T < 111.6) put('bill', bill(T).setY(1.103), PI);
+        if (T >= 108.2 && T < 110.6) inPalm('pen', guest, 'R', V(.038, -.112, .022), [0, 0, 0]);
         // telephone
         if (T >= 94 && T < 107) {
             put('phone', desk.base, -PI / 2); const up = ramp(T, 94.75, .75) * (1 - ramp(T, 97.1, .7)), h = put('handset', desk.base.clone().add(V(0, .098, 0)), 0); h.rotation.set(PI / 2, 0, PI / 2);
-            if (up > 0) { const q = h.quaternion.clone(), head = guest.bones.head.getWorldQuaternion(new THREE.Quaternion()).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(.35, PI / 2, 0))); h.position.copy(answer(T)); h.quaternion.copy(q.slerp(head, up)); }
+            if (up > 0) { const q = h.quaternion.clone(), head = guest.bones.head.getWorldQuaternion(new THREE.Quaternion()).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-.95, -PI / 2 - .3, 0))); h.position.copy(answer(T)); h.quaternion.copy(q.slerp(head, up)); }
         }
         // dinner in the restaurant, breakfast in the room
-        if (T >= 71.4 && T < 82) { put('dish', tray(T)); if (T < 79.2) put('cloche', lid(T)); put('glass', raise(T)); }
-        if (T >= 98 && T < 107) { const { pos, yaw } = T < 102.4 ? ahead(waiter, .86)(T) : { pos: spot(plate.x, 0, plate.z), yaw: plate.yaw }; put('dinner', pos, yaw); put('dish', pos.clone().addScaledVector(face(yaw), .06).setY(.8)); put('cloche', T < 102.4 ? pos.clone().addScaledVector(face(yaw), .06).setY(.8) : opened(T)); if (T >= 103.6) prop.cloche.rotation.z = -.5 * ramp(T, 103.6, 1.1); }
+        if (T >= 71.4 && T < 82) { put('dish', plate(T), inland); if (T < 79.2) put('cloche', lid(T)); put('glass', toast(T)).rotation.z = -.07 * ramp(T, 80.2, .8); if (T > 77.4) put('steam', plate(T).add(V(0, .03, 0))); }
+        if (T >= 98 && T < 107) { const { pos, yaw } = T < 102.4 ? ahead(waiter, .86)(T) : { pos: spot(BREAKFAST.x, 0, BREAKFAST.z), yaw: BREAKFAST.yaw }; put('dinner', pos, yaw); const on = pos.clone().addScaledVector(face(yaw), .06).setY(.8); put('breakfast', on, yaw); put('cloche', T < 102.4 ? on.clone().add(V(0, .013, 0)) : opened(T)); if (T > 103.6) put('steam', on.add(V(0, .03, 0))); }
         // doors
         const slide = 1.7 * (ramp(T, 7.5, 1.2) * (1 - ramp(T, 10, .1)) + ramp(T, 112, 1.2)); entry[0].position.x = -slide; entry[1].position.x = slide;
         lift.set(T < 39 ? (T < 34.9 ? 1 : 0) : ramp(T, 39.1, 1.1), T < 34.9 ? 0 : lerp(0, floor, soft((T - 35.3) / 3.3)));

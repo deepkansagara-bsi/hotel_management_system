@@ -1,6 +1,7 @@
 // Restaurant and bar, to the right of the lobby (x 12…28, z −16…0): a ribbed vault that ends in a great arch over the sea.
 import { THREE, random } from './kit.js';
 import * as D from './decor.js';
+import { cutlery, napkin, plate, wineGlass } from './table.js';
 
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z), lerp = THREE.MathUtils.lerp;
 const X0 = 12, X1 = 28, NORTH = -11.2, SOUTH = -3.8, MID = -7.5, SPRING = 3.05, RISE = 1.45, FLAT = 3.75, BAYS = 4, BAY = (X1 - X0) / BAYS; // the vault stands on two arcades
@@ -43,11 +44,17 @@ export function buildRestaurant(kit, { taken = [] } = {}) {
     // ---------------------------------------------------------------- round tables down the vault
     const tables = [], chairs = [], plates = [], glasses = [], lights2 = [], flowers = [], napkins = [], forks = [];
     for (const z of [-9.35, -5.65]) for (const x of [14.6, 17.9, 21.2, 24.5]) tables.push([x, z, 4]);
-    const set = (x, z, seats, offset = PI / 4, chairsToo = true, busy = -1) => {
+    const set = (x, z, seats, offset = PI / 4, chairsToo = true, busy = -1, bare = false) => { // busy: seat of whoever dines; bare: the side the visitor sits at is free
         glow.dark(x, .012, z, 2.1, 2.1, .62).light(x, .77, z, 1.3, 1.3, .2); blocks.push([x - .55, x + .55, .1, .74, z - .55, z + .55]); flowers.push(at(x, .755, z, x)); lamp(x, 1.6, z, .5, 3.4); lights2.push(at(x + .17, .755, z + .1), at(x - .16, .755, z - .12));
-        for (let i = 0; i < seats; i++) { const a = offset + i * PI * 2 / seats, c = Math.cos(a), s = Math.sin(a), turn = -a - PI / 2; if (chairsToo) { chairs.push(at(x + c * .83, 0, z + s * .83, turn)); } plates.push(at(x + c * .33, .755, z + s * .33)); if (i !== busy) napkins.push(at(x + c * .33, .775, z + s * .33, turn)); forks.push(at(x + c * .33, .756, z + s * .33, turn)); glasses.push(at(x + c * .22 - s * .17, .755, z + s * .22 + c * .17), at(x + c * .3 - s * .23, .755, z + s * .3 + c * .23, 0, .82)); }
+        for (let i = 0; i < seats; i++) {
+            const a = offset + i * PI * 2 / seats, c = Math.cos(a), s = Math.sin(a), turn = -a - PI / 2, lay = (out, aside, y, k = 1) => at(x + c * out - s * aside, y, z + s * out + c * aside, turn, k); // ``out`` from the middle, ``aside`` to the guest's left
+            if (bare && (i === 1 || i === 2)) { chairs.push(lay(.83, 0, 0)); continue; }
+            if (chairsToo && i !== busy - 1) chairs.push(lay(.83, 0, 0)); // the place beside whoever dines is left free for the waiter
+            forks.push(lay(.33, 0, .756)); glasses.push(lay(.22, -.215, .755, .84));
+            if (i !== busy) { plates.push(lay(.33, 0, .755)); napkins.push(lay(.33, 0, .757)); glasses.push(lay(.13, -.185, .755)); } // who is dining has their own
+        }
     };
-    tables.forEach(([x, z, n], i) => { set(x, z, n, PI / 4, true, i === taken[0] ? taken[1] : -1); hang.push(at(x, 2.75, z, x, 1.5)); cords.push(at(x, 2.75, z, 0, [1.6, 2.3, 1.6])); lamp(x, 2.2, z, 1.5, 5); });
+    tables.forEach(([x, z, n], i) => { set(x, z, n, PI / 4, true, i === taken[0] ? taken[1] : -1, i === 3); hang.push(at(x, 2.75, z, x, 1.5)); cords.push(at(x, 2.75, z, 0, [1.6, 2.3, 1.6])); lamp(x, 2.2, z, 1.5, 5); });
     // Booths under the garden windows: horseshoe benches
     const booths = bays.map((x) => [x, -1.55]); booths.forEach(([x, z], i) => {
         const fabric = kit.velvet(i % 2 ? D.palette.navy : D.palette.plum), R = 1.18, n = 84, ch = 21, wrap = (u) => lerp(1.12 * PI, -.12 * PI, u), row = (rows) => kit.sheet(n, rows.length - 1, (u, v) => { const a = wrap(u), [k, h, pinch] = rows[Math.round(v * (rows.length - 1))], q = k - (pinch ? .03 * Math.abs(Math.sin(u * ch * PI)) ** .6 - .03 : 0); return [x + Math.cos(a) * q, h, z + Math.sin(a) * q]; }, [4.6, 1]);
@@ -56,9 +63,8 @@ export function buildRestaurant(kit, { taken = [] } = {}) {
     });
     const cloth = D.clothTable(kit), every = [...tables, ...booths.map(([x, z]) => [x, z - .1])].map(([x, z]) => at(x, 0, z, x));
     group.add(cloth.scatter(every), D.diningChair(kit, { fabric: kit.velvet(D.palette.coral) }).scatter(chairs));
-    const lathe = (profile, n = 14) => kit.lathe(0, 0, 0, profile, kit.seg(n));
-    group.add(kit.batch().add(mat.white, lathe([[0, .012], [.09, .012], [.13, .02], [.132, .016], [.09, .004]], 24)).add(mat.brass, kit.ring(0, .019, 0, .128, .0025, 28)).scatter(plates, { cast: false, reflect: false }), kit.batch().add(kit.linen(D.palette.coral), kit.lathe(0, 0, 0, [[.045, 0], [.03, .05], [.012, .07], [.04, .13], [0, .11]], 9)).scatter(napkins, { cast: false, reflect: false }), kit.batch().add(mat.brass, kit.box(-.17, -.162, 0, .003, -.09, .09), kit.box(-.19, -.182, 0, .003, -.08, .08), kit.box(.162, .17, 0, .003, -.09, .09)).scatter(forks, { cast: false, reflect: false }),
-        kit.batch().add(mat.crystal, lathe([[.034, 0], [.032, .004], [.004, .01], [.004, .09], [.02, .105], [.036, .14], [.037, .175], [.03, .205]], 9)).scatter(glasses, { cast: false, reflect: false }), D.bouquet(kit, { radius: .13 }).scatter(flowers, { cast: false, reflect: false }), D.candle(kit).scatter(lights2, { cast: false, reflect: false }));
+    const small = { cast: false, reflect: false };
+    group.add(plate(kit).scatter(plates, small), napkin(kit, kit.linen(D.palette.coral)).scatter(napkins, small), cutlery(kit).scatter(forks, small), wineGlass(kit).scatter(glasses, small), D.bouquet(kit, { radius: .08, count: kit.small ? 9 : 16 }).scatter(flowers, small), D.candle(kit).scatter(lights2, small));
 
     // ---------------------------------------------------------------- bar: lit arches full of bottles, glowing onyx counter
     const BX = 19.4, W = 8.4, backBar = [-2.8, 0, 2.8], bottles = [[], [], [], []], tints = [[], [], [], []];
@@ -76,7 +82,7 @@ export function buildRestaurant(kit, { taken = [] } = {}) {
     for (let x = BX - 3.6; x <= BX + 3.7; x += 1.2) { lamp(x, .55, -12.75, .55, 2.8, 0xffa24e); glow.light(x, .013, -12.6, 2.2, 1.6, .34, 0xffa24e); }
     const stools = []; for (let i = 0; i < 8; i++) { const x = BX - 3.5 + i; stools.push(at(x, 0, -12.5, PI + (r() - .5) * .5)); glow.dark(x, .016, -12.5, .9, .9, .5); } group.add(D.barStool(kit).scatter(stools));
     for (let i = 0; i < 5; i++) { const x = BX - 3.2 + i * 1.6; hang.push(at(x, 2.55, -13.5, i, 1.05)); cords.push(at(x, 2.55, -13.5, 0, [1.4, 1.2, 1.4])); lamp(x, 2.1, -13.5, 1.2, 4); }
-    fine.put(D.orchid(kit, { height: .6 }), at(BX + 3.6, 1.14, -13.55)).put(D.bouquet(kit, { radius: .15 }), at(BX - 3.7, 1.14, -13.5)).put(D.tableLamp(kit, { height: .5 }), at(BX - 2.6, 1, -15.7), at(BX + 2.6, 1, -15.7)).add(mat.brass, kit.lathe(BX, 1.0, -15.72, [[.13, 0], [.14, .02], [.16, .2], [.17, .24], [.15, .23], [.02, .06], [0, .06]], 24)); for (const x of [BX - 1.4, BX + .5, BX + 2.2]) fine.put(D.candle(kit), at(x, 1.14, -13.3)); const trayed = []; for (let i = 0; i < 9; i++) trayed.push(at(BX + 1 + (i % 3) * .1, 1.14, -13.75 + (i / 3 | 0) * .1, 0, .9)); group.add(kit.batch().add(mat.crystal, lathe([[.034, 0], [.004, .01], [.004, .1], [.05, .16], [.052, .165]], 14)).scatter(trayed, { cast: false, reflect: false }));
+    fine.put(D.orchid(kit, { height: .6 }), at(BX + 3.6, 1.14, -13.55)).put(D.bouquet(kit, { radius: .11 }), at(BX - 3.7, 1.14, -13.5)).put(D.tableLamp(kit, { height: .5 }), at(BX - 2.6, 1, -15.7), at(BX + 2.6, 1, -15.7)).add(mat.brass, kit.lathe(BX, 1.0, -15.72, [[.13, 0], [.14, .02], [.16, .2], [.17, .24], [.15, .23], [.02, .06], [0, .06]], 24)); for (const x of [BX - 1.4, BX + .5, BX + 2.2]) fine.put(D.candle(kit), at(x, 1.14, -13.3)); const trayed = []; for (let i = 0; i < 9; i++) trayed.push(at(BX + 1 + (i % 3) * .1, 1.14, -13.75 + (i / 3 | 0) * .1, 0, .9)); group.add(wineGlass(kit).scatter(trayed, small));
     // High tables between bar and vault are left free: guests walk here
 
     // ---------------------------------------------------------------- terrace outside the arches, planting, curtains
@@ -89,9 +95,10 @@ export function buildRestaurant(kit, { taken = [] } = {}) {
     kit.bake(group, { lights, blocks, rooms: [[X0, X1, 0, FLAT, -16, 0]], ambient: { up: 0x2c2b3a, down: 0x3a3538, side: 0x2b2a3a } });
     const mirrors = []; group.traverse((o) => { if (o.isMesh && o.material === mat.hall) mirrors.push(o); });
     return {
-        group, mirrors, lamp: { pos: V(20, 4.9, MID), look: V(20, 0, MID), power: 22, angle: 1.3 }, glasses: [{ name: 'bar', from: V(BX, 1.7, -13.2), box: [X0, X1, 0, FLAT, -16, 0] }],
+        group, mirrors, lamp: { pos: V(20, 4.9, MID), look: V(20, 0, MID), power: 22, angle: 1.3 }, glasses: [{ name: 'bar', from: V(BX, 1.7, -13.2), box: [X0, X1, 0, FLAT, -16, 0], at: V(BX, 2.15, -15.98), to: V(0, 0, 1), w: 4, h: 1.2 }],
         anchors: { arch: V(12, 0, MID), table: V(17.9, 0, -5.65), bar: V(BX, 1.14, -13.1), barStaff: V(BX, 0, -14.7), sea: V(X1, 1.6, MID) },
-        cameras: { restaurant: { pos: V(13.1, 1.62, -7.5), look: V(24, 1.95, -7.5), fov: 58 }, table: { pos: V(16.4, 1.35, -7.2), look: V(19.5, 1, -4.6), fov: 55 }, bar: { pos: V(15.2, 1.6, -11.6), look: V(20.2, 1.5, -15.3), fov: 60 } },
+        serving: { restaurant: V(24.24, .757, -9.35), bar: V(BX - .1, 1.143, -13.3) },
+        cameras: { restaurant: { pos: V(13.1, 1.62, -7.5), look: V(24, 1.95, -7.5), fov: 58 }, table: { pos: V(16.4, 1.35, -7.2), look: V(19.5, 1, -4.6), fov: 55 }, bar: { pos: V(15.2, 1.6, -11.6), look: V(20.2, 1.5, -15.3), fov: 60 }, dish: { pos: V(23.56, 1.2, -9.3), look: V(24.4, .7, -9.35), fov: 48 }, drink: { pos: V(BX - .06, 1.31, -12.72), look: V(BX - .1, 1.225, -13.3), fov: 42 } },
         update() {},
         dispose() { group.removeFromParent(); group.traverse((o) => { o.geometry?.dispose(); o.dispose?.(); }); },
     };

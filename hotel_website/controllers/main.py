@@ -95,8 +95,11 @@ class HotelWebsite(http.Controller):
         room_types = self._room_types()
         values = hotel_values(room_types=room_types, room_count=sum(room_types.mapped('room_count')))
         values['dayuse_rows'] = self._dayuse_table(room_types, values['stay'])
-        values.update(self._services(room_types), sky=sky_values(values['stay']))
+        values.update(self._services(room_types), sky=sky_values(values['stay']), menus=self._menus())
         return request.render('hotel_website.home', values)
+
+    def _menus(self):
+        return request.env['hotel.frontdesk']._outlet_menus(request.env.company)
 
     def _services(self, room_types):
         """What the scenes of the guest services are made of: real rooms, prices and requests around an example guest."""
@@ -179,7 +182,7 @@ class HotelWebsite(http.Controller):
     def restaurant_bar(self, **kwargs):
         today = Stay(request.env, {}).today.isoformat()
         tonight = Stay(request.env, {'kind': 'day_use', 'date': today, 'start': 16, 'hours': 8})
-        return request.render('hotel_website.restaurant_bar', hotel_values(sky=sky_values(tonight, moments=())))
+        return request.render('hotel_website.restaurant_bar', hotel_values(sky=sky_values(tonight, moments=()), menus=self._menus()))
 
     @http.route('/contact', type='http', auth='public', website=True, sitemap=True)
     def contact(self, **kwargs):

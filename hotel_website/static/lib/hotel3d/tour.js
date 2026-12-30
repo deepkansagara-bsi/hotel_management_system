@@ -8,10 +8,12 @@ import { buildLift } from './lift.js';
 import { buildLobby } from './lobby.js';
 import { buildRestaurant } from './restaurant.js';
 import { buildRoom, roomStyle } from './room.js';
-import { createLife, TAKEN } from './life.js';
+import { createLife, createVisitor, TAKEN } from './life.js';
 import { createPlan } from './plan.js';
+import { LESSON, TYPED } from './piano.js';
 import { createSound } from './sound.js';
 import { loadPeople } from './people.js';
+import { createService, isDrink } from './table.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI, { clamp, smoothstep, smootherstep, lerp } = THREE.MathUtils;
 const HOLD = .24, EYE = 1.62; // share of the way between two stops on which the camera rests; height of the eyes (m)
@@ -37,12 +39,12 @@ const angles = (from, to) => { const d = V().subVectors(to, from); return { yaw:
 /**
  * rooms: [{bed, size}] in the order of their stops; floors: of the lift. spots: [{el, stop, anchor}] elements that stay on a point of the hotel
  * (stop: a list of stops, or null for every room); says: [{el, role}] what people say when they notice the visitor. sky: 'night' or 'day', later changed with ``sky()``.
- * onFade(0…1): how dark the picture should be. onState({stop, resting, walking, area, lights}): whenever one of these changes.
+ * onFade(0…1): how dark the picture should be. onState({stop, resting, walking, area, lights, playing, lesson, mirror}): whenever one of these changes; lesson: notes still to play, or null; mirror: the visitor sees themself.
  * The promise resolves when the garden is on screen.
  */
 export async function createTour(canvas, { name, place, rooms, floors = 8, spots = [], says = [], sky, onFade, onState }) {
     let frame = () => {}; // until the sets are built
-    const stage = createStage(canvas, { frame: (t, dt) => frame(t, dt) }), { kit, scene, camera } = stage, sound = createSound();
+    const stage = createStage(canvas, { frame: (t, dt) => frame(t, dt) }), { kit, scene, camera } = stage, sound = createSound({ onKey: (...key) => sets.lobby?.piano.press(...key) });
     const key = new THREE.SpotLight(0xffe9d2, 0, 14, 1.15, .8, 1.6); key.castShadow = !stage.small; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0004; key.shadow.normalBias = .02; key.layers.enableAll();
     scene.add(key, key.target); stage.renderer.shadowMap.autoUpdate = false; stage.floor = 0;
     await Promise.all([kit.ready(), document.fonts?.load("600 120px 'Space Grotesk'").catch(() => {})]);
@@ -50,7 +52,7 @@ export async function createTour(canvas, { name, place, rooms, floors = 8, spots
     const stops = [...HOTEL, ...rooms.map(({ bed, size }) => ({ set: roomStyle(bed, size), camera: 'entry', room: true, seconds: ROOM_SECONDS }))];
     const sets = {}, eyes = { lobby: V(0, 2.2, -9), restaurant: V(19, 1.8, -8.5), corridor: V(5, 1.6, 1.12) }, plans = {};
     const frustum = new THREE.Frustum(), sight = new THREE.Matrix4(), path = [], here = { pos: V(), look: V(), fov: 50 }, eye = { pos: V(), look: V(), fov: 50 };
-    let now = 0, target = 0, asked = 0, cut = null, dark = 1, shown, lit, dead = false, placed = false, life, lift, upper, glasses, dim = 0, dimmed = false, state = '', told = null, walked = 0, sway = 0; const stood = V();
+    let now = 0, target = 0, asked = 0, cut = null, dark = 1, shown, lit, dead = false, placed = false, life, visitor, service, lift, upper, glasses, dim = 0, dimmed = false, opened = 0, state = '', told = null, walked = 0, sway = 0; const stood = V();
 
     // ---------------------------------------------------------------- sets: built one at a time, compiled in the background, then their reflections are taken
     const make = {
@@ -70,16 +72,16 @@ export async function createTour(canvas, { name, place, rooms, floors = 8, spots
     const restore = () => { lit = null; if (shown) { arrange(shown); light(shown); } };
     const build = async (set) => {
         if (sets[set] || dead) return; const s = (make[set] || (() => buildRoom(kit, { style: set })))(); s.group.visible = false; scene.add(s.group); await stage.prepare(); if (dead) return;
-        sets[set] = s; surround(set); (s.glasses || []).forEach((g) => stage.reflect(g.name, g.from, g.box));
+        sets[set] = s; surround(set); if (s.serving) service = createService(kit, scene); (s.glasses || []).forEach((g) => stage.reflect(g.name, g.from, g.box, 256)); // seen from afar only: near, a glass is alive
         if (set === 'corridor') { // the mirror of the lift, once for each floor
             lift.group.visible = true; const u = kit.lookingGlass('lift').uniforms, { from, box: [a, b, c, d, e, f] } = lift.glass, of = new Map();
-            for (const spot of [LIFT_DOWN, LIFT_UP]) { liftTo(spot); const p = lift.group.localToWorld(V(a, c, e)), q = lift.group.localToWorld(V(b, d, f)); stage.reflect('lift', lift.group.localToWorld(from.clone()), [Math.min(p.x, q.x), Math.max(p.x, q.x), c, d, Math.min(p.z, q.z), Math.max(p.z, q.z)]); of.set(spot[0], { view: u.view.value, from: u.from.value.clone(), low: u.low.value.clone(), high: u.high.value.clone() }); }
-            glasses = of;
+            for (const spot of [LIFT_DOWN, LIFT_UP]) { liftTo(spot); const p = lift.group.localToWorld(V(a, c, e)), q = lift.group.localToWorld(V(b, d, f)); stage.reflect('lift', lift.group.localToWorld(from.clone()), [Math.min(p.x, q.x), Math.max(p.x, q.x), c, d, Math.min(p.z, q.z), Math.max(p.z, q.z)], 256); of.set(spot[0], { view: u.view.value, from: u.from.value.clone(), low: u.low.value.clone(), high: u.high.value.clone() }); }
+            glasses = of; const { at, to } = lift.glass; s.glasses = [{ ...lift.glass, get at() { return lift.group.localToWorld(at.clone()); }, get to() { return to.clone().transformDirection(lift.group.matrixWorld); }, shown: () => lift.group.visible && opened > .05 }];
         }
-        stage.mirrors = [...stage.mirrors, ...s.mirrors || []]; s.ready = true; restore();
+        stage.mirrors = [...stage.mirrors, ...s.mirrors || []]; stage.glasses.push(...(s.glasses || []).map((g) => Object.assign(g, { shown: g.shown || (() => s.group.visible) }))); s.ready = true; restore();
     };
     const queue = [...new Set(['lobby', 'people', 'restaurant', 'corridor', ...stops.map((s) => s.set)])];
-    const populate = async () => { const people = await loadPeople((role) => !stage.small && ['receptionist', 'bellhop'].includes(role) ? 1024 : 512); if (dead) return; const all = createLife(kit, scene, people, { on: { greet: (actor) => { told = { actor, until: performance.now() + 3800 }; } } }); await stage.prepare(); life = all; };
+    const populate = async () => { const people = await loadPeople((role) => !stage.small && ['receptionist', 'bellhop'].includes(role) ? 1024 : 512); if (dead) return; const all = createLife(kit, scene, people, { on: { greet: (actor) => { told = { actor, until: performance.now() + 3800 }; } } }); await stage.prepare(); life = all; visitor = createVisitor(kit, scene, people); };
     const stock = async () => {
         while (queue.length && !dead) {
             const wanted = stops[Math.round(target)].set, next = queue.includes(wanted) ? wanted : queue[0]; queue.splice(queue.indexOf(next), 1);
@@ -119,7 +121,7 @@ export async function createTour(canvas, { name, place, rooms, floors = 8, spots
 
     // ---------------------------------------------------------------- off the rails: the opening glide, a closer look, or on foot. Going over from one to the next is a flight, or a blink where a wall is between
     let over = null, change = null; const foot = { pos: V(), look: V(), fov: 62, yaw: 0, pitch: 0, way: [], going: V(), keys: new Set() };
-    const switchTo = (next, { dip = false, seconds = 1.7 } = {}) => { change = { from: { pos: eye.pos.clone(), look: eye.look.clone(), fov: eye.fov }, to: next, k: 0, dip, seconds: dip ? 1 : seconds }; over = next; stage.turn.tx = stage.turn.ty = 0; };
+    const switchTo = (next, { dip = false, seconds = 1.7 } = {}) => { if (playing() !== (next?.view === 'piano')) sitDown(!playing()); change = { from: { pos: eye.pos.clone(), look: eye.look.clone(), fov: eye.fov }, to: next, k: 0, dip, seconds: dip ? 1 : seconds }; over = next; stage.turn.tx = stage.turn.ty = 0; };
     const back = (options) => { if (over) switchTo(null, options); };
     const area = () => over === foot ? foot.area : isRoom(stops[Math.round(now)].set) ? stops[Math.round(now)].set : 'house';
     const survey = () => { // the plan of the floor the visitor is on: taken when it is first needed
@@ -150,16 +152,31 @@ export async function createTour(canvas, { name, place, rooms, floors = 8, spots
         const hit = origin.clone().addScaledVector(direction, origin.y / -direction.y); return hit.distanceTo(origin) < 26 && plan.clear(hit.x, hit.z) && plan.seen(origin, hit) ? hit : null;
     };
     const gone = new AbortController(), on = (el, type, fn) => el.addEventListener(type, fn, { signal: gone.signal });
+
+    // ---- at the piano: a finger or the mouse on the keys (gliding from one to the next), or the computer's own keys
+    const fingers = new Map(), playing = () => over?.view === 'piano'; let lesson = null; // fingers: who holds which key; lesson: the notes still to play
+    const teach = (notes) => { lesson = notes; sets.lobby.piano.show(notes?.[0]); };
+    const letGo = (who) => { const f = fingers.get(who); if (!f) return; fingers.delete(who); f.stop(); if (f.midi && ![...fingers.values()].some((o) => o.midi === f.midi)) sets.lobby.piano.release(f.midi); };
+    const strike = (who, midi, strength = .3) => {
+        if (fingers.get(who)?.midi === midi) return; const known = fingers.has(who); letGo(who); if (!midi) { if (known) fingers.set(who, { midi: null, stop() {} }); return; } sound.makeRoom(true); fingers.set(who, { midi, stop: sound.note(midi, strength) }); sets.lobby.piano.press(midi);
+        if (lesson && midi === lesson[0]) { teach(lesson.slice(1)); if (!lesson.length) { sets.lobby.piano.show(null); sound.applause(); } }
+    };
+    const keyAt = ({ clientX, clientY }) => { const box = canvas.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((clientX - box.left) / box.width * 2 - 1, 1 - (clientY - box.top) / box.height * 2), camera); return sets.lobby.piano.under(ray.ray); };
+    on(canvas, 'pointerdown', (ev) => { if (playing()) { canvas.setPointerCapture(ev.pointerId); fingers.set(ev.pointerId, { midi: null, stop() {} }); strike(ev.pointerId, keyAt(ev)); } }); on(canvas, 'pointermove', (ev) => { if (!playing()) return; if (fingers.has(ev.pointerId)) strike(ev.pointerId, keyAt(ev)); canvas.style.cursor = keyAt(ev) ? 'pointer' : ''; });
+    for (const type of ['pointerup', 'pointercancel']) on(canvas, type, (ev) => letGo(ev.pointerId)); on(window, 'blur', () => [...fingers.keys()].forEach(letGo)); on(window, 'keyup', (ev) => letGo(ev.code));
+    on(window, 'keydown', (ev) => { const midi = playing() && TYPED[ev.code]; if (!midi || ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey || ev.target.closest('input, textarea, select, [contenteditable]')) return; ev.preventDefault(); strike(ev.code, midi, ev.shiftKey ? .42 : .3); });
+    const sitDown = (yes) => { const { piano } = sets.lobby; stage.held = yes; canvas.style.touchAction = yes ? 'none' : 'pan-y'; canvas.style.cursor = ''; piano.letters.visible = yes && !stage.small; if (!yes) { [...fingers.keys()].forEach(letGo); teach(null); sound.makeRoom(false); } };
+
     on(canvas, 'pointermove', (ev) => { pointer.at = ev.pointerType === 'mouse' ? { x: ev.clientX, y: ev.clientY } : null; if (pointer.down && Math.hypot(ev.clientX - pointer.down.x, ev.clientY - pointer.down.y) > 7) pointer.down = null; }); on(canvas, 'pointerleave', () => { pointer.at = null; });
-    on(canvas, 'pointerdown', (ev) => { pointer.down = { x: ev.clientX, y: ev.clientY }; if (over?.glide) back({ seconds: 1.4 }); }); on(canvas, 'pointerup', () => { const spot = pointer.down && steady() && floorAt(pointer.down); pointer.down = null; if (spot && walkTo(spot)) { ring.position.set(spot.x, .02, spot.z); ring.ping = 1; } });
-    const KEYS = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd' }; on(window, 'keydown', (ev) => { const k = KEYS[ev.code]; if (k && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !ev.target.closest('input, textarea, select, [contenteditable]') && steady() && stepOff()) foot.keys.add(k); }); on(window, 'keyup', (ev) => foot.keys.delete(KEYS[ev.code])); on(window, 'blur', () => foot.keys.clear());
+    on(canvas, 'pointerdown', (ev) => { pointer.down = { x: ev.clientX, y: ev.clientY }; if (over?.glide) back({ seconds: 1.4 }); }); on(canvas, 'pointerup', () => { const spot = pointer.down && steady() && !playing() && floorAt(pointer.down); pointer.down = null; if (spot && walkTo(spot)) { ring.position.set(spot.x, .02, spot.z); ring.ping = 1; } });
+    const KEYS = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd' }; on(window, 'keydown', (ev) => { const k = KEYS[ev.code]; if (k && !playing() && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !ev.target.closest('input, textarea, select, [contenteditable]') && steady() && stepOff()) foot.keys.add(k); }); on(window, 'keyup', (ev) => foot.keys.delete(KEYS[ev.code])); on(window, 'blur', () => foot.keys.clear());
 
     // ---------------------------------------------------------------- one frame
     const screen = V(), level = { pearl: 1.35, lamp: 3, cove: kit.mat.cove.emissiveIntensity }, steady = () => !cut && now === target && dark < .1 && sets.lobby.ready;
     frame = (t, dt) => {
         if (!sets.lobby?.ready) return;
         if (Math.abs(target - now) > 1.3) cut ??= { k: 0 }; // far jump: go dark, change place, light up again
-        if (!cut) { const i = Math.min(Math.floor(Math.min(now, target)), stops.length - 1), part = now - Math.floor(now), rest = part < HOLD || part > 1 - HOLD, most = rest ? 1.1 : (1 - 2 * HOLD) / stops[i].seconds; now += clamp((target - now) * 6, -most, most) * dt; } else if (cut.k < 1) { cut.k = Math.min(cut.k + dt * 2.6, 1); if (cut.k === 1) { now = target; over = change = null; } } else if (sets[stops[Math.round(now)].set]?.ready) cut = null;
+        if (!cut) { const i = Math.min(Math.floor(Math.min(now, target)), stops.length - 1), part = now - Math.floor(now), rest = part < HOLD || part > 1 - HOLD, most = rest ? 1.1 : (1 - 2 * HOLD) / stops[i].seconds; now += clamp((target - now) * 6, -most, most) * dt; } else if (cut.k < 1) { cut.k = Math.min(cut.k + dt * 2.6, 1); if (cut.k === 1) { now = target; service?.serve(); if (playing()) sitDown(false); over = change = null; } } else if (sets[stops[Math.round(now)].set]?.ready) cut = null;
         if (Math.abs(target - now) < .002) now = target;
         const at = locate(), resting = now === target && !cut; let want = cut ? cut.k : at.fade;
         if (over?.glide) { over.k = Math.min(over.k + dt / GLIDING, 1); const u = GLIDE.findLastIndex(([s]) => s <= over.k * GLIDING), p = u + 1 < GLIDE.length ? (u + (over.k * GLIDING - GLIDE[u][0]) / (GLIDE[u + 1][0] - GLIDE[u][0])) / (GLIDE.length - 1) : 1; glide[0].getPoint(p, over.pos); glide[1].getPoint(p, over.look); if (over.k === 1) over = null; }
@@ -176,10 +193,10 @@ export async function createTour(canvas, { name, place, rooms, floors = 8, spots
         stage.renderer.toneMappingExposure = lerp(.8, .74, daylight.level) * (1 + dim * .5); kit.mat.pearl.emissiveIntensity = level.pearl * on_ * (1 + .04 * Math.sin(t * 3.1) * Math.sin(t * 1.7)); kit.mat.lamp.emissiveIntensity = level.lamp * on_ * (1 + .12 * flicker); kit.mat.cove.emissiveIntensity = level.cove * on_;
 
         // camera: a slow sway while it rests, a step while it walks; the picture moves aside for the text
-        const strolling = over === foot, side = strolling || over?.glide || !resting ? 0 : clamp(now, 0, 1), wide = camera.aspect > 1.25, ease_ = 1 - Math.exp(-dt * 2.2); stage.shift.x = lerp(stage.shift.x, wide ? .085 * side : 0, ease_); stage.shift.y = lerp(stage.shift.y, wide ? 0 : .13 * side, ease_);
+        const strolling = over === foot, side = strolling || over?.glide || playing() || !resting ? 0 : clamp(now, 0, 1), wide = camera.aspect > 1.25, ease_ = 1 - Math.exp(-dt * 2.2); const menu = over?.view === 'dish' || over?.view === 'drink'; stage.shift.x = lerp(stage.shift.x, wide ? (menu ? -.12 : .085 * side) : 0, ease_); stage.shift.y = lerp(stage.shift.y, wide ? 0 : (menu ? .02 : .13) * side, ease_);
         if (!resting && !over) { stage.turn.tx *= Math.exp(-dt * 3); stage.turn.ty *= Math.exp(-dt * 3); } const moved = Math.hypot(eye.pos.x - stood.x, eye.pos.z - stood.z); stood.copy(eye.pos); if (moved < .5 && !change && !over?.glide && at.place !== 'cab') { const before = Math.floor(walked / .74); walked += moved; if (Math.floor(walked / .74) > before) sound.step(); }
         const aside = V(eye.look.z - eye.pos.z, 0, eye.pos.x - eye.look.x).normalize(), rest = resting && !over && !change ? 1 : 0; sway = lerp(sway, rest, 1 - Math.exp(-dt * .8)); const from = eye.pos.clone().addScaledVector(aside, Math.sin(t * .24) * .11 * sway).setY(eye.pos.y + Math.sin(t * .5) * .014 + (at.place === 'cab' ? .002 * Math.sin(t * 40) * (at.ride || 0) : 0));
-        stage.follow(from, eye.look, eye.fov); bay.update(t); sets.lobby.update(t); camera.position.copy(from); camera.lookAt(eye.look); camera.rotateY(stage.turn.x); camera.rotateX(stage.turn.y); camera.updateMatrixWorld();
+        stage.follow(from, eye.look, eye.fov); bay.update(t); sets.lobby.update(t, dt); camera.position.copy(from); camera.lookAt(eye.look); camera.rotateY(stage.turn.x); camera.rotateX(stage.turn.y); camera.updateMatrixWorld();
 
         // draw only what can be seen from here
         frustum.setFromProjectionMatrix(sight.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); stage.floor = at.place === 'corridor' || at.place === 'cab' ? null : 0;
@@ -190,7 +207,8 @@ export async function createTour(canvas, { name, place, rooms, floors = 8, spots
             const landing = at.place !== 'room', door = at.door || 0, next = sets[at.beyond || set]; if (upper) upper.visible = landing; if (lift) { lift.group.visible = landing; lift.set(at.open, at.level); }
             for (const [other, s] of Object.entries(sets)) if (isRoom(other) && other !== 'corridor') s.group.visible = s === next && s.ready && (!landing || door > 0); if (sets.corridor) { sets.corridor.open(door); if (at.number !== undefined) sets.corridor.plate(at.number); } if (next?.door) next.door.visible = !landing; bay.group.visible = !landing || door > 0; stage.unmirrored = [];
         }
-        life?.update(dt, camera, down ? (outside > 0 || sets.lobby.outside.visible ? ['garden', 'lobby', 'restaurant'] : ['lobby', 'restaurant']) : at.place === 'corridor' ? ['corridor'] : [], down ? (outside > .5 ? (daylight.level > .5 ? 'noon' : 'garden') : set === 'restaurant' ? 'dining' : 'hall') : 'corridor');
+        service?.update(t, dt); life?.update(dt, camera, down ? (outside > 0 || sets.lobby.outside.visible ? ['garden', 'lobby', 'restaurant'] : ['lobby', 'restaurant']) : at.place === 'corridor' ? ['corridor'] : [], down ? (outside > .5 ? (daylight.level > .5 ? 'noon' : 'garden') : set === 'restaurant' ? 'dining' : 'hall') : at.place);
+        opened = at.place === 'cab' ? 1 : at.open; const glass = stage.glass, close = glass && !over?.glide && glass.at.distanceTo(eye.pos) < 3.4; visitor?.update(dt, camera, glass);
         const sea = down ? smoothstep(eye.pos.x, 12, 30) + outside * .5 : at.place === 'room' ? smoothstep(-eye.pos.z, 4, 10.5) * .9 + .12 : 0, grand = Math.hypot(eye.pos.x - 8.4, eye.pos.z + 12.6); sound.update({ sea, open: down ? Math.max(outside, smoothstep(eye.pos.x, 24, 31)) : at.place === 'room' ? smoothstep(-eye.pos.z, 7.5, 10) : 0, piano: down ? clamp(1.15 - grand / 26, 0, 1) * (1 - outside * .7) : 0, motor: at.ride || 0, day: daylight.level });
 
         // labels on things, and what people say
@@ -203,8 +221,8 @@ export async function createTour(canvas, { name, place, rooms, floors = 8, spots
         for (const { el, role } of says) { let seen = false; if (told && told.actor.role === role && told.actor.mesh.visible && !over?.glide) { screen.copy(told.actor.joint('head', V(0, .3, 0))).project(camera); seen = screen.z < 1 && Math.abs(screen.x) < .9; if (seen) pin(el); } el.classList.toggle('is-on', seen); }
 
         // the ring under the pointer
-        const spot = pointer.at && !pointer.down && steady() && !change && !over?.glide ? floorAt(pointer.at) : null; ring.ping = Math.max(0, (ring.ping || 0) - dt * 1.4); if (spot && !ring.ping) ring.position.set(spot.x, .02, spot.z); ring.visible = Boolean(spot || ring.ping); ring.scale.setScalar(Math.max(1, ring.position.distanceTo(eye.pos) / 4) * (1 + ring.ping * 1.2 + .05 * Math.sin(t * 4))); glow.opacity = edge.opacity = ring.ping || .9; canvas.style.cursor = spot ? 'pointer' : '';
-        const is = { stop: Math.round(target), resting: resting && !over?.glide, walking: strolling, area: area(), lights: !dimmed }, words = JSON.stringify(is); if (words !== state) { state = words; onState?.(is); }
+        const spot = pointer.at && !pointer.down && steady() && !change && !over?.glide && !playing() ? floorAt(pointer.at) : null; ring.ping = Math.max(0, (ring.ping || 0) - dt * 1.4); if (spot && !ring.ping) ring.position.set(spot.x, .02, spot.z); ring.visible = Boolean(spot || ring.ping); ring.scale.setScalar(Math.max(1, ring.position.distanceTo(eye.pos) / 4) * (1 + ring.ping * 1.2 + .05 * Math.sin(t * 4))); glow.opacity = edge.opacity = ring.ping || .9; if (!playing()) canvas.style.cursor = spot ? 'pointer' : '';
+        const is = { stop: Math.round(target), resting: resting && !over?.glide, walking: strolling, area: area(), lights: !dimmed, playing: playing(), lesson: lesson && lesson.length, mirror: Boolean(visitor && close && !change && dark < .1 && (resting || strolling)) }, words = JSON.stringify(is); if (words !== state) { state = words; onState?.(is); }
     };
     const pin = (el) => { el.style.translate = `${((screen.x + 1) / 2 * canvas.clientWidth).toFixed(1)}px ${((1 - screen.y) / 2 * canvas.clientHeight).toFixed(1)}px`; };
 
@@ -212,19 +230,25 @@ export async function createTour(canvas, { name, place, rooms, floors = 8, spots
     idle().then(stock);
     return {
         stage, stops, sound,
-        /** ``at``: how far the page is scrolled, in stops. The camera sets off once it is clearly on the way to another stop, and then walks all the way. */
+        /**
+         * ``at``: how far the page is scrolled, in stops. The camera sets off once it is clearly on the way to another stop, and then
+         * walks all the way. Only the way the page moves decides: one that lies still between two stops keeps the stop it has.
+         */
         go(at) {
-            const before = target; if (!placed || Math.abs(at - target) > .32) target = clamp(Math.abs(at - Math.round(at)) < .1 || !placed ? Math.round(at) : at > target ? Math.ceil(at - .32) : Math.floor(at + .32), 0, stops.length - 1);
-            if (!placed) { now = target; placed = true; if (target) over = null; } else if (over && (target !== before || Math.abs(at - asked) > .04)) this.rejoin(); asked = at;
+            if (placed && Math.abs(at - asked) < .04) return;
+            const near = Math.round(at), goal = !placed || Math.abs(at - near) < .1 ? near : at > asked ? Math.max(target, Math.ceil(at - .32)) : Math.min(target, Math.floor(at + .32)); target = clamp(goal, 0, stops.length - 1);
+            if (!placed) { now = target; placed = true; if (target) over = null; } else if (over) this.rejoin(); asked = at;
         },
         /** From wherever the visitor wandered back to the stop. */
-        rejoin() { back(over === foot ? { dip: eye.pos.distanceTo(here.pos) > 5 } : { seconds: 1.4 }); },
+        rejoin() { service?.serve(); back(over === foot ? { dip: eye.pos.distanceTo(here.pos) > 5 } : { seconds: 1.4 }); },
         /** Straight to the stop that is being walked to. */
         skip() { if (now !== target) cut ??= { k: 0 }; else if (over?.glide) back({ seconds: 1 }); },
         /** A closer look inside the stop; '' steps back. */
-        look(view) { const to = view && sets[stops[Math.round(target)].set]?.cameras[view]; if (to) switchTo({ ...to, view }, { dip: [over?.view, view].includes('bath') }); else if (over?.view) back({ dip: over.view === 'bath' }); },
-        /** Things that can be used: 'bell', 'piano', 'lights'. */
-        use(thing) { if (thing === 'bell') { sound.bell(); life?.ring(); } if (thing === 'piano') sound.play(); if (thing === 'lights') dimmed = !dimmed; },
+        look(view) { if (view !== 'dish' && view !== 'drink') service?.serve(); const to = view && sets[stops[Math.round(target)].set]?.cameras[view]; if (to) switchTo({ ...to, view }, { dip: [over?.view, view].includes('bath') }); else if (over?.view) back({ dip: over.view === 'bath' }); },
+        /** Puts a dish (in the restaurant) or a drink (at the bar) of this name in front of the visitor; a hotel has its own menu, so the name says what it is. */
+        serve(name) { const { camera: at } = stops[Math.round(target)], spot = sets.restaurant?.serving[at]; if (!spot) return; service.serve(name, spot, isDrink(name, at === 'bar')); const view = at === 'bar' ? 'drink' : 'dish'; if (over?.view !== view) this.look(view); },
+        /** Things that can be used: 'bell', 'lights', and at the piano 'lesson' and 'music' (the hotel plays), at a looking glass 'wave' and 'change' (who one is). */
+        use(thing) { if (thing === 'wave' || thing === 'change') visitor?.[thing](); if (thing === 'bell') { sound.bell(); life?.ring(); } if (thing === 'lesson') { sound.makeRoom(true); teach(LESSON); } if (thing === 'music') { teach(null); sound.play(); } if (thing === 'lights') dimmed = !dimmed; },
         /** The floor plan of this place: {picture, box}, and where the visitor stands on it. */
         plan: survey, get where() { return { x: eye.pos.x, z: eye.pos.z, yaw: Math.atan2(eye.look.x - eye.pos.x, eye.look.z - eye.pos.z) + stage.turn.x }; },
         /** To a point of the plan: on foot when it is near, otherwise in a blink. */

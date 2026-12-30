@@ -7,7 +7,7 @@ export const palette = {
     palm: [0x16291c, 0x4b7a43], areca: [0x17401f, 0x5d8f3c], banana: [0x1d4a2c, 0x6da552], dark: [0x143322, 0x3f7a48],
     navy: 0x1a2a6b, plum: 0x6d2f5b, coral: 0xc4503f, teal: 0x1c7a78, gold: 0xc8923e, ivory: 0xece6dc, champagne: [0xd9cdb8, 0xeee6d8],
 };
-const tinted = (g, from, to, share) => { const a = new THREE.Color(from), b = new THREE.Color(to), n = g.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.clone().lerp(b, share(i)).toArray(c, i * 3); return g.setAttribute('color', new THREE.BufferAttribute(c, 3)); };
+export const tinted = (g, from, to, share) => { const a = new THREE.Color(from), b = new THREE.Color(to), n = g.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.clone().lerp(b, share(i)).toArray(c, i * 3); return g.setAttribute('color', new THREE.BufferAttribute(c, 3)); };
 
 // Thin leaves let light through: their normals lean upwards instead of following every fold
 const soften = (g) => { const n = g.attributes.normal, v = new THREE.Vector3(); for (let i = 0; i < n.count; i++) { v.fromBufferAttribute(n, i); if (v.y < 0) v.negate(); v.y += .5; n.setXYZ(i, ...v.normalize()); } };
@@ -68,10 +68,18 @@ export const blossom = (petals, size, color, heart, cup = .4) => {
 };
 export const pad = (kit, radius) => tinted(new THREE.CircleGeometry(radius, 12, .3, 5.7).rotateX(-PI / 2).translate(.08, .002, .1), 0x2d5a35, 0x5c8f4a, (i) => i ? .3 : 1);
 /** Round bunch of flowers in a small bowl. */
-export function bouquet(kit, { radius = .16, colors = [0xfff4e6, 0xf7a08c, 0xe8577a], count = kit.small ? 16 : 30, vase = kit.mat.brass } = {}) {
+/** Garden rose: cupped petals round a tight heart, deeper in tone towards the inside. */
+const rose = (kit, size, color, seed) => {
+    const deep = new THREE.Color(color).multiplyScalar(.42), [nu, nv] = kit.small ? [2, 2] : [4, 3], petals = [];
+    for (const [n, r, high, open] of [[3, .28, .62, .1], [4, .5, .66, .3], [5, .8, .56, .62]]) for (let i = 0; i < n; i++) {
+        const turn = (i + r * 7 + seed) / n * TAU; petals.push(tinted(kit.sheet(nu, nv, (u, v) => { const a = turn - (u - .5) * TAU / n * 1.5, edge = 1 - .22 * (2 * u - 1) ** 2, out = (r * (.35 + .65 * v ** .7) + open * v * v * .35) * size; return [Math.cos(a) * out, (high * v * edge - open * .3 * v ** 3) * size, Math.sin(a) * out]; }), deep, color, (k) => (Math.floor(k / (nu + 1)) / nv) ** .8));
+    }
+    return kit.merge(petals);
+};
+export function bouquet(kit, { radius = .16, colors = [0xe9d6c4, 0xcf7a64, 0xa3344c], count = kit.small ? 14 : 24, vase = kit.mat.brass } = {}) {
     const b = kit.batch(), r = random(9), h = radius * .9;
     b.add(vase, kit.lathe(0, 0, 0, [[radius * .4, 0], [radius * .62, h * .25], [radius * .7, h * .6], [radius * .48, h]]));
-    for (let i = 0; i < count; i++) { const y = 1 - i / count * 1.15, a = i * 2.4, l = Math.sqrt(Math.max(0, 1 - y * y)), size = radius * (.3 + r() * .12); for (const k of [1, .6]) b.add(kit.mat.petal, blossom(k === 1 ? 6 : 5, size * k, colors[i % colors.length], 0xffd27a, k === 1 ? .35 : .8).rotateZ(-Math.acos(y)).rotateY(-a).translate(Math.cos(a) * l * radius, h + radius * .45 + y * radius * .85, Math.sin(a) * l * radius)); }
+    for (let i = 0; i < count; i++) { const y = 1 - i / count * 1.15, a = i * 2.4, l = Math.sqrt(Math.max(0, 1 - y * y)); b.add(kit.mat.petal, rose(kit, radius * (.3 + r() * .08), colors[i % colors.length], i).rotateZ(-Math.acos(y)).rotateY(-a).translate(Math.cos(a) * l * radius * .82, h + radius * .45 + y * radius * .75, Math.sin(a) * l * radius * .82)); }
     for (let i = 0; i < 9; i++) b.add(kit.mat.leaf, paddle(kit, { length: radius * .9, width: radius * .4, rise: .35, droop: .6, color: palette.dark, stalk: .2 }).rotateY(i * .7).translate(0, h, 0));
     return b;
 }
@@ -249,7 +257,7 @@ export function coffers(kit, { x0, x1, z0, z1, y, size = 1.35, deep = .26, beam 
         const cx = x0 + (i + .5) * w, cz = z0 + (j + .5) * d; if (skip(cx, cz)) continue;
         const steps = [[0, 0], [k, 0], [k, deep * .5], [k + .1, deep * .5], [k + .12, deep], [k + .17, deep]];
         steps.slice(1).forEach(([b1, h1], s) => { const [b0, h0] = steps[s], a = [w / 2 - b0, d / 2 - b0], c = [w / 2 - b1, d / 2 - b1], mat = s === 0 || s === 1 ? beam : trim;
-            b.add(mat, ...[0, 1, 2, 3].map((e) => kit.sheet(1, 1, (u, v) => { const [p, q] = e % 2 ? [1, 0] : [0, 1], o = lerp(a[p], c[p], v), l = lerp(a[q], c[q], v), t = (u * 2 - 1) * l, g = [t, -o]; const [gx, gz] = [[g[0], g[1]], [-g[1], g[0]], [-g[0], -g[1]], [g[1], -g[0]]][e]; return [cx + gx, y + lerp(h0, h1, v), cz + gz]; }, [1.3, Math.hypot(b1 - b0, h1 - h0)]))); });
+            b.add(mat, ...[0, 1, 2, 3].map((e) => kit.sheet(1, 1, (u, v) => { const [p, q] = e % 2 ? [0, 1] : [1, 0], o = lerp(a[p], c[p], v), l = lerp(a[q], c[q], v), t = (u * 2 - 1) * l, g = [t, -o]; const [gx, gz] = [[g[0], g[1]], [-g[1], g[0]], [-g[0], -g[1]], [g[1], -g[0]]][e]; return [cx + gx, y + lerp(h0, h1, v), cz + gz]; }, [1.3, Math.hypot(b1 - b0, h1 - h0)]))); });
         const m = k + .17; b.add(panel, new THREE.PlaneGeometry(w - 2 * m, d - 2 * m).rotateX(PI / 2).translate(cx, y + deep, cz)); spots.push(kit.at(cx, y + deep, cz));
     }
     return { batch: b, spots };

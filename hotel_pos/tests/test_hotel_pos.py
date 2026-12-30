@@ -1,13 +1,11 @@
 import json
 from datetime import timedelta
-from types import SimpleNamespace
 from unittest.mock import patch
 
 from odoo import Command, fields
 from odoo.exceptions import UserError, ValidationError
 from odoo.tests import tagged
 
-from odoo.addons.hotel_pos.controllers.room_service import HotelRoomService
 from odoo.addons.point_of_sale.tests.common import TestPoSCommon
 from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
 
@@ -179,12 +177,23 @@ class TestHotelRoomService(TestPoSCommon, HotelPosCommon):
         burger = self.create_product('Bacon Burger', self.categ_basic, 15.5, tax_ids=tax.ids)
         burger.self_order_available = True
         self._start_pos_session(self.cash_pm1 | self.room_pm, 0)
-        with patch('odoo.addons.hotel_pos.controllers.room_service.request', new=SimpleNamespace(env=self.env)):
-            menu = HotelRoomService()._menu(self.config)
+        menu = self.env['pos.order']._hotel_menu(self.config)
         dish = next(dish for category in menu for dish in category['products'] if dish['id'] == burger.id)
         self.assertEqual(dish['price_label'], '$17.83', "One money format: no space after the symbol")
         order = self._order([{'product_id': burger.id, 'qty': 2}])
         self.assertEqual(dish['totals'][1], order.amount_total)
+
+    def test_menus_for_the_website(self):
+        """The restaurant comes before the bar, whatever the tills are called and in whichever order they were made."""
+        self.assertFalse(self.env['hotel.frontdesk']._outlet_menus(self.env.company))
+        self.sandwich.self_order_available = True
+        self.config.name = 'Pool Bar'
+        self._start_pos_session(self.cash_pm1 | self.room_pm, 0)
+        with patch.object(self.env.registry['pos.order'], '_hotel_room_service_outlets',
+                          lambda orders, company: self.config | self.config.copy({'name': 'Barbecue'})):
+            menus = self.env['hotel.frontdesk']._outlet_menus(self.env.company)
+        self.assertEqual([menu['name'] for menu in menus], ['Barbecue', 'Pool Bar'])
+        self.assertIn(self.sandwich.display_name, [dish['name'] for category in menus[0]['categories'] for dish in category['products']])
 
     def test_room_service_refused(self):
         with self.assertRaisesRegex(UserError, 'does not serve the rooms'):

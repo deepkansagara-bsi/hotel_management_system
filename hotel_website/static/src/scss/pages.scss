@@ -8,17 +8,18 @@
 .hw-heaven:not(.hw-heaven--band) {
     @include hw-night;
     position: relative; isolation: isolate; display: flex; align-items: flex-end; min-height: #{"max(112svh, 54rem)"}; padding-block: 9rem 3.5rem; overflow: clip; color: var(--hw-ink);
-    &::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(0deg, rgba(var(--hw-veil), .92), rgba(var(--hw-veil), .66) 38%, transparent 74%), linear-gradient(90deg, rgba(var(--hw-veil), .74), rgba(var(--hw-veil), .6) 34%, transparent 72%); }
+    // Dark only behind the words, the rest of the picture stays clear
+    &::after { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(62% 58% at 14% 66%, rgba(var(--hw-veil), .8), rgba(var(--hw-veil), .56) 45%, transparent), radial-gradient(30% 26% at 78% 66%, rgba(var(--hw-veil), .66), transparent), linear-gradient(0deg, rgba(var(--hw-veil), .9), rgba(var(--hw-veil), .4) 34%, transparent 56%); }
     // Text runs across the whole picture there
     @include media-breakpoint-down(md) { &::after { background: linear-gradient(0deg, rgba(var(--hw-veil), .92), rgba(var(--hw-veil), .72) 60%, rgba(var(--hw-veil), .66) 85%, rgba(var(--hw-veil), .3)); } }
     // The picture melts into the page, whatever its colour is there; on the home page it comes out of the shade of the picture above
     &::after, .hw-heaven__place { mask-image: linear-gradient(0deg, transparent, #000 9rem); }
     section > &::before { content: ""; position: absolute; inset: 0 0 auto; height: 16rem; z-index: -1; background: linear-gradient(rgba(var(--hw-veil), .82), transparent); }
-    h1 { margin: 0 0 1rem; max-width: 14ch; text-shadow: 0 2px 40px rgba(var(--hw-veil), .6); }
+    h1 { margin: 0 0 1rem; max-width: 14ch; text-shadow: var(--hw-lift); }
     h2 { margin: 0 0 1rem; max-width: 15ch; }
     h1 ~ .hw-heaven__say h2 { max-width: none; margin-bottom: .6rem; font-size: clamp(1.4rem, 2.3vw, 2rem); .hw-glow { background: none; -webkit-text-fill-color: #ffe0ae; } }
     header > & { min-height: #{"max(100svh, 48rem)"}; padding-bottom: 7rem; }
-    p { max-width: 36rem; font-size: 1.125rem; margin: 0 0 .75rem; text-shadow: 0 1px 14px rgba(var(--hw-veil), .7); }
+    p { max-width: 36rem; font-size: 1.125rem; margin: 0 0 .75rem; text-shadow: var(--hw-lift); }
 }
 .hw-heaven {
     &__place {
@@ -30,7 +31,7 @@
     }
     &__day { opacity: var(--day, 0); [data-sky=day] .hw-heaven:not([style]) & { opacity: 1; } }
     &__front { display: grid; gap: 1.5rem 3rem; align-items: end; @include media-breakpoint-up(lg) { grid-template-columns: minmax(0, 1fr) auto; } }
-    & &__clock { margin: 0; line-height: 1.3; @include media-breakpoint-up(lg) { text-align: end; } strong { display: block; font: 600 clamp(4rem, 10.5vw, 10rem)/.95 $hw-head; letter-spacing: -.05em; font-variant-numeric: tabular-nums; } }
+    & &__clock { margin: 0; text-shadow: var(--hw-lift); line-height: 1.3; @include media-breakpoint-up(lg) { text-align: end; } strong { display: block; font: 600 clamp(4rem, 10.5vw, 10rem)/.95 $hw-head; letter-spacing: -.05em; font-variant-numeric: tabular-nums; } }
     &__line {
         position: relative; grid-column: 1 / -1; border-radius: 18px; box-shadow: var(--hw-shade), 0 0 0 1px var(--hw-line);
         input { position: absolute; inset: 0 0 auto; width: 100%; height: 190px; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; @include media-breakpoint-down(md) { height: 150px; } &::-webkit-slider-thumb { width: 2px; } &::-moz-range-thumb { width: 2px; border: 0; } }
@@ -129,10 +130,10 @@
 
 // ---------------------------------------------------------------- your stay: one sky, one lantern, one phone
 .hw-ys {
-    --phone: #{"min(40rem, 100svh - 12rem)"}; --top: calc(5.75rem + (100svh - 12rem - var(--phone)) / 2); --mist: rgba(11, 12, 50, .5);
+    --phone: #{"min(40rem, 100svh - 12rem)"}; --top: calc(5.75rem + (100svh - 12rem - var(--phone)) / 2); --mist: rgba(11, 12, 50, .92);
     position: relative; isolation: isolate; display: flow-root; overflow: clip; // the pinned stage ends with its chapters
     &::after { content: ""; position: absolute; inset: auto 0 0; height: 8rem; background: linear-gradient(transparent, var(--hw-base)); pointer-events: none; }
-    [data-sky=day] & { --mist: rgba(243, 238, 255, .78); --hw-muted: #35426e; }
+    [data-sky=day] & { --mist: rgba(243, 238, 255, .95); --hw-muted: #35426e; }
     &__stage { position: sticky; top: 0; z-index: -1; height: 100svh; margin-bottom: -100svh; overflow: clip; background: linear-gradient(var(--sky-1, #1b1f66), var(--sky-2, #5a3f9a) 55%, var(--sky-3, #d0637f)); &::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, var(--mist), transparent 40%), var(--mist); } }
     &__stage > * { z-index: 1; }
     &__stars { position: absolute; inset: 0 0 25%; opacity: var(--night, 0); background: radial-gradient(1.4px 1.4px at 12% 22%, #fff, #fff0), radial-gradient(1.8px 1.8px at 64% 12%, #fff, #fff0), radial-gradient(1.2px 1.2px at 38% 64%, #fff, #fff0), radial-gradient(1.6px 1.6px at 82% 48%, #fff, #fff0), radial-gradient(1.1px 1.1px at 25% 88%, #fff, #fff0), radial-gradient(1.3px 1.3px at 92% 82%, #fff, #fff0); background-size: 19rem 15rem; mask: linear-gradient(#000, transparent); }
@@ -165,7 +166,7 @@
     // The stay as a line: press a point to go there. The words blur away before they reach it
     &.is-first &__dock { opacity: 0; visibility: hidden; transform: translateY(100%); }
     &__dock { position: sticky; z-index: 1; bottom: 1.1rem; margin: -4.5rem 0 4rem; transition: opacity .6s, visibility .6s, transform .9s $hw-ease; .hw-wrap { display: flex; align-items: center; gap: 1.5rem; } p { flex: 0 0 11.5rem; margin: 0; line-height: 1.3; strong { display: block; font: 600 1.05rem/1.3 $hw-head; } span { font-size: .875rem; } } }
-    &__dock::before { content: ""; position: absolute; z-index: -1; inset: -3.5rem 0 -4rem; background: var(--mist); backdrop-filter: blur(16px); mask-image: linear-gradient(transparent, #000 5rem calc(100% - 2.9rem), transparent); }
+    &__dock::before { content: ""; position: absolute; z-index: -1; inset: -3.5rem 0 -4rem; background: var(--mist); mask-image: linear-gradient(transparent, #000 5rem calc(100% - 2.9rem), transparent); }
     &__line {
         position: relative; flex: 1; border-radius: 10rem; box-shadow: var(--hw-shade), 0 0 0 1px var(--hw-line);
         .o_sky { border-radius: 10rem; }
@@ -206,3 +207,10 @@
 
 // 404: the lantern in the middle
 .hw-404__code img { width: auto; height: .98em !important; margin: 0 .08em 0 .12em; vertical-align: -.16em; @include hw-swing(3deg, 4s); display: inline-block; }
+
+// ---------------------------------------------------------------- the menu on the page of the restaurant and the bar
+.hw-card {
+    header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 2rem; } h2 { margin: 0; }
+    &__parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(#{"min(100%, 26rem)"}, 1fr)); gap: 2.5rem 5rem; } h3 { margin: 0 0 .8rem; color: var(--hw-accent); }
+    ul { list-style: none; margin: 0; padding: 0; } li { @include hw-price-line; padding: .5rem 0; font-size: 1.1rem; } .hw-wrap > p { margin: 2rem 0 0; color: var(--hw-muted); }
+}

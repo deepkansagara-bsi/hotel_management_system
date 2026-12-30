@@ -95,7 +95,6 @@ class TestStayPage(HttpCase):
         self.assertEqual(booking.line_ids.room_type_id, self.small)
 
     def test_hours_follow_the_neighbours(self):
-        self.small.cleaning_buffer_minutes = 120
         booking = self._booking()
         self.assertEqual(self._offers(booking)['late']['to'], '16:00')
         self._booking(first=3, room='S1')

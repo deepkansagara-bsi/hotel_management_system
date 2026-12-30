@@ -2,8 +2,6 @@ from odoo import http
 from odoo.exceptions import UserError
 from odoo.http import request
 
-from odoo.addons.hotel_pos.models.pos_order import MAX_QTY, hotel_money
-
 
 class HotelRoomService(http.Controller):
     """The room's page on the guest's phone, opened from its QR card: requests, food and drinks. The room comes only from
@@ -21,29 +19,6 @@ class HotelRoomService(http.Controller):
             ('hotel_booking_id', '=', booking.id), ('hotel_room_id', '=', room.id), ('source', '=', 'mobile'),
         ], order='date_order desc', limit=20)
         return {'orders': orders._hotel_room_service_status()}
-
-    def _menu(self, config):
-        """Categories of an outlet with the guest price (tax included) of each dish."""
-        Order = request.env['pos.order']
-        currency = config.currency_id
-        products = Order._hotel_room_service_products(config).sorted(lambda p: (p.pos_sequence, p.name))
-        shown = config.iface_available_categ_ids if config.limit_categories else products.pos_categ_ids
-        categories = {}
-        for product in products:
-            category = (product.pos_categ_ids & shown).sorted('sequence')[:1]
-            price = config.pricelist_id._get_product_price(product, 1.0, currency=currency) if config.pricelist_id else product.lst_price
-            taxes = config.default_fiscal_position_id.map_tax(product.taxes_id._filter_taxes_by_company(config.company_id))
-            # Tax included, per quantity and rounded like the till rounds a line, so the cart adds up to the order.
-            totals = [taxes.compute_all(price, currency, qty, product)['total_included'] for qty in range(1, MAX_QTY + 1)]
-            categories.setdefault(category, []).append({
-                'id': product.id,
-                'name': product.display_name,
-                'totals': totals,
-                'price_label': hotel_money(request.env, totals[0], currency),
-                'image': product.image_128 and f'/web/image/product.template/{product.product_tmpl_id.id}/image_512',
-            })
-        return [{'name': category.name or request.env._("More"), 'products': items}
-                for category, items in sorted(categories.items(), key=lambda item: (not item[0], item[0].sequence))]
 
     @http.route('/room-service/<string:token>', type='http', auth='public', sitemap=False)
     def room_service(self, token):
@@ -67,7 +42,7 @@ class HotelRoomService(http.Controller):
                 'id': config.id,
                 'name': config.name,
                 'open': config.current_session_id.state == 'opened',
-                'categories': self._menu(config),
+                'categories': request.env['pos.order']._hotel_menu(config),
             } for config in outlets],
             'money': {'symbol': currency.symbol, 'after': currency.position == 'after', 'digits': currency.decimal_places},
         })

@@ -1,5 +1,6 @@
 // Arrival, reception and lobby: from the lantern-lit garden through the front doors to the desk. Plan: Hotel_UI_Build_Brief.md.
 import { THREE, random } from './kit.js';
+import { buildPiano } from './piano.js';
 import * as D from './decor.js';
 import { palm } from './bay.js';
 
@@ -132,11 +133,10 @@ export function buildLobby(kit, { name = '', place = '' } = {}) {
     inside.add(kit.batch().add(mat.bronze, kit.cylinder(0, 0, 1, 0, .004, .004, 4)).scatter(stars.map((m) => at(m.elements[12], m.elements[13], m.elements[14], 0, [1, 6.2 - m.elements[13], 1])), { cast: false, reflect: false }));
 
     // ---------------------------------------------------------------- grand piano
-    const piano = kit.batch(), lacquer = kit.material('lacquer', { color: 0x0b0a12, roughness: .06 }), outline = [[-.75, .1], [-.75, -.5], [-.74, -1.3], [-.6, -1.72], [-.3, -1.9], [.02, -1.8], [.2, -1.45], [.32, -1.05], [.6, -.75], [.74, -.45], [.75, .1]], shape = new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x, -z))), body = new THREE.ExtrudeGeometry(shape, { depth: .27, bevelEnabled: false }).rotateX(-PI / 2).translate(0, .68, 0);
-    piano.add(lacquer, body, kit.box(-.75, .75, .62, .72, .08, .42), ...[[-.6, .1], [.6, .1], [-.3, -1.6]].map(([x, z]) => kit.lathe(x, 0, z, [[.03, .06], [.045, .1], [.04, .2], [.08, .5], [.09, .66]], 12)), new THREE.ExtrudeGeometry(shape, { depth: .02, bevelEnabled: false }).rotateX(-PI / 2).rotateZ(.62).translate(-.14, 1.4, 0), kit.box(-.42, .42, .95, 1.2, -.12, -.1).rotateX(-.16)).add(mat.brass, kit.cylinder(.3, .95, 1.42, -.9, .008), ...[[-.6, .1], [.6, .1], [-.3, -1.6]].map(([x, z]) => kit.sphere(x, .035, z, .035, 10))).add(mat.gilt, new THREE.ShapeGeometry(shape).scale(.94, .94, 1).rotateX(-PI / 2).translate(0, .958, -.05)).add(mat.white, kit.box(-.66, .66, .72, .74, .12, .36)).add(mat.dark, ...Array.from({ length: 24 }, (_, i) => i % 7 === 2 || i % 7 === 6 ? null : kit.box(-.62 + i * .054, -.6 + i * .054, .74, .752, .12, .27)).filter(Boolean)).add(kit.velvet(D.palette.plum), kit.soft(-.38, .38, .44, .52, .72, 1.06, .03, .012)).add(lacquer, ...[[-.32, .76], [.32, .76], [-.32, 1.02], [.32, 1.02]].map(([x, z]) => kit.cylinder(x, 0, .45, z, .018, .025, 8)));
-    fine.put(piano, at(8.4, 0, -12.6, -.7)).put(D.candle(kit, .12), at(8.2, .97, -12.9)); glow.dark(8.6, .012, -13.1, 3, 3, .6); blocks.push([7.6, 9.6, .4, .95, -14, -12.2]);
+    const stand = at(8.4, 0, -12.6, -.7), piano = buildPiano(kit, { velvet: kit.velvet(D.palette.plum), place: stand, name }), seat = (x, y, z) => V(x, y, z).applyMatrix4(stand); lights.push(...[-.45, .45].map((x) => ({ at: seat(x, 1.25, .34).toArray(), power: .3, range: 2, color: 0xffe3bd })));
+    fine.put(piano.body, stand).put(D.candle(kit, .12), at(8.2, .97, -12.9)); glow.dark(8.6, .012, -13.1, 3, 3, .6); blocks.push([7.6, 9.6, .4, .95, -14, -12.2]);
 
-    near.add(D.sconce(kit).scatter(sconces, { cast: false }), fine.build()); inside.add(glow.build(), room.build(), near);
+    near.add(D.sconce(kit).scatter(sconces, { cast: false }), fine.build(), piano.keys); inside.add(glow.build(), room.build(), near);
     const floorStar = kit.batch().add(kit.medallion(), star).build({ cast: false }); inside.add(floorStar, pool.build({ cast: false }));
     kit.bake(inside, { lights, blocks, rooms: [[-12, 12, 0, 6, -16, 0]], ambient: { up: 0x33323f, down: 0x403a3c, side: 0x312f3e } });
 
@@ -144,18 +144,18 @@ export function buildLobby(kit, { name = '', place = '' } = {}) {
     const mirrors = [floorStar, ...[inside, outside].flatMap((g) => { const found = []; g.traverse((o) => { if (o.isMesh && (o.material === mat.hall || o.material === mat.water)) found.push(o); }); return found; })];
     const [left, right] = ['left', 'right'].map((n) => doors.getObjectByName(n));
     return {
-        group, inside, outside, near, garden, mirrors, lamp: { pos: V(.5, 5.6, DOME), look: V(0, 0, DOME - .5), power: 60, angle: 1.15 },
+        group, inside, outside, near, garden, mirrors, piano, lamp: { pos: V(.5, 5.6, DOME), look: V(0, 0, DOME - .5), power: 60, angle: 1.15 },
         /** 0 closed … 1 open. */
         openLift(k) { left.position.x = -.68 * k; right.position.x = .68 * k; },
         anchors: {
             dropOff: V(0, 0, 11), door: V(0, 0, 0), deskGuest: V(0, 0, -12), deskStaff: V(0, 0, -14.2), bell: V(.55, 1.2, -12.85), liftDoor: V(-12, 0, -13.9), liftCall: V(-11.9, 1.12, -12.9), sofa: V(-10.2, .46, -9.1), armchair: V(-6.35, .46, -8.35),
-            pool: V(px, .3, pz), piano: V(8.4, .5, -11.9), restaurantArch: V(12, 0, -7.5), cascade: V(0, 4.5, DOME), name: V(0, 3.6, -15.65),
+            pool: V(px, .3, pz), piano: seat(0, .8, .3), restaurantArch: V(12, 0, -7.5), cascade: V(0, 4.5, DOME), name: V(0, 3.6, -15.65),
         },
         cameras: {
-            arrival: { pos: V(-2.2, 1.75, 21.5), look: V(-6.2, 4.7, 0), fov: 48 }, garden: { pos: V(0, 1.62, 18.4), look: V(0, 2.55, 0), fov: 54 }, entrance: { pos: V(0, 1.7, 3), look: V(0, 2.2, -10), fov: 58 },
+            piano: { pos: seat(.02, 1.3, .62), look: seat(.02, .72, .17), fov: 42 }, arrival: { pos: V(-2.2, 1.75, 21.5), look: V(-6.2, 4.7, 0), fov: 48 }, garden: { pos: V(0, 1.62, 18.4), look: V(0, 2.55, 0), fov: 54 }, entrance: { pos: V(0, 1.7, 3), look: V(0, 2.2, -10), fov: 58 },
             reception: { pos: V(1.05, 1.62, -9.1), look: V(-.2, 1.9, -15), fov: 56 }, desk: { pos: V(1.35, 1.6, -10.9), look: V(.1, 1.35, -13.2), fov: 54 }, lobby: { pos: V(3.1, 1.66, -11.3), look: V(-5.6, 2.35, -3.6), fov: 64 }, pool: { pos: V(7.2, 1.75, -.45), look: V(8.2, .75, -10), fov: 60 }, waiting: { pos: V(-5.1, 1.5, -11.6), look: V(-9, 1.3, -5), fov: 60 }, lift: { pos: V(-8.2, 1.6, -12.6), look: V(-12, 1.5, -13.9), fov: 55 },
         },
-        update(t) { garden.userData.update(t); },
+        update(t, dt = 0) { garden.userData.update(t); piano.update(dt, t); },
         dispose() { group.removeFromParent(); group.traverse((o) => { o.geometry?.dispose(); o.dispose?.(); }); },
     };
 }

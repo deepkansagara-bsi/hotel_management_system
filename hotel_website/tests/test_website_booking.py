@@ -301,6 +301,21 @@ class TestWebsiteBooking(HttpCase, MailCase, CronMixinCase):
         self.assertTrue(tour.xpath(f".//*[@id='{enter.get('aria-controls')}']//article"))
         self.assertTrue(tour.xpath(".//button[hasclass('hw-tour__leave')]"))
         self.assertTrue(tour.xpath(".//*[@role='status']"))
+        # what concierge.js reads from the page
+        self.assertEqual(len(tour.xpath(".//div[hasclass('hw-tour__dock')]//div/button")), len(tour.xpath(".//article[hasclass('hw-stop')]")) + 1)
+        self.assertTrue(tour.xpath(".//section[hasclass('hw-ask')]//input[@aria-label]"))
+        self.assertTrue(html.fromstring(self.url_open('/your-stay').text).xpath("//section[hasclass('hw-answers')]//details[summary]//p"))
+
+    def test_menus_of_the_outlets(self):
+        menus = [{'name': name, 'categories': [{'name': 'All', 'products': [{'name': dish, 'price_label': '$9.00'}]}]}
+                 for name, dish in (('Grill', 'Prawn Curry'), ('Bar', 'Negroni'))]
+        with patch.object(self.env.registry['hotel.frontdesk'], '_outlet_menus', return_value=[]):
+            self.assertNotIn('data-dish', self.url_open('/').text + self.url_open('/restaurant-bar').text)
+        with patch.object(self.env.registry['hotel.frontdesk'], '_outlet_menus', return_value=menus):
+            tour, card = (html.fromstring(self.url_open(url).text) for url in ('/', '/restaurant-bar'))
+        self.assertEqual(tour.xpath("//section[hasclass('hw-menu')]/@data-stop"), ['3', '4'])
+        self.assertEqual(tour.xpath("//section[hasclass('hw-menu')]//button/@data-dish"), ['Prawn Curry', 'Negroni'])
+        self.assertEqual(len(card.xpath("//section[hasclass('hw-card')]//li")), 2)
 
     def test_hotel_that_is_not_set_up_yet(self):
         url = '/book?' + urlencode(self.stay)

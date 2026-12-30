@@ -60,6 +60,29 @@ class PosOrder(models.Model):
         return templates.product_variant_ids
 
     @api.model
+    def _hotel_menu(self, config, most=MAX_QTY):
+        """Categories of an outlet with the guest price (tax included) of each dish, for 1 to ``most`` of it."""
+        currency = config.currency_id
+        products = self._hotel_room_service_products(config).sorted(lambda p: (p.pos_sequence, p.name))
+        shown = config.iface_available_categ_ids if config.limit_categories else products.pos_categ_ids
+        categories = {}
+        for product in products:
+            category = (product.pos_categ_ids & shown).sorted('sequence')[:1]
+            price = config.pricelist_id._get_product_price(product, 1.0, currency=currency) if config.pricelist_id else product.lst_price
+            taxes = config.default_fiscal_position_id.map_tax(product.taxes_id._filter_taxes_by_company(config.company_id))
+            # Tax included, per quantity and rounded like the till rounds a line, so the cart adds up to the order.
+            totals = [taxes.compute_all(price, currency, qty, product)['total_included'] for qty in range(1, most + 1)]
+            categories.setdefault(category, []).append({
+                'id': product.id,
+                'name': product.display_name,
+                'totals': totals,
+                'price_label': hotel_money(self.env, totals[0], currency),
+                'image': product.image_128 and f'/web/image/product.template/{product.product_tmpl_id.id}/image_512',
+            })
+        return [{'name': category.name or self.env._("More"), 'products': items}
+                for category, items in sorted(categories.items(), key=lambda item: (not item[0], item[0].sequence))]
+
+    @api.model
     def _hotel_room_service_create(self, room, config, items, note='', order_uuid=None):
         """Open a room-service order in the outlet's till for the guest in house in ``room``.
 

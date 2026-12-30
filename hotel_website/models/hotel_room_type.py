@@ -8,7 +8,7 @@ class HotelRoomType(models.Model):
     website_gallery_ids = fields.Many2many(
         'ir.attachment', string="Website Gallery", help="More photos for the room page, after the main image.")
     website_panorama = fields.Image(
-        string="360° Photo", max_width=4096, max_height=2048,
+        string="360° Photo", max_width=6144, max_height=3072,
         help="Equirectangular photo (twice as wide as high). Guests can look around the room with it.")
     website_has_panorama = fields.Boolean(compute='_compute_website_has_panorama')
 

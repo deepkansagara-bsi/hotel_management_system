@@ -77,7 +77,7 @@
                             </t>
                             <t t-if="dayuse_rows">
                                 <h2>By the hour</h2>
-                                <div class="hw-panel py-2"><t t-call="hotel_website.dayuse_table"/></div>
+                                <div class="hw-panel py-2 table-responsive"><t t-call="hotel_website.dayuse_table"/></div>
                                 <p class="hw-small hw-muted mt-2">Price for the whole visit, before tax.</p>
                             </t>
                         </div>
@@ -126,7 +126,7 @@
                 </div>
                 <section class="hw-section" data-name="How day use works">
                     <div class="hw-wrap hw-split">
-                        <div class="hw-frame hw-rise"><img class="hw-portrait" t-att-src="website.hotel_picture('day-use')" alt="Cane armchairs by an arched window, with palms and the sea outside" loading="lazy" width="1200" height="1500"/></div>
+                        <div class="hw-frame hw-rise"><img class="hw-portrait" t-att-src="website.hotel_picture('day-use')" alt="An armchair and a small marble table by arched doors, with a balcony and the sea outside" loading="lazy" width="1200" height="1500"/></div>
                         <div>
                             <h2>How it works</h2>
                             <dl class="hw-dl">
@@ -136,7 +136,7 @@
                             </dl>
                             <t t-if="dayuse_rows">
                                 <h2 class="mt-5 mb-4">Prices</h2>
-                                <div class="hw-panel py-3"><t t-call="hotel_website.dayuse_table"/></div>
+                                <div class="hw-panel py-3 table-responsive"><t t-call="hotel_website.dayuse_table"/></div>
                                 <p class="hw-small hw-muted mt-3">Price for the whole visit, before tax.</p>
                             </t>
                         </div>
@@ -145,6 +145,21 @@
                 <div class="oe_structure" id="oe_structure_hotel_day_use"/>
             </div>
         </t>
+    </template>
+
+    <template id="menu_card" name="Hotel: menu of the restaurant or the bar">
+        <section class="hw-section hw-card" t-att-data-name="title">
+            <div class="hw-wrap">
+                <header><h2 t-out="title"/><a class="btn btn-outline-primary" t-attf-href="/#tour={{stop}}">See it served in 3D</a></header>
+                <div class="hw-card__parts">
+                    <div t-foreach="menus[int(menu)]['categories']" t-as="category" class="hw-rise">
+                        <h3 t-out="category['name']"/>
+                        <ul><li t-foreach="category['products']" t-as="dish"><span t-out="dish['name']"/><i aria-hidden="true"/><b class="hw-num" t-out="dish['price_label']"/></li></ul>
+                    </div>
+                </div>
+                <p>Prices with tax. Staying with us? Put it on your room.</p>
+            </div>
+        </section>
     </template>
 
     <template id="restaurant_bar" name="Hotel: restaurant and bar">
@@ -166,11 +181,12 @@
                             <p t-if="hotel_company.hotel_dining_hours" class="hw-lines hw-hours" t-out="hotel_company.hotel_dining_hours"/>
                             <p>Staying with us? Put the meal on your room. It appears on <a href="/your-stay#one-bill">the bill on your phone</a>, and you pay once.</p>
                         </div>
-                        <div class="hw-frame hw-rise"><img class="hw-photo" t-att-src="website.hotel_picture('restaurant-2')" alt="A round table set for four by an arched window, with the lit pool and palms outside" loading="lazy" width="1600" height="1067"/></div>
+                        <div class="hw-frame hw-rise"><img class="hw-photo" t-att-src="website.hotel_picture('restaurant-2')" alt="Tables set for four under lanterns, by the arches that open to the sea" loading="lazy" width="1920" height="1276"/></div>
                     </div>
                 </section>
+                <t t-if="menus" t-call="hotel_website.menu_card" menu.f="0" stop.f="3" title.f="On the table"/>
                 <section class="hw-wide" data-name="Bar">
-                    <img t-att-src="website.hotel_picture('bar-1')" alt="The bar: navy velvet stools along a glowing onyx counter, with bottles on lit shelves under three arches" loading="lazy" width="1600" height="1000"/>
+                    <img t-att-src="website.hotel_picture('bar-1')" alt="The bar: blue velvet stools along a glowing onyx counter, with bottles on lit shelves and the sea at the end" loading="lazy" width="1920" height="1200"/>
                     <div class="hw-wrap">
                         <div class="hw-rise">
                             <h2>Bar</h2>
@@ -182,6 +198,7 @@
                         </div>
                     </div>
                 </section>
+                <t t-if="len(menus) &gt; 1" t-call="hotel_website.menu_card" menu.f="1" stop.f="4" title.f="At the counter"/>
                 <div class="oe_structure" id="oe_structure_hotel_restaurant"/>
             </div>
         </t>
@@ -207,11 +224,11 @@
                 </section>
                 <section class="hw-section pt-0" data-name="Reception and lobby">
                     <div class="hw-wrap hw-split hw-split--flip">
-                        <div class="hw-frame hw-rise"><img class="hw-photo" t-att-src="website.hotel_picture('reception')" alt="The reception: a lit onyx desk in front of a carved screen, under a dome with over a hundred lanterns" loading="lazy" width="1600" height="1067"/></div>
+                        <div class="hw-frame hw-rise"><img class="hw-photo" t-att-src="website.hotel_picture('reception')" alt="The reception: a lit onyx desk with a lantern in brass, in front of a carved screen" loading="lazy" width="1920" height="1276"/></div>
                         <div class="hw-rise">
                             <h2>Someone is at the desk</h2>
                             <p class="hw-lead">Give your name, show your ID and take your key. Checked in online? Then only the key is left. Too early for your room? Sit down in the lobby while we get it ready.</p>
-                            <div class="hw-frame mt-4"><img class="hw-photo" t-att-src="website.hotel_picture('lobby')" alt="The lobby: a round black pool with floating flowers and candles, a velvet sofa under a blue-and-white tile mural, and arched windows to the pool" loading="lazy" width="1600" height="1067"/></div>
+                            <div class="hw-frame mt-4"><img class="hw-photo" t-att-src="website.hotel_picture('lobby')" alt="The lobby: a cascade of lanterns over a marble star, and armchairs under blue-and-white tile pictures" loading="lazy" width="1920" height="1276"/></div>
                         </div>
                     </div>
                 </section>

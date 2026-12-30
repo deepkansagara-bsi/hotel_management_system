@@ -415,8 +415,8 @@ export class HotelPicker extends Interaction {
                     h("i", { class: "hw-pick__swatch", "aria-hidden": "true" }),
                     h("span", { class: "hw-pick__type-text" }, h("strong", {}, type.name), h("small", {}, this.typeLine(type))),
                     h("span", { class: "hw-pick__type-price hw-num" },
-                        type.price_label ? [h("small", {}, _t("from")), h("strong", {}, type.rate), h("small", {}, type.unit)] : "",
-                        h("em", { class: type.bookable ? "" : "is-out" }, this.typeStatus(type))))))
+                        type.price_label ? [h("small", {}, _t("from")), h("strong", {}, type.rate), h("small", {}, type.unit)] : ""),
+                    h("em", { class: type.bookable ? "" : "is-out" }, this.typeStatus(type)))))
         );
         ui.floors.replaceChildren(
             ...this.floors.map((floor, index) => {

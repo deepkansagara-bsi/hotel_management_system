@@ -246,6 +246,10 @@ class HotelFrontdesk(models.AbstractModel):
         return [{'name': name.strip(), 'detail': '', 'url': False}
                 for name in (floor.block or '').split(',') if name.strip()]
 
+    def _outlet_menus(self, company):
+        """[{'name', 'categories'}]: what the restaurant and the bar serve, for the website. Extension point: hotel_pos reads it from the tills."""
+        return []
+
     def _room_facts(self, rooms):
         """{room id: [{'icon', 'text'}]}: what the desk should know about a room besides its guest.
         Extension point: hotel_housekeeping adds the cleaning task."""

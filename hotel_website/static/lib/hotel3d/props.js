@@ -1,6 +1,7 @@
 // Things that move through the story: the hotel car, the suitcase, both trolleys, dinner, telephone, key card and bill.
 // Each is a group with its origin where it is held or stands; long sides and noses point to +Z.
 import { THREE } from './kit.js';
+import { dish, lamplit, steam, wineGlass } from './table.js';
 
 const { lerp, smoothstep } = THREE.MathUtils;
 
@@ -70,10 +71,8 @@ function dinnerTrolley(kit) {
     b.add(silver, kit.lathe(-.13, top, .3, [[.001, .002], [.045, .002], [.05, .012], [.062, .05], [.058, .1], [.036, .15], [.032, .185], [.04, .195], [.03, .21], [.012, .222], [.008, .232], [.014, .244], [.001, .252]], kit.seg(24)), kit.tube([[-.075, top + .06, .3], [-.045, top + .09, .3], [-.035, top + .15, .3], [-.015, top + .18, .3]], .009, 14, 8)).add(dark, kit.tube([[-.165, top + .175, .3], [-.225, top + .17, .3], [-.225, top + .08, .3], [-.19, top + .06, .3]], .008, 14, 8));
     const tint = (g, c) => { const k = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) k.toArray(a, i * 3); return g.setAttribute('color', new THREE.BufferAttribute(a, 3)); };
     for (let i = 0; i < 5; i++) { const a = i * 1.26, r = i ? .035 : 0; b.add(petal, tint(new THREE.SphereGeometry(.03, 8, 6).scale(1, .75, 1).translate(-.17 + Math.cos(a) * r, top + .16 + (i ? 0 : .02), -.26 + Math.sin(a) * r), i % 2 ? 0xf6dfe6 : 0xd9506f)); }
-    const cover = kit.batch().add(silver, kit.lathe(0, 0, 0, [[.15, 0], [.152, .012], [.142, .06], [.105, .115], [.05, .145], [.012, .152], [.01, .165], [.02, .178], [.016, .195], [.001, .2]], kit.seg(32)), kit.ring(0, .006, 0, .151, .004));
-    const dish = kit.batch().add(white, kit.lathe(0, 0, 0, [[.001, .006], [.1, .006], [.155, .02], [.16, .022], [.1, .002], [.001, 0]], kit.seg(28))).add(brass, kit.ring(0, .022, 0, .158, .0025))
-        .add(kit.material('supper', { color: 0xc46a3a, roughness: .5 }), kit.sphere(-.02, .025, -.01, .045, 10), kit.sphere(.035, .022, .02, .032, 8)).add(kit.material('herb', { color: 0x4d7a3a, roughness: .6 }), kit.sphere(.02, .03, -.03, .022, 7), kit.sphere(-.05, .02, .04, .02, 7));
-    return { table: b, cover, dish };
+    const cover = kit.batch().add(silver, kit.lathe(0, 0, 0, [[.128, 0], [.13, .008], [.126, .04], [.108, .085], [.075, .117], [.035, .131], [.004, .134]], kit.seg(48), 28), kit.ring(0, .004, 0, .129, .0032, kit.seg(48)), kit.lathe(0, 0, 0, [[.012, .133], [.006, .138], [.005, .146], [.012, .151], [.0155, .16], [.012, .17], [.001, .173]], kit.seg(18), 14)) // the knob is what the waiter holds: .16 up;
+    return { table: b, cover };
 }
 
 function telephone(kit) {
@@ -83,11 +82,14 @@ function telephone(kit) {
     return { base, handset };
 }
 
+const INDOORS = ['dinner', 'dish', 'breakfast', 'phone', 'handset', 'card', 'bill'];
 /** Builds the props once (``wanted``: only these). They share materials, so each is two to six draw calls. */
 export function buildProps(kit, wanted) {
-    const dinner = dinnerTrolley(kit), phone = telephone(kit), { brass, crystal } = kit.mat, card = kit.batch().add(kit.mat.white, kit.soft(-.034, .034, -.002, .002, -.054, .054, .0018)).add(brass, kit.box(-.034, .034, .002, .0026, -.04, -.026), kit.box(-.01, .01, .002, .0026, .012, .032));
+    const dinner = dinnerTrolley(kit), phone = telephone(kit), { brass } = kit.mat, card = kit.batch().add(kit.mat.white, kit.soft(-.034, .034, -.002, .002, -.054, .054, .0018)).add(brass, kit.box(-.034, .034, -.0026, .0026, -.042, -.028), kit.box(-.01, .01, -.0026, .0026, .012, .032));
     const bill = kit.batch().add(kit.mat.navy, kit.box(-.11, .11, 0, .006, -.155, .155)).add(kit.mat.white, kit.box(-.095, .095, .006, .009, -.14, .14)).add(brass, kit.box(-.11, .11, .006, .012, -.155, -.13));
-    const glass = kit.batch().add(crystal, kit.lathe(0, 0, 0, [[.036, .001], [.033, .004], [.004, .012], [.004, .09], [.028, .1], [.042, .128], [.043, .155], [.034, .2]], kit.seg(20))).add(kit.material('wine', { color: 0x8a1230, roughness: .3, emissive: 0x4a0614 }), kit.lathe(0, 0, 0, [[.001, .094], [.026, .103], [.039, .128], [.04, .142], [.001, .142]], kit.seg(20)));
-    const parts = { car: () => car(kit), suitcase: () => suitcase(kit), trolley: () => luggageTrolley(kit), dinner: () => dinner.table, dish: () => dinner.dish, cloche: () => dinner.cover, glass: () => glass, phone: () => phone.base, handset: () => phone.handset, card: () => card, bill: () => bill };
-    return Object.fromEntries((wanted || Object.keys(parts)).map((name) => { const group = parts[name]().build(); group.name = name; group.visible = false; return [name, group]; }));
+    // the pen lies as the hand holds it: its origin is between the fingers, its point ahead of them
+    const nib = new THREE.Vector3(.018, -.072, -.024).normalize(), pen = (y0, y1, r0, r1) => new THREE.CylinderGeometry(r1, r0, y1 - y0, 12).translate(0, (y0 + y1) / 2, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), nib));
+    const hot = () => { const wisp = steam(kit); return { build: () => new THREE.Group().add(wisp) }; };
+    const parts = { car: () => car(kit), suitcase: () => suitcase(kit), trolley: () => luggageTrolley(kit), dinner: () => dinner.table, dish: () => dish(kit), breakfast: () => dish(kit, 'Salmon and Avocado'), cloche: () => dinner.cover, glass: () => wineGlass(kit, 0x7a0a20), phone: () => phone.base, handset: () => phone.handset, pen: () => kit.batch().add(kit.mat.navy, pen(-.022, .1, .0042, .0038)).add(brass, pen(-.036, -.022, .0008, .0034), pen(.03, .033, .0045, .0045), pen(.1, .104, .0036, .002)), steam: hot, card: () => card, bill: () => bill };
+    return Object.fromEntries((wanted || Object.keys(parts)).map((name) => { const group = parts[name]().build(); group.name = name; group.visible = false; if (INDOORS.includes(name)) lamplit(group); return [name, group]; }));
 }

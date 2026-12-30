@@ -1,3 +1,5 @@
+import re
+
 from odoo import models
 
 
@@ -19,3 +21,9 @@ class HotelFrontdesk(models.AbstractModel):
                                  busy=len(area.table_ids & busy), total=len(area.table_ids)),
             'url': can_sell and f'/pos/ui/{area.pos_config_ids[:1].id}',
         } for area in areas]
+
+    def _outlet_menus(self, company):
+        orders = self.env['pos.order']
+        menus = [{'name': config.name, 'categories': categories} for config in orders._hotel_room_service_outlets(company)
+                 if (categories := orders._hotel_menu(config, most=1))]
+        return sorted(menus, key=lambda menu: bool(re.search(r'\bbar\b', menu['name'], re.IGNORECASE)))  # the bar comes last

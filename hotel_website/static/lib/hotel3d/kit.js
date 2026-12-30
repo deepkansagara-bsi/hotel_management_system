@@ -33,7 +33,7 @@ function receiveLight(shader) {
             place = instanceMatrix * place;
         #endif
         vPlace = (modelMatrix * place).xyz;`);
-    shader.fragmentShader = swap(swap(swap(swap(shader.fragmentShader, 'common', `varying vec4 vBake; varying vec3 vBakeDir, vPlace; uniform float uSheen, lampLight;
+    shader.fragmentShader = swap(swap(swap(swap(swap(shader.fragmentShader, 'common', `varying vec4 vBake; varying vec3 vBakeDir, vPlace; uniform float uSheen, lampLight;
         #ifdef MIRROR
             uniform sampler2D tMirror; uniform mat4 mirrorMatrix; uniform float mirrorOn;
         #endif
@@ -69,6 +69,11 @@ function receiveLight(shader) {
         #endif
         #ifdef CORE
             totalEmissiveRadiance *= mix(.28, 1.25, pow(saturate(dot(normalize(vNormal), normalize(vViewPosition))), 1.6));
+        #endif`), 'aomap_fragment', `
+        #ifdef CLEAR // clear in the middle, bright at the edges and where a lamp is caught
+            reflectedLight.directDiffuse *= .18; reflectedLight.indirectDiffuse *= .18;
+            float clear = 1. - abs(dot(geometryNormal, geometryViewDir)); vec3 glint = reflectedLight.directSpecular + reflectedLight.indirectSpecular;
+            diffuseColor.a = saturate(diffuseColor.a * mix(.16, 1., pow(clear, 1.9)) + max(glint.r, max(glint.g, glint.b)) * .8);
         #endif`);
 }
 
@@ -81,10 +86,10 @@ export function createKit({ renderer, small = innerWidth < 768 } = {}) {
     // ---- materials. A recipe from surfaces.js is painted when a set first asks for the material
     const material = (name, options = {}, skin) => {
         if (mats[name]) return mats[name];
-        const { sheen, core, backlit, mirrored, ripple, glow, shade, ...rest } = options, mat = mats[name] = new THREE.MeshStandardMaterial({ name, ...rest });
+        const { sheen, core, backlit, clear, mirrored, ripple, glow, shade, ...rest } = options, mat = mats[name] = new THREE.MeshStandardMaterial({ name, ...rest });
         if (skin) { Object.assign(mat, painter.paint(...skin)); if (glow) { mat.emissiveMap = mat.map; mat.map = null; mat.emissive.set(0xffffff); mat.emissiveIntensity = glow; } }
         mat.userData = { sheen, shade, uniforms: { lampLight, ...(mirrored && mirror) } };
-        mat.defines = { ...mat.defines, ...(core && { CORE: 1 }), ...(backlit && { BACKLIT: 1 }), ...(mirrored && { MIRROR: 1 }), ...(ripple && { RIPPLE: 1 }) };
+        mat.defines = { ...mat.defines, ...(core && { CORE: 1 }), ...(backlit && { BACKLIT: 1 }), ...(clear && { CLEAR: 1 }), ...(mirrored && { MIRROR: 1 }), ...(ripple && { RIPPLE: 1 }) };
         mat.onBeforeCompile = receiveLight;
         return mat;
     };
@@ -121,7 +126,7 @@ export function createKit({ renderer, small = innerWidth < 768 } = {}) {
         cove: () => material('cove', { color: 0x000000, emissive: 0xffb873, emissiveIntensity: 2.2 }),
         silkShade: () => material('silkShade', { color: 0x7a5a3c, roughness: .9, emissive: 0xffa95c, emissiveIntensity: .8, core: true, side: THREE.DoubleSide }),
         glass: () => material('glass', { color: 0xdfe4ff, roughness: .04, metalness: .2, transparent: true, opacity: .2, depthWrite: false }),
-        crystal: () => material('crystal', { color: 0xffffff, roughness: .03, metalness: .35, transparent: true, opacity: .34, depthWrite: false }),
+        crystal: () => material('crystal', { color: 0xe4ebf2, roughness: .03, transparent: true, opacity: .7, depthWrite: false, side: THREE.DoubleSide, clear: true }),
         bottle: () => material('bottle', { color: 0xffffff, roughness: .05, metalness: .1, vertexColors: true, emissive: 0xffffff, emissiveIntensity: .35, backlit: true }),
         label: () => material('label', { color: 0xbfa877, roughness: .8 }),
         white: () => material('white', { color: 0xf7f2ea, roughness: .16 }),
@@ -165,12 +170,13 @@ export function createKit({ renderer, small = innerWidth < 768 } = {}) {
         rug: (A, B, C, D) => material(`rug${A}-${B}`, { roughness: 1, sheen: .35, shade: true }, ['rug', { A, B, C, D, size: 1024, bump: .5, clamp: true }]),
         tiles: (B, C, K = 1) => material(`tiles${B}`, { roughness: 1, shade: true }, ['azulejo', { A: 0xf4efe6, B, C, K, size: 512, bump: .8, orm: true, repeat: 2.5 }]),
         medallion: () => material('medallion', { roughness: 1, metalness: 1, mirrored: true, shade: true, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, ['medallion', { A: 0xf1ede6, B: 0xdcd5ca, C: 0x95897b, D: 0x10163f, size: small ? 1024 : 2048, orm: true, clamp: true }]),
-        /** Looking glass. stage.reflect(name, from, box) fills it with the room around it. */
+        /** Looking glass. stage.reflect(name, from, box) fills it with the room around it; while it is ``on``, ``live`` is the part ``rect`` (of its own plane: middle, side) as it is now. */
         lookingGlass: (name) => mats[`glass-${name}`] ??= new THREE.ShaderMaterial({
-            uniforms: { view: { value: null }, from: { value: V() }, low: { value: V() }, high: { value: V() } },
+            uniforms: { view: { value: null }, from: { value: V() }, low: { value: V() }, high: { value: V() }, live: { value: null }, on: { value: 0 }, middle: { value: V() }, side: { value: V() }, rect: { value: new THREE.Vector4() }, share: { value: new THREE.Vector2(1, 1) } },
             vertexShader: 'varying vec3 w, n; void main(){ vec4 p = modelMatrix * vec4(position, 1.); w = p.xyz; n = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * p; }',
-            fragmentShader: `varying vec3 w, n; uniform samplerCube view; uniform vec3 from, low, high; void main(){ vec3 d = reflect(normalize(w - cameraPosition), normalize(n)), far = max((low - w) / d, (high - w) / d); vec3 at = w + d * min(far.x, min(far.y, far.z)) - from;
-                gl_FragColor = vec4(textureCube(view, vec3(-at.x, at.yz)).rgb * vec3(.93, .9, .85), 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n }`,
+            fragmentShader: `varying vec3 w, n; uniform samplerCube view; uniform sampler2D live; uniform vec3 from, low, high, middle, side; uniform vec4 rect; uniform vec2 share; uniform float on; void main(){ vec3 d = reflect(normalize(w - cameraPosition), normalize(n)), far = max((low - w) / d, (high - w) / d); vec3 at = w + d * min(far.x, min(far.y, far.z)) - from;
+                vec2 p = (vec2(dot(w - middle, side), w.y - middle.y) - rect.xy) / (rect.zw - rect.xy); vec3 seen = textureCube(view, vec3(-at.x, at.yz)).rgb; if (on > 0.) seen = mix(seen, texture2D(live, clamp(p, .002, .998) * share).rgb, on);
+                gl_FragColor = vec4(seen * vec3(.95, .93, .9), 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n }`,
         }),
         /** Picture drawn with the canvas: ``draw(g, size)``. */
         texture(size, draw, { repeat = 1, srgb = true, height = size } = {}) {
@@ -359,11 +365,13 @@ function duskEnvironment(renderer) {
 }
 
 // ---------------------------------------------------------------- lens: smooth edges, glow around lights, film curve, colour grading
-// Every frame is drawn a fraction of a pixel off; mixing it into the frames before it (moved to the new camera position) gives clean
-// edges and fine patterns without the cost of multisampling, and a full-size picture from a scene drawn with fewer pixels (sizes.quality).
+// Every frame is drawn a fraction of a pixel off, with fewer pixels than the screen has (sizes.quality). ``mix`` puts each drawn point where it
+// belongs in the full-size picture, on top of the frames before it (moved to the new camera position): sharp edges and fine patterns at full size.
 // ``nook``: soft shade where things meet. Around every second pixel eight points of the depth picture are looked up; those that rise above
 // the surface shade it. The points turn from pixel to pixel and from frame to frame: ``mix`` smooths that, and leaves what glows alone.
-const SCREEN = 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }', HALTON = [[.5, .333], [.25, .667], [.75, .111], [.125, .444], [.625, .778], [.375, .222], [.875, .556], [.0625, .889]];
+const SCREEN = 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }';
+const halton = (i, base) => { let r = 0; for (let f = 1 / base; i; i = Math.floor(i / base), f /= base) r += f * (i % base); return r; }, SPREAD = Array.from({ length: 32 }, (_, i) => [halton(i + 1, 2) - .5, halton(i + 1, 3) - .5]);
+if (innerWidth >= 768) for (const part of ['map_fragment', 'normal_fragment_maps', 'roughnessmap_fragment', 'metalnessmap_fragment']) THREE.ShaderChunk[part] = THREE.ShaderChunk[part].replace(/texture2D\( (\w+), (\w+) \)/g, 'texture2D( $1, $2, -.8 )'); // finer patterns than the drawn size asks for: the frames together show them
 function createLens(renderer) {
     const pass = (fragmentShader, uniforms, extra) => new THREE.ShaderMaterial({ vertexShader: SCREEN, fragmentShader: `varying vec2 v; uniform sampler2D t; uniform vec2 px; ${fragmentShader}`, uniforms: { t: { value: null }, px: { value: new THREE.Vector2() }, ...uniforms }, depthTest: false, depthWrite: false, toneMapped: false, ...extra });
     const nook = pass(`uniform sampler2D depth; uniform mat4 view; uniform float turn, strength;
@@ -376,21 +384,36 @@ function createLens(renderer) {
             shade = (1. - exp(-shade * .9)) * strength * smoothstep(30., 18., z);
           }
           gl_FragColor = vec4(1. - shade, z, 0., 1.); }`, { depth: { value: null }, view: { value: new THREE.Matrix4() }, turn: { value: 0 }, strength: { value: .7 } });
-    const mix = pass(`uniform sampler2D depth, past, nook; uniform vec2 grain; uniform mat4 view, before, now; uniform float keep; vec3 low(vec3 c){ return c / (1. + max(c.r, max(c.g, c.b))); } vec3 back(vec3 c){ return c / max(1. - max(c.r, max(c.g, c.b)), .004); }
-        void main(){ vec4 p = vec4(vec3(v, texture2D(depth, v).r) * 2. - 1., 1.); float z = view[3][2] / (p.z + view[2][2]), all = .001, shade = .001, least = 1., most = 0.; vec2 corner = floor(v / grain + .5);
+    const mix = pass(`uniform sampler2D depth, past, nook; uniform sampler2D live; uniform vec2 grain, jitter, share; uniform vec3 middle, side; uniform vec4 rect; uniform mat4 view, before, now, there, line; uniform float keep, on; vec3 low(vec3 c){ return c / (1. + max(c.r, max(c.g, c.b))); } vec3 back(vec3 c){ return c / max(1. - max(c.r, max(c.g, c.b)), .004); }
+        vec3 sharp(vec2 at){ vec2 size = vec2(textureSize(past, 0)), p = at * size, c = floor(p - .5) + .5, f = p - c, a = f * (-.5 + f * (1. - .5 * f)), b = 1. + f * f * (-2.5 + 1.5 * f), d = f * (.5 + f * (2. - 1.5 * f)), e = f * f * (-.5 + .5 * f), m = b + d, near = (c - 1.) / size, mid = (c + d / m) / size, far = (c + 2.) / size;
+          vec4 s = vec4(texture2D(past, mid).rgb, 1.) * m.x * m.y + vec4(texture2D(past, vec2(mid.x, near.y)).rgb, 1.) * m.x * a.y + vec4(texture2D(past, vec2(near.x, mid.y)).rgb, 1.) * a.x * m.y + vec4(texture2D(past, vec2(far.x, mid.y)).rgb, 1.) * e.x * m.y + vec4(texture2D(past, vec2(mid.x, far.y)).rgb, 1.) * m.x * e.y; return max(s.rgb / s.a, 0.); }
+        vec3 inGlass(vec4 p){ vec3 d = p.xyz / p.w - middle; return vec3(dot(d, side), d.y, dot(d, cross(vec3(0., 1., 0.), side))); } // metres from the middle of the looking glass: along it, up, out of it
+        void main(){ vec2 u = v - jitter; vec4 p = vec4(vec3(u, texture2D(depth, u).r) * 2. - 1., 1.); float z = view[3][2] / (p.z + view[2][2]), all = .001, shade = .001, least = 1., most = 0.; vec2 corner = floor(u / grain + .5);
           for (int i = 0; i < 4; i++) { vec2 n = texture2D(nook, (corner + vec2(i < 2 ? -1. : 1., (i & 1) == 0 ? -1. : 1.)) * grain).rg; float w = max(1. - abs(n.g - z) / (z * .05), 0.); shade += n.r * w; all += w; least = min(least, n.r); most = max(most, n.r); }
-          vec3 c = texture2D(t, v).rgb; shade = mix(shade / all, 1., smoothstep(1., 2.5, max(c.r, max(c.g, c.b)))); c = low(c * shade);
-          vec3 m = c, q = c * c; for (int i = 0; i < 4; i++) { vec3 s = low(texture2D(t, v + vec2(i < 2 ? i * 2 - 1 : 0, i < 2 ? 0 : i * 2 - 5) * px).rgb * shade); m += s; q += s * s; } m /= 5.; vec3 spread = sqrt(max(q / 5. - m * m, 0.)) * 1.4 + .004 + m * (most - least) * .5;
-          vec4 a = before * p, b = now * p; vec2 at = v + (a.xy / a.w - b.xy / b.w) * .5; float k = keep * step(0., at.x) * step(at.x, 1.) * step(0., at.y) * step(at.y, 1.);
-          gl_FragColor = vec4(back(mix(c, clamp(low(texture2D(past, at).rgb), m - spread, m + spread), k)), 1.); }`, { depth: { value: null }, past: { value: null }, nook: { value: null }, grain: { value: new THREE.Vector2() }, view: nook.uniforms.view, before: { value: new THREE.Matrix4() }, now: { value: new THREE.Matrix4() }, keep: { value: 0 } });
+          shade /= all; ivec2 size = textureSize(t, 0), q = ivec2(floor(u * vec2(size))); float fine = float(textureSize(past, 0).x) / float(size.x), near = 0., front = 1.; fine *= fine;
+          vec4 soft = vec4(0.), crisp = vec4(0.); vec3 m = vec3(0.), mm = m;
+          for (int i = 0; i < 9; i++) { ivec2 o = q + ivec2(i % 3 - 1, i / 3 - 1), here = clamp(o, ivec2(0), size - 1); if ((i & 1) == 0) front = min(front, texelFetch(depth, here, 0).r); vec3 c = texelFetch(t, here, 0).rgb; c = low(c * mix(shade, 1., smoothstep(1., 2.5, max(c.r, max(c.g, c.b))))); m += c; mm += c * c;
+            vec2 d = vec2(o) + .5 - u * vec2(size); float far = dot(d, d), w = exp(-2.3 * far), n = exp(-1.6 * fine * far); soft += vec4(c, 1.) * w; crisp += vec4(c, 1.) * (n + 1e-5 * w); near = max(near, n); }
+          m /= 9.; vec3 spread = sqrt(max(mm / 9. - m * m, 0.)) * 1.5 + .003 + m * (most - least) * .5;
+          p.z = front * 2. - 1.; vec4 a = before * p, b = now * p; vec2 step_ = (a.xy / a.w - b.xy / b.w) * .5, at = v + step_; float k = keep * step(0., at.x) * step(at.x, 1.) * step(0., at.y) * step(at.y, 1.);
+          vec3 was = low(sharp(at)), held = clamp(was, m - spread, m + spread); soft /= soft.a; crisp /= crisp.a; // what moves, or was hidden before, comes smooth; what rests becomes crisp
+          float rush = smoothstep(.1, 1.5, length(step_ * vec2(textureSize(past, 0)))), fresh = max(rush * .75, smoothstep(.03, .2, length(was - held))), part = mix((1. - k) * max(near, .15), .1 + .12 * (1. - rush), fresh);
+          vec3 c = back(k > 0. ? mix(held, mix(crisp.rgb, soft.rgb, fresh), part) : soft.rgb);
+          if (on > 0.) { // the looking glass has a picture of its own, laid in here at full size: what is in it moves by itself
+            vec2 f = fract(u * vec2(size) - .5); ivec2 base = ivec2(floor(u * vec2(size) - .5)); float glass = 0.;
+            for (int i = 0; i < 4; i++) { ivec2 o = ivec2(i & 1, i >> 1), here = clamp(base + o, ivec2(0), size - 1); vec3 at = inGlass(there * vec4(vec3((vec2(here) + .5) / vec2(size), texelFetch(depth, here, 0).r) * 2. - 1., 1.)); if (abs(at.z) < .003 && at.xy == clamp(at.xy, rect.xy, rect.zw)) glass += (o.x == 1 ? f.x : 1. - f.x) * (o.y == 1 ? f.y : 1. - f.y); }
+            if (glass > 0.) { vec3 a = inGlass(line * vec4(v * 2. - 1., -1., 1.)), b = inGlass(line * vec4(v * 2. - 1., 1., 1.)), at = mix(a, b, a.z / (a.z - b.z)); c = mix(c, texture2D(live, clamp((at.xy - rect.xy) / (rect.zw - rect.xy), .002, .998) * share).rgb * vec3(.95, .93, .9), glass * on); }
+          }
+          gl_FragColor = vec4(c, 1.); }`, { live: { value: null }, on: { value: 0 }, middle: { value: V() }, side: { value: V() }, rect: { value: new THREE.Vector4() }, share: { value: new THREE.Vector2() }, there: { value: new THREE.Matrix4() }, line: { value: new THREE.Matrix4() }, depth: { value: null }, past: { value: null }, nook: { value: null }, grain: { value: new THREE.Vector2() }, jitter: { value: new THREE.Vector2() }, view: nook.uniforms.view, before: { value: new THREE.Matrix4() }, now: { value: new THREE.Matrix4() }, keep: { value: 0 } });
     const down = pass('uniform float cut; void main(){ vec3 c = vec3(0.); for (int i = 0; i < 4; i++) { vec2 o = vec2(i < 2 ? -1. : 1., (i & 1) == 0 ? -1. : 1.); c += min(texture2D(t, v + o * px).rgb, 24.); } c *= .25; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * (cut > 0. ? smoothstep(cut, cut * 3., l) : 1.), 1.); }', { cut: { value: 0 } });
     const up = pass('void main(){ vec3 c = texture2D(t, v).rgb * 4.; for (int i = 0; i < 4; i++) { vec2 o = vec2(i < 2 ? -1. : 1., (i & 1) == 0 ? -1. : 1.); c += texture2D(t, v + o * px).rgb * 2. ; } gl_FragColor = vec4(c / 12., 1.); }', {}, { blending: THREE.AdditiveBlending, transparent: true });
     const film = pass(`uniform sampler2D glow; uniform float exposure, dark, time, ratio;
         vec3 curve(vec3 x){ return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
-        void main(){ vec3 c = texture2D(t, v).rgb, e = min(texture2D(t, v + vec2(px.x, 0.)).rgb, 4.) + min(texture2D(t, v - vec2(px.x, 0.)).rgb, 4.) + min(texture2D(t, v + vec2(0., px.y)).rgb, 4.) + min(texture2D(t, v - vec2(0., px.y)).rgb, 4.);
-          c = max(c + (min(c, 4.) - e * .25) * .25, c * .6) + texture2D(glow, v).rgb * .2; c *= exposure; c *= pow(dot(c, vec3(.2126, .7152, .0722)) * 5. + .0001, .17); vec2 q = (v - .5) * vec2(min(ratio, 1.6) / 1.6, 1.); c *= 1. - .62 * dot(q, q) * 1.6;
-          float l = dot(c, vec3(.2126, .7152, .0722)); vec3 a = curve(c), b = c * (curve(vec3(l)).r / max(l, .0001)); c = mix(a, min(b, 1.), .3) * .97;
-          l = dot(c, vec3(.3, .59, .11)); c = mix(vec3(l), c, 1.07); c = mix(c * vec3(.9, .95, 1.16), c, smoothstep(.02, .42, l)) + vec3(.004, .004, .016) * (1. - smoothstep(0., .3, l));
+        vec3 tap(vec2 o){ vec3 c = texture2D(t, v + o * px).rgb; return c / (1. + c); }
+        void main(){ vec3 c = tap(vec2(0.)), l = tap(vec2(-1., 0.)), r = tap(vec2(1., 0.)), d = tap(vec2(0., -1.)), u = tap(vec2(0., 1.)), low = min(c, min(min(l, r), min(d, u))), high = max(c, max(max(l, r), max(d, u))), w = sqrt(clamp(min(low, 1. - high) / max(high, .001), 0., 1.)) * -.17;
+          c = clamp((c + (l + r + d + u) * w) / (1. + 4. * w), 0., .995); c = c / (1. - c) + texture2D(glow, v).rgb * .14; c *= exposure; c *= pow(dot(c, vec3(.2126, .7152, .0722)) * 5. + .0001, .17); vec2 q = (v - .5) * vec2(min(ratio, 1.6) / 1.6, 1.); c *= 1. - .62 * dot(q, q) * 1.6;
+          float grey = dot(c, vec3(.2126, .7152, .0722)); vec3 a = curve(c), b = c * (curve(vec3(grey)).r / max(grey, .0001)); c = mix(a, min(b, 1.), .3) * .97;
+          grey = dot(c, vec3(.3, .59, .11)); c = mix(vec3(grey), c, 1.07); c = mix(c * vec3(.9, .95, 1.16), c, smoothstep(.02, .42, grey)) + vec3(.004, .004, .016) * (1. - smoothstep(0., .3, grey));
           c = mix(c, vec3(.022, .024, .1), dark); c = mix(c * 12.92, 1.055 * pow(max(c, .0031308), vec3(1. / 2.4)) - .055, step(.0031308, c));
           gl_FragColor = vec4(c + (fract(52.98 * fract(dot(gl_FragCoord.xy + time, vec2(.06711, .00584)))) - .5) / 200., 1.); }`, { glow: { value: null }, exposure: { value: 1 }, dark: { value: 0 }, time: { value: 0 }, ratio: { value: 1 } });
     const scene = new THREE.Scene(), camera = new THREE.Camera(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false; scene.add(quad);
@@ -399,12 +422,17 @@ function createLens(renderer) {
     const sight = new THREE.Matrix4(), past = new THREE.Matrix4(), back = new THREE.Matrix4(); let count = 0;
     return {
         full, film, nook: nook.uniforms,
-        resize(w, h, share = 1) { full.setSize(Math.round(w * share), Math.round(h * share)); nooks.setSize(full.width >> 1, full.height >> 1); mix.uniforms.grain.value.set(1 / nooks.width, 1 / nooks.height); clean.forEach((c) => c.setSize(w, h)); steps.forEach((s, i) => s.setSize(Math.max(2, w >> (i + 2)), Math.max(2, h >> (i + 2)))); film.uniforms.ratio.value = w / h; mix.uniforms.keep.value = 0; },
-        draw(world, eye, time) {
-            const [x, y] = HALTON[count++ % 8], project = eye.projectionMatrix, { before, now, keep } = mix.uniforms, [from, to] = count % 2 ? clean : [clean[1], clean[0]];
-            sight.multiplyMatrices(project, eye.matrixWorldInverse); project.elements[8] += (x * 2 - 1) / full.width; project.elements[9] += (y * 2 - 1) / full.height; nook.uniforms.view.value.copy(project);
+        resize(w, h, share = 1) {
+            full.setSize(Math.round(w * share), Math.round(h * share)); nooks.setSize(full.width >> 1, full.height >> 1); mix.uniforms.grain.value.set(1 / nooks.width, 1 / nooks.height); if (clean[0].width === w && clean[0].height === h) return;
+            clean.forEach((c) => c.setSize(w, h)); steps.forEach((s, i) => s.setSize(Math.max(2, w >> (i + 2)), Math.max(2, h >> (i + 2)))); film.uniforms.ratio.value = w / h; mix.uniforms.keep.value = 0;
+        },
+        /** ``glass``: uniforms of the looking glass that is alive, if there is one. */
+        draw(world, eye, time, glass) {
+            const [x, y] = SPREAD[count++ % SPREAD.length], project = eye.projectionMatrix, { before, now, keep } = mix.uniforms, [from, to] = count % 2 ? clean : [clean[1], clean[0]];
+            sight.multiplyMatrices(project, eye.matrixWorldInverse); project.elements[8] += x * 2 / full.width; project.elements[9] += y * 2 / full.height; mix.uniforms.jitter.value.set(x / full.width, y / full.height); nook.uniforms.view.value.copy(project);
             renderer.setRenderTarget(full); renderer.render(world, eye);
-            back.multiplyMatrices(project, eye.matrixWorldInverse).invert(); before.value.multiplyMatrices(past, back); now.value.multiplyMatrices(sight, back); past.copy(sight); eye.updateProjectionMatrix();
+            back.multiplyMatrices(project, eye.matrixWorldInverse).invert(); before.value.multiplyMatrices(past, back); now.value.multiplyMatrices(sight, back); past.copy(sight);
+            mix.uniforms.on.value = 0; if (glass) { for (const name of ['live', 'on', 'middle', 'side', 'rect', 'share']) mix.uniforms[name].value = glass[name].value; mix.uniforms.there.value.copy(back); mix.uniforms.line.value.copy(sight).invert(); } eye.updateProjectionMatrix();
             nook.uniforms.depth.value = full.depthTexture; nook.uniforms.turn.value = (count % 8) / 8; draw(nook, full, nooks);
             mix.uniforms.nook.value = nooks.texture; mix.uniforms.depth.value = full.depthTexture; mix.uniforms.past.value = from.texture; draw(mix, full, to); keep.value = .9;
             steps.forEach((s, i) => { down.uniforms.cut.value = i ? 0 : 1.1; draw(down, i ? steps[i - 1] : to, s); });
@@ -419,7 +447,8 @@ let running; // the one stage that is drawing
 /**
  * Renderer, scene, camera and loop on a canvas. ``frame(t, dt)`` runs per drawn frame. The stage draws only while it is
  * on screen; starting one pauses any other. Camera: ``fly(pose, seconds)`` moves it, drag / arrow keys look around.
- * ``lens``: bloom and grading (off on phones). ``stage.floor = height`` switches on the polished-floor mirror.
+ * ``held``: the caller wants the pointer for itself. ``lens``: bloom and grading (off on phones). ``stage.floor = height`` switches on the polished-floor mirror.
+ * ``stage.glasses``: looking glasses that may come alive, {name, at: middle, to: normal, w, h: half its size, reach, shown()}; ``stage.glass``: the one that is.
  */
 export function createStage(canvas, { frame, look = true, background = PALETTE.night, lens: wantsLens = true } = {}) {
     const small = innerWidth < 768, renderer = new THREE.WebGLRenderer({ canvas, antialias: small || !wantsLens, powerPreference: 'high-performance' });
@@ -433,7 +462,7 @@ export function createStage(canvas, { frame, look = true, background = PALETTE.n
     scene.background = new THREE.Color(background);
     scene.environment = first.texture;
     scene.environmentIntensity = .55;
-    const pose = { pos: V(0, 1.6, 6), look: V(0, 1.4, 0), fov: 50 }, turn = { x: 0, y: 0, tx: 0, ty: 0 }, sizes = { w: 0, h: 0, quality: .75, slow: 0, count: 0 };
+    const pose = { pos: V(0, 1.6, 6), look: V(0, 1.4, 0), fov: 50 }, turn = { x: 0, y: 0, tx: 0, ty: 0 }, sizes = { w: 0, h: 0, quality: 1, slow: 0, last: 0, count: 0, wait: 4 };
     let flight, visible = false, dead = false, time = 0, compiling = Promise.resolve();
     const apply = () => {
         camera.position.copy(pose.pos); camera.fov = camera.aspect > 1.78 ? THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(pose.fov / 2)) * 1.78 / camera.aspect)) * 2 : pose.fov * (camera.aspect < 1 ? 1.25 : 1);
@@ -458,15 +487,45 @@ export function createStage(canvas, { frame, look = true, background = PALETTE.n
         kit.mirror.mirrorOn.value = 0; kit.mirror.tMirror.value = null; renderer.setRenderTarget(mirrorTarget); renderer.render(scene, below); renderer.setRenderTarget(null);
         kit.mirror.mirrorOn.value = 1; kit.mirror.tMirror.value = mirrorTarget.texture; hidden.forEach((m) => { m.visible = true; });
     };
-    const render = () => { renderer.info.reset(); kit.mirror.time.value = time; apply(); reflect(); lens ? lens.draw(scene, camera, time) : renderer.render(scene, camera); };
+    // ---- looking glasses: the one the visitor is looking into shows the place as it is now, with themself (layer 2) in it. The eye stands behind the
+    // glass, whose edge is the edge of the picture: so a point of the glass is a point of the picture, also when the camera has moved a little since.
+    const GLASS = small ? 512 : 1024, UP = V(0, 1, 0), behind = new THREE.PerspectiveCamera(), corner = V(), side = V(); behind.layers.enable(2); let glassTarget, glassAge = 0;
+    /** What the camera sees of a glass: {far, rect: that part in metres from its middle, wide, high: its share of the picture}, or null. */
+    const facing = ({ at, to, w, h, reach = 4.5, shown }) => {
+        const far = corner.subVectors(camera.position, at).dot(to); if (far < .12 || corner.length() > reach + w || shown?.() === false) return null;
+        side.crossVectors(to, UP); const N = 8, part = [1, 1, -1, -1], seen = [1, 1, -1, -1];
+        for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) {
+            const u = i / N * 2 - 1, v = j / N * 2 - 1; corner.copy(at).addScaledVector(side, u * w).addScaledVector(UP, v * h).project(camera); if (corner.z > 1 || Math.abs(corner.x) > 1.1 || Math.abs(corner.y) > 1.1) continue;
+            for (const [list, a, b] of [[part, u, v], [seen, corner.x, corner.y]]) { list[0] = Math.min(list[0], a); list[1] = Math.min(list[1], b); list[2] = Math.max(list[2], a); list[3] = Math.max(list[3], b); }
+        }
+        if (part[2] < part[0]) return null; const more = 2 / N, rect = part.map((v, i) => clamp(v + (i < 2 ? -more : more), -1, 1) * (i % 2 ? h : w));
+        return { far, rect, wide: (seen[2] - seen[0]) / 2, high: (seen[3] - seen[1]) / 2 };
+    };
+    const lookIntoGlass = (dt) => {
+        let best = null; for (const glass of stage.glasses) { const seen = facing(glass); if (seen && seen.high > .16 && seen.wide * seen.high > (best ? best.seen.wide * best.seen.high : .008)) best = { glass, seen }; }
+        const now = best?.glass || null, before = stage.glass; if (before && before !== now) Object.assign(kit.lookingGlass(before.name).uniforms.on, { value: 0 }); stage.glass = now; if (!now) return;
+        const u = kit.lookingGlass(now.name).uniforms; u.on.value = Math.min(1, u.on.value + dt * 3); if (before === now && ++glassAge % 2) return;
+        glassTarget ??= new THREE.WebGLRenderTarget(GLASS, GLASS, { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat, internalFormat: 'R11F_G11F_B10F', samples: small ? 0 : 4 }); const { far, rect: [x0, y0, x1, y1], wide, high } = best.seen, share = u.share.value, crisp = .5 + sizes.quality / 2;
+        share.set(clamp(wide * sizes.w * crisp / GLASS, .1, 1), clamp(high * sizes.h * crisp / GLASS, .1, 1)); for (const box of [glassTarget.viewport, glassTarget.scissor]) box.set(0, 0, Math.round(GLASS * share.x), Math.round(GLASS * share.y)); glassTarget.scissorTest = true; share.set(glassTarget.viewport.z / GLASS, glassTarget.viewport.w / GLASS);
+        side.crossVectors(now.to, UP); corner.subVectors(camera.position, now.at); const x = corner.dot(side), y = corner.y;
+        behind.position.copy(camera.position).addScaledVector(now.to, -2 * far); behind.lookAt(corner.copy(behind.position).add(now.to)); behind.updateMatrixWorld(); behind.projectionMatrix.makePerspective(x0 - x, x1 - x, y1 - y, y0 - y, far, far + 90); behind.projectionMatrixInverse.copy(behind.projectionMatrix).invert();
+        const { mirrorOn } = kit.mirror, floor = mirrorOn.value; mirrorOn.value = 0; u.live.value = null; renderer.setRenderTarget(glassTarget); renderer.render(scene, behind); renderer.setRenderTarget(null); mirrorOn.value = floor;
+        u.live.value = glassTarget.texture; u.middle.value.copy(now.at); u.side.value.copy(side); u.rect.value.set(x0, y0, x1, y1);
+    };
+    const render = (dt = 1) => { renderer.info.reset(); kit.mirror.time.value = time; apply(); reflect(); lookIntoGlass(dt); lens ? lens.draw(scene, camera, time, stage.glass && kit.lookingGlass(stage.glass.name).uniforms) : renderer.render(scene, camera); };
     const resize = () => {
         const { clientWidth: w, clientHeight: h } = canvas; if (!w || !h) return false;
-        const ratio = Math.min(devicePixelRatio, small ? 1.5 : 2, Math.sqrt(2.3e6 / (w * h)) || 1), first = !sizes.w; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); sizes.w = w * ratio; sizes.h = h * ratio;
-        if (first) sizes.quality = THREE.MathUtils.clamp(Math.round(Math.sqrt(1.1e6 / (sizes.w * sizes.h)) * 8) / 8, .5, 1); // the scene is drawn with about a million pixels at most
-        lens?.resize(Math.round(sizes.w), Math.round(sizes.h), sizes.quality); camera.aspect = w / h; return true;
+        const ratio = Math.min(devicePixelRatio, 2, Math.sqrt(4.2e6 / (w * h))), first = !sizes.w; sizes.w = Math.round(w * ratio); sizes.h = Math.round(h * ratio);
+        if (first) sizes.quality = lens ? THREE.MathUtils.clamp(Math.round(Math.sqrt(1.1e6 / (sizes.w * sizes.h)) * 8) / 8, .5, 1) : 1; // the scene is drawn with about a million pixels; the lens makes the full size of them
+        const share = lens ? 1 : sizes.quality, [x, y] = [Math.round(sizes.w * share), Math.round(sizes.h * share)]; if (canvas.width !== x || canvas.height !== y) { renderer.setPixelRatio(1); renderer.setSize(x, y, false); }
+        lens?.resize(sizes.w, sizes.h, sizes.quality); camera.aspect = w / h; return true;
     };
-    // A machine that cannot keep up gets a slightly softer picture instead of a slow one
-    const pace = (dt) => { sizes.count++; sizes.slow = lerp(sizes.slow, dt, .06); if (lens && sizes.count > 90 && sizes.slow > .026 && sizes.quality > .5) { sizes.quality -= .125; sizes.count = 0; resize(); } };
+    // A machine that cannot keep up draws fewer pixels; when it has time again, more. After every step back it waits longer before it tries. A single hitch does not count.
+    const pace = (dt) => {
+        const hitch = dt > .05 && sizes.last < .05; sizes.last = dt; if (hitch) return; sizes.count++; sizes.slow = lerp(sizes.slow, dt, .06);
+        const step = sizes.count > 90 && sizes.slow > .026 && sizes.quality > .5 ? -.125 : sizes.count > 60 * sizes.wait && sizes.slow < .019 && sizes.quality < 1 ? .125 : 0; if (!step) return;
+        if (step < 0) sizes.wait = Math.min(sizes.wait * 2, 120); sizes.quality += step; sizes.count = 0; resize();
+    };
     const draw = () => {
         const now = performance.now(), real = (now - timer.last) / 1000, dt = Math.min(real, .05); timer.last = now; time += dt; pace(Math.min(real, .1));
         if (flight) {
@@ -477,11 +536,11 @@ export function createStage(canvas, { frame, look = true, background = PALETTE.n
             if (flight.k === 1) { const { done } = flight; flight = null; done(true); }
         }
         turn.x = lerp(turn.x, turn.tx, 1 - Math.exp(-dt * 9)); turn.y = lerp(turn.y, turn.ty, 1 - Math.exp(-dt * 9));
-        frame?.(time, dt); render();
+        frame?.(time, dt); render(dt);
     };
     const stage = {
         THREE, kit, scene, camera, renderer, canvas, small, turn, pose, sizes, lens, film: lens?.film.uniforms,
-        dusk: first.texture, floor: null, mirrors: [], unmirrored: [], shift: { x: 0, y: 0 },
+        dusk: first.texture, floor: null, mirrors: [], unmirrored: [], glasses: [], glass: null, held: false, shift: { x: 0, y: 0 },
         get flying() { return Boolean(flight); },
         /** Move the camera to {pos, look, fov}; ``via``: points to pass. Resolves true on arrival, false when interrupted. */
         fly(to, seconds = 1.8, via = []) {
@@ -505,21 +564,21 @@ export function createStage(canvas, { frame, look = true, background = PALETTE.n
         /** Compiles what is in the scene in the background, so that the first picture does not hang the page. */
         async prepare() { renderer.setRenderTarget(lens?.full || null); const done = compiling = renderer.compileAsync(scene, camera); renderer.setRenderTarget(null); await done; },
         /** Fills a looking glass (kit.lookingGlass) with the room: ``box`` = [x0, x1, y0, y1, z0, z1] of that room. */
-        reflect(name, from, box) {
-            const cube = new THREE.WebGLCubeRenderTarget(small ? 256 : 512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), eye = new THREE.CubeCamera(.1, 400, cube), u = kit.lookingGlass(name).uniforms;
+        reflect(name, from, box, size = small ? 256 : 512) {
+            const cube = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), eye = new THREE.CubeCamera(.1, 400, cube), u = kit.lookingGlass(name).uniforms;
             u.view.value = null; kit.mirror.mirrorOn.value = 0; eye.position.copy(from); eye.update(renderer, scene); surroundings.push(cube); u.view.value = cube.texture; u.from.value.copy(from); u.low.value.set(box[0], box[2], box[4]); u.high.value.set(box[1], box[3], box[5]);
         },
         start() { if (dead || !visible || document.hidden) return; if (running && running !== stage) running.stop(); running = stage; timer.last = performance.now(); sizes.count = 0; renderer.setAnimationLoop(draw); },
         stop() { renderer.setAnimationLoop(null); if (running === stage) running = null; },
         /** Draws one frame outside the loop. */
-        render,
+        render: () => render(),
         /** Still picture of the current view. */
         still(type = 'image/webp', quality = .86) { const before = sizes.quality; sizes.quality = 1; resize(); for (let i = 0; i < (lens ? 32 : 1); i++) render(); const picture = canvas.toDataURL(type, quality); sizes.quality = before; resize(); return picture; },
         dispose() {
             if (dead) return;
             dead = true; stage.stop(); abort.abort(); seen.disconnect(); sized.disconnect(); compiling.then(() => { // shaders still being compiled need their materials
             scene.traverse((o) => { o.geometry?.dispose(); o.dispose?.(); [].concat(o.material || []).forEach((m) => { m.map?.dispose(); m.dispose(); }); });
-            surroundings.forEach((s) => s.dispose()); mirrorTarget?.dispose(); lens?.dispose(); kit.dispose(); renderer.dispose(); renderer.forceContextLoss(); });
+            surroundings.forEach((s) => s.dispose()); mirrorTarget?.dispose(); glassTarget?.dispose(); lens?.dispose(); kit.dispose(); renderer.dispose(); renderer.forceContextLoss(); });
         },
     };
     const abort = new AbortController(), on = (target, type, fn, options) => target.addEventListener(type, fn, { signal: abort.signal, ...options });
@@ -530,7 +589,7 @@ export function createStage(canvas, { frame, look = true, background = PALETTE.n
     if (look) {
         let last;
         canvas.style.touchAction = 'pan-y';
-        on(canvas, 'pointerdown', (ev) => { last = [ev.clientX, ev.clientY]; canvas.setPointerCapture(ev.pointerId); });
+        on(canvas, 'pointerdown', (ev) => { if (stage.held) return; last = [ev.clientX, ev.clientY]; canvas.setPointerCapture(ev.pointerId); });
         on(canvas, 'pointermove', (ev) => {
             if (!last || flight) return;
             turn.tx = clamp(turn.tx + (ev.clientX - last[0]) * .0032, -1.9, 1.9); turn.ty = clamp(turn.ty + (ev.clientY - last[1]) * .0022, -.5, .5); last = [ev.clientX, ev.clientY];

@@ -82,7 +82,7 @@ export function buildLift(kit, { floors = 8 } = {}) {
     ] });
 
     return {
-        group, glass: { name: 'lift', from: V(0, 1.6, zc), box: room },
+        group, glass: { name: 'lift', from: V(0, 1.6, zc), box: room, at: V(0, 1.645, z0 + .008), to: V(0, 0, 1), w: SIDE, h: .485 },
         anchors: { middle: V(0, 0, zc), outside: V(0, 0, 1.1), panel: V(px, 1.15, pz) },
         cameras: { front: { pos: V(0, 1.55, 3.6), look: V(0, 1.35, 0), fov: 46 }, inside: { pos: V(.85, 1.75, z0 + .2), look: V(-.3, 1.35, z1), fov: 70 } },
         /** open 0…1, level 0…floors (fractions while it moves). */

@@ -2,6 +2,7 @@ import { Interaction } from "@web/public/interaction";
 import { _t } from "@web/core/l10n/translation";
 import { browser } from "@web/core/browser/browser";
 import { registry } from "@web/core/registry";
+import { ideas, readAnswers, readHotel, understand } from "./concierge";
 
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const clamp = (value, low = 0, high = 1) => Math.min(Math.max(value, low), high);
@@ -14,14 +15,17 @@ const can3D = () => {
     return Boolean(gl);
 };
 
+const Listener = window.SpeechRecognition || window.webkitSpeechRecognition;
 const STAY = 7000; // the guide at a stop, and at each of its closer looks (ms)
 const LOOK = 5000;
 
 /**
- * Home page: the hero is one screen until the visitor takes the tour (button or /#tour). Then scrolling walks through the hotel
- * in live 3D (lib/hotel3d/tour.js), one stop per place and room type; the scene says in ``state`` where the visitor is, and the
- * page around it follows. Tools: a guide who walks ahead, a map, sound, the lights and a postcard. Without WebGL, with data
- * saver or reduced motion the same stops are a strip of pictures. "Leave the tour" and Escape close it.
+ * Home page: the hero is one screen until the visitor takes the tour (button or /#tour, /#tour=3 for a stop). Then scrolling
+ * walks through the hotel in live 3D (lib/hotel3d/tour.js), one stop per place and room type; the scene says in ``state`` where
+ * the visitor is, and the page around it follows. At the restaurant and the bar the menu opens and what is picked is served in
+ * the scene. Tools: a concierge for typed or spoken wishes (concierge.js), a guide who walks ahead, a map, sound, the lights and
+ * a postcard. Without WebGL, with data saver or reduced motion the same stops are a strip of pictures. "Leave the tour" and
+ * Escape close it.
  */
 export class HotelTour extends Interaction {
     static selector = ".hw-tour";
@@ -35,6 +39,13 @@ export class HotelTour extends Interaction {
                 "is-hinted": this.greeting === "hint",
                 "is-mapped": this.isMapOpen,
                 "is-staying": this.isStaying,
+                "is-playing": this.state.playing,
+                "is-mirrored": this.state.mirror && !this.dish,
+                "is-learning": this.state.lesson > 0,
+                "is-bravo": this.state.lesson === 0,
+                "is-served": Boolean(this.dish),
+                "is-asking": this.isAsking,
+                "is-listening": Boolean(this.ear),
             }),
             "t-on-click": this.onInput,
         },
@@ -54,7 +65,24 @@ export class HotelTour extends Interaction {
         ".hw-tour__photo": { "t-on-click": this.takePhoto },
         ".hw-tour__skip": { "t-att-hidden": () => !this.isSlow, "t-on-click": () => this.tour.skip() },
         ".hw-tour__back": { "t-att-hidden": () => !this.state.walking, "t-on-click": () => this.goTo(this.state.stop) },
-        ".hw-map__close": { "t-on-click": this.closeMap },
+        ".hw-map .hw-map__close": { "t-on-click": this.closeMap },
+        ".hw-stop__menu": { "t-att-aria-expanded": () => String(this.isMenuOpen), "t-on-click": () => (this.isMenuOpen = !this.isMenuOpen) },
+        ".hw-menu": { "t-att-class": (el) => ({ "is-on": this.isMenuOpen && this.state.resting && !this.state.walking && Number(el.dataset.stop) === this.state.stop }) },
+        ".hw-menu .hw-map__close": { "t-on-click": () => (this.isMenuOpen = false) },
+        ".hw-menu__tabs button": { "t-att-aria-pressed": (el) => String(this.partOf(el) === this.part), "t-on-click": (ev) => (this.part = this.partOf(ev.currentTarget)) },
+        ".hw-menu ul": { "t-att-hidden": (el) => el.parentElement.querySelectorAll("ul")[this.part] !== el },
+        "[data-dish]": { "t-att-aria-pressed": (el) => String(el === this.dish), "t-on-click": (ev) => (ev.currentTarget === this.dish ? this.press("") : this.serve(ev.currentTarget)) },
+        ".hw-served strong": { "t-out": () => this.dish?.dataset.dish || "" },
+        ".hw-served span": { "t-out": () => this.dish?.querySelector("b").textContent || "" },
+        ".hw-served [data-turn]": { "t-on-click": (ev) => this.serveNext(Number(ev.currentTarget.dataset.turn)) },
+        ".hw-served__back": { "t-on-click": () => this.press("") },
+        ".hw-tour__ask": { "t-att-aria-expanded": () => String(this.isAsking), "t-on-click": () => this.openAsk(!this.isAsking) },
+        ".hw-ask form": { "t-on-submit.prevent": () => this.ask(this.wish.value) },
+        ".hw-ask__voice": { "t-att-hidden": () => !Listener, "t-att-aria-pressed": () => String(Boolean(this.ear)), "t-on-click": this.listen },
+        ".hw-ask__answer": { "t-att-hidden": () => !this.reply },
+        ".hw-ask__answer p": { "t-out": () => this.reply?.say || "" },
+        ".hw-ask__answer a": { "t-att-hidden": () => !this.reply?.more, "t-att-href": () => this.reply?.more?.url || "#", "t-out": () => this.reply?.more?.label || "" },
+        ".hw-ask__ideas button": { "t-out": (el) => ideas(this.hotel, this.state.stop, document.documentElement.dataset.sky)[[...el.parentElement.children].indexOf(el)] || "", "t-on-click": (ev) => this.ask(ev.currentTarget.textContent) },
         ".hw-map figure": { "t-on-click": this.onMap },
         "[data-view]": { "t-on-click": this.onView },
         "[data-use]": { "t-on-click": this.onUse },
@@ -71,17 +99,24 @@ export class HotelTour extends Interaction {
         this.enterButton = this.el.querySelector(".hw-tour__enter");
         this.status = this.el.querySelector(".hw-tour__status");
         this.plate = this.el.querySelector(".hw-map figure");
+        this.wish = this.el.querySelector(".hw-ask input");
+        this.hotel = readHotel(this.el);
         this.reset();
     }
     reset() {
-        this.state = { stop: 0 }; // {stop, resting, walking, area, lights}
+        this.state = { stop: 0 }; // see onState in tour.js
         this.at = 0;
         this.view = this.greeting = "";
-        this.isOpen = this.isLive = this.isGuided = this.isStaying = this.isMapOpen = this.isSlow = false;
+        this.dish = null; // the button of what stands on the table
+        this.part = 0; // of the menu
+        this.reply = this.errand = this.ear = null; // the concierge: the last answer, what to do on arrival, the open microphone
+        this.isAsking = window.innerWidth >= 992;
+        this.isOpen = this.isLive = this.isGuided = this.isStaying = this.isMapOpen = this.isMenuOpen = this.isSlow = false;
     }
     start() {
         this.el.style.setProperty("--hw-stops", this.cards.length);
-        this.addListener(document, "scroll", () => this.follow(), { capture: true, passive: true });
+        // whichever element the theme scrolls, but not the lists inside the tour
+        this.addListener(document, "scroll", (ev) => this.el.contains(ev.target) || this.follow(), { capture: true, passive: true });
         for (const type of ["wheel", "touchmove", "keydown"]) {
             this.addListener(window, type, this.onInput, { passive: true });
         }
@@ -90,8 +125,12 @@ export class HotelTour extends Interaction {
     }
 
     openFromLink() {
-        if (window.location.hash === "#tour") {
+        const [name, stop] = window.location.hash.split("="); // #tour, or #tour=3 for the restaurant
+        if (name === "#tour") {
             this.open();
+            if (stop) {
+                this.goTo(Number(stop) || 0);
+            }
         }
     }
     open() {
@@ -119,13 +158,14 @@ export class HotelTour extends Interaction {
     /** Back to the one-screen hero. */
     shut() {
         this.observer?.disconnect();
+        this.hush();
         this.unload();
         this.reset();
     }
     close() {
         this.shut();
         this.updateContent();
-        if (window.location.hash === "#tour") {
+        if (window.location.hash.startsWith("#tour")) {
             history.replaceState(history.state, "", window.location.pathname + window.location.search);
         }
         this.el.scrollIntoView({ behavior: "instant", block: "start" });
@@ -159,6 +199,7 @@ export class HotelTour extends Interaction {
                 return;
             }
             this.tour = tour;
+            this.learn();
             if (browser.localStorage.getItem("hotel_sound") && navigator.userActivation?.hasBeenActive !== false) {
                 tour.sound.toggle(true); // browsers allow it only after a click, which opened the tour
             }
@@ -207,6 +248,14 @@ export class HotelTour extends Interaction {
             const bar = button.parentElement;
             bar.scrollTo({ left: button.offsetLeft - (bar.clientWidth - button.offsetWidth) / 2, behavior: "smooth" });
             this.status.textContent = button.textContent;
+            this.isMenuOpen = window.innerWidth >= 992; // on a phone the card has a button for it
+            this.part = 0;
+            this.reply = this.errand && this.reply;
+        }
+        if (this.errand && state.resting && !state.walking && state.stop === this.errand.stop) {
+            const { run } = this.errand;
+            this.errand = null;
+            this.waitForTimeout(run, 0);
         }
         if (this.tour && (state.stop !== was.stop || state.resting !== was.resting || state.walking !== was.walking || !was.area)) {
             if (state.walking) {
@@ -246,13 +295,35 @@ export class HotelTour extends Interaction {
     }
     /** A closer look inside the stop; pressing the same button again steps back. */
     onView(ev) {
-        this.press(ev.currentTarget.dataset.view === this.view ? "" : ev.currentTarget.dataset.view);
+        const { view } = ev.currentTarget.dataset;
+        if (view === "piano" && !this.tour.sound.on) {
+            this.setSound(true);
+        }
+        this.press(view === this.view ? "" : view);
     }
     press(view) {
         if (view !== this.view) {
             this.view = view;
+            this.dish = null;
             this.tour?.look(view);
         }
+    }
+
+    // ---------------------------------------------------------------- the menu
+    partOf(tab) {
+        return [...tab.parentElement.children].indexOf(tab);
+    }
+    /** The dish or drink of this button of the menu, in 3D before the visitor. */
+    serve(button) {
+        this.dish = button;
+        this.view = "menu";
+        this.isMenuOpen &&= window.innerWidth >= 992; // on a phone the sheet would hide the dish
+        this.tour?.serve(button.dataset.dish);
+        button.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+    serveNext(by) {
+        const dishes = [...this.dish.closest("ul").querySelectorAll("[data-dish]")];
+        this.serve(dishes.at((dishes.indexOf(this.dish) + by) % dishes.length));
     }
     onKey(ev) {
         if (ev.key !== "Escape" || !this.isOpen) {
@@ -260,11 +331,124 @@ export class HotelTour extends Interaction {
         }
         if (this.isMapOpen) {
             this.closeMap();
+        } else if (ev.target === this.wish) {
+            this.hush();
+            this.wish.blur();
         } else if (this.view) {
             this.press(""); // first step back from the closer look
         } else if (!ev.target.closest("header, .modal, .offcanvas") && this.el.getBoundingClientRect().bottom > window.innerHeight / 2) {
             this.close();
         }
+    }
+
+    // ---------------------------------------------------------------- the concierge
+    openAsk(on) {
+        this.isAsking = on;
+        if (on) {
+            this.updateContent();
+            this.wish.focus({ preventScroll: true });
+        } else {
+            this.hush();
+        }
+    }
+    /** The hotel's own answers, fetched once. */
+    learn() {
+        return (this.answers ??= readAnswers().catch(() => {
+            this.answers = null; // tried again with the next question
+            return [];
+        }));
+    }
+    /** Answers in words (aloud as well when it was asked ``aloud``) and does what was asked, once the visitor is there. */
+    async ask(text, aloud = false) {
+        if (!text.trim()) {
+            return;
+        }
+        this.hush();
+        this.hotel.answers = await this.waitFor(this.learn());
+        const todo = understand(text, this.hotel, this.state.stop);
+        if (todo.close) {
+            this.close();
+            return;
+        }
+        this.wish.value = "";
+        this.wish.placeholder = text;
+        this.reply = todo;
+        this.guide(false);
+        if (window.innerWidth < 992) {
+            this.wish.blur(); // the keyboard of the phone makes room
+        }
+        if (aloud && window.speechSynthesis) {
+            speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(todo.say), { lang: document.documentElement.lang }));
+        }
+        if (todo.tool) {
+            ({ guide: () => this.guide(true), map: () => this.openMap(true), photo: () => this.takePhoto() })[todo.tool]();
+        } else if (todo.sky && todo.sky !== document.documentElement.dataset.sky) {
+            document.querySelector(".hw-sky button").click();
+        } else if ("sound" in todo) {
+            this.setSound(todo.sound);
+        } else if (todo.stop !== undefined) {
+            this.errand = { stop: todo.stop, run: () => this.fulfil(todo) };
+            if (todo.stop !== this.state.stop || !this.state.resting || this.state.walking) {
+                this.goTo(todo.stop);
+            } else {
+                this.onState(this.state);
+            }
+        }
+        this.updateContent();
+        this.el.querySelector(".hw-ask__answer").animate({ opacity: [0, 1], filter: ["blur(10px)", "none"], transform: ["translateY(.6rem)", "none"] }, { duration: 700, easing: "cubic-bezier(.2, .8, .2, 1)" });
+    }
+    /** The visitor has arrived: the closer look, the dish, the piano or the lights that were asked for. */
+    fulfil({ view, use, dish, menu, lights }) {
+        if (dish) {
+            this.part = [...dish.button.closest(".hw-menu").querySelectorAll("ul")].indexOf(dish.button.closest("ul"));
+            this.serve(dish.button);
+        } else {
+            this.press(view || "");
+        }
+        if (menu) {
+            this.isMenuOpen = true;
+        }
+        if (use) {
+            this.setSound(true);
+            this.waitForTimeout(() => this.view === view && this.tour?.use(use), 2600); // once the visitor sits at the keys
+        }
+        if (lights !== undefined && lights !== (this.state.lights !== false)) {
+            this.tour.use("lights");
+        }
+        this.updateContent();
+    }
+    /** Opens the microphone, or closes it. The words appear while they are spoken. */
+    listen() {
+        if (this.ear) {
+            this.hush();
+            return;
+        }
+        this.hush();
+        const ear = (this.ear = Object.assign(new Listener(), { lang: document.documentElement.lang || "en", interimResults: true }));
+        ear.onresult = ({ results }) => {
+            this.wish.value = results[0][0].transcript;
+            if (results[0].isFinal && this.ear === ear) {
+                this.ask(this.wish.value, true);
+            }
+        };
+        ear.onerror = ({ error }) => {
+            if (this.ear === ear && error !== "aborted") {
+                this.reply = { say: error === "not-allowed" ? _t("The microphone is closed to this page. Type it instead.") : _t("I did not hear you. Try again, or type it.") };
+            }
+        };
+        ear.onend = () => {
+            if (this.ear === ear) {
+                this.ear = null;
+                this.updateContent();
+            }
+        };
+        ear.start();
+    }
+    hush() {
+        const { ear } = this;
+        this.ear = null;
+        ear?.abort();
+        window.speechSynthesis?.cancel();
     }
 
     // ---------------------------------------------------------------- tools
@@ -289,11 +473,12 @@ export class HotelTour extends Interaction {
         if (!this.isStaying) {
             return;
         }
-        const views = [...(this.cards[stop - 1]?.querySelectorAll("[data-view]") || [])].map((button) => button.dataset.view);
+        const views = [...(this.cards[stop - 1]?.querySelectorAll("[data-view]") || []), ...[...this.el.querySelectorAll(`.hw-menu[data-stop="${stop}"] ul:first-of-type [data-dish]`)].slice(0, 2)];
         this.el.style.setProperty("--hw-stay", `${STAY + views.length * LOOK}ms`);
         const next = () => {
             if (views.length) {
-                this.press(views.shift());
+                const button = views.shift();
+                button.dataset.dish ? this.serve(button) : this.press(button.dataset.view);
                 this.turn = this.waitForTimeout(next, LOOK);
             } else if (stop === this.cards.length) {
                 this.press("");
@@ -305,15 +490,18 @@ export class HotelTour extends Interaction {
         this.turn = this.waitForTimeout(next, STAY);
     }
     onInput(ev) {
-        const isTool = ev.target.closest?.(".hw-tour__tools");
-        if (this.isGuided && !isTool && (ev.type !== "click" || ev.target.closest(".hw-tour__dock, .hw-stop, .hw-spot"))) {
+        const isTool = ev.target.closest?.(".hw-tour__tools, .hw-ask");
+        if (["wheel", "touchmove"].includes(ev.type)) {
+            this.errand = null; // the visitor has changed their mind
+        }
+        if (this.isGuided && !isTool && (ev.type !== "click" || ev.target.closest(".hw-tour__dock, .hw-stop, .hw-spot, .hw-menu, .hw-served"))) {
             this.guide(false);
         }
     }
 
     onUse(ev) {
         const { use } = ev.currentTarget.dataset;
-        if (use !== "lights" && !this.tour.sound.on) {
+        if (["bell", "lesson", "music"].includes(use) && !this.tour.sound.on) {
             this.setSound(true);
         }
         this.tour.use(use);

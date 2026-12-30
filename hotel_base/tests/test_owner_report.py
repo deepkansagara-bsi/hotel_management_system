@@ -215,8 +215,9 @@ class TestOwnerReportSending(OwnerReportCommon):
         self.assertEqual(len(self._mails()), 1)
 
     def test_not_before_the_chosen_time(self):
-        self.company.write({'hotel_owner_report_enabled': True, 'hotel_owner_report_time': 24.0})
-        self.env['hotel.owner.report']._cron_send_report()
+        self.company.write({'hotel_owner_report_enabled': True, 'hotel_owner_report_time': 9.0})
+        with patch.object(fields.Datetime, 'context_timestamp', lambda _record, moment: moment.replace(hour=8)):
+            self.env['hotel.owner.report']._cron_send_report()
         self.assertFalse(self._mails())
         self.assertFalse(self.company.hotel_owner_report_last_date)
 

@@ -90,7 +90,14 @@ export class HotelPano extends Interaction {
             if (this.loading !== src || this.isDestroyed) {
                 return;
             }
-            this.gl.texImage2D(this.gl.TEXTURE_2D, 0, this.gl.RGB, this.gl.RGB, this.gl.UNSIGNED_BYTE, image);
+            const { gl } = this;
+            const most = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+            let picture = image;
+            if (image.width > most) { // older phones take 4096 pixels at most
+                picture = Object.assign(document.createElement("canvas"), { width: most, height: most / 2 });
+                picture.getContext("2d").drawImage(image, 0, 0, most, most / 2);
+            }
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, picture);
             this.yaw = this.pitch = 0;
             this.draw();
             this.el.classList.add("is-live");
