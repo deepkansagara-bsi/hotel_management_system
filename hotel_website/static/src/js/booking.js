@@ -80,7 +80,7 @@ export class HotelCheckedForm extends Interaction {
         field.closest(".hw-field")?.classList.toggle("is-good", ok);
         this.el.querySelector(`#err_${field.name}`).textContent = ok || silent ? "" : message;
         if (field.name === "email") {
-            this.suggest(ok ? field.value.trim() : "");
+            this.suggest(ok && !field.readOnly ? field.value.trim() : "");
         }
         return ok;
     }

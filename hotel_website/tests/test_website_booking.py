@@ -10,7 +10,7 @@ from lxml import html
 from PIL import Image, ImageDraw
 
 from odoo import Command, fields
-from odoo.tests import HttpCase, tagged
+from odoo.tests import HttpCase, new_test_user, tagged
 from odoo.tools import file_path, mute_logger
 
 from odoo.addons.base.tests.test_ir_cron import CronMixinCase
@@ -64,11 +64,28 @@ class TestWebsiteBooking(HttpCase, MailCase, CronMixinCase):
             [('type', '=', 'bank'), ('company_id', '=', cls.env.company.id)], limit=1)
         journal.inbound_payment_method_line_ids[:1].payment_provider_id = cls.provider
 
+    def setUp(self):
+        super().setUp()
+        self._leave()
+
     def _params(self, rate=None, **extras):
         return {**self.stay, 'room': self.room_type.id, 'rate': (rate or self.flexible).id, **extras}
 
+    def _sign_in(self, email):
+        login = email.lower()
+        user = self.env['res.users'].search([('login', '=', login)]) or new_test_user(
+            self.env, login, 'base.group_portal', name=self.guest['name'], email=email)
+        if self.session.uid != user.id:
+            self.authenticate(login, login)
+        return user
+
+    def _leave(self):
+        """The next page is opened by somebody else, not signed in."""
+        self.authenticate(None, None)
+
     def _book(self, rate=None, guest=None, **extras):
-        """Submit the details form; returns (response, booking)."""
+        """Submit the details form with an account for the guest's email; returns (response, booking)."""
+        self._sign_in((guest or self.guest)['email'])
         url = f'/book/details?{urlencode(self._params(rate, **extras))}'
         token = re.search(r'name="csrf_token" value="([^"]+)"', self.url_open(url).text).group(1)
         before = self.env['hotel.booking'].search([]).ids
@@ -109,10 +126,44 @@ class TestWebsiteBooking(HttpCase, MailCase, CronMixinCase):
         self.assertEqual(saver['total'], '$558.90', "Included breakfast is not sold again")
 
     def test_form_errors_keep_details(self):
-        response, booking = self._book(guest={'name': 'Emma Wilson', 'email': 'emma@'})
+        response, booking = self._book(guest={**self.guest, 'phone': '12', 'requests': 'A quiet room'})
         self.assertFalse(booking)
-        self.assertIn('Enter a valid email address', response.text)
-        self.assertIn('value="Emma Wilson"', response.text)
+        self.assertIn('Enter a phone number', response.text)
+        self.assertIn('A quiet room', response.text)
+
+    def test_booking_needs_an_account(self):
+        url = f'/book/details?{urlencode(self._params())}'
+        extras = self.url_open(f'/book/extras?{urlencode(self._params())}')
+        self.assertIn('/book/extras', extras.url, "Looking and choosing stay open to everybody")
+        self.assertIn('Next you sign in', extras.text)
+        page = self.url_open(url)
+        self.assertIn('/web/login', page.url)
+        self.assertIn('Sign in to book', page.text)
+        token = re.search(r'name="csrf_token" value="([^"]+)"', page.text).group(1)
+        self.assertIn('/web/login', self.url_open(url, data={'csrf_token': token, **self.guest}).url)
+        self.assertFalse(self.env['hotel.booking'].search([('source', '=', 'website'), ('line_ids.room_type_id', '=', self.room_type.id)]))
+        # a new account leads straight on to the room that was chosen
+        way = html.fromstring(page.text).xpath("//a[starts-with(@href, '/web/signup')]/@href")[0]
+        form = html.fromstring(self.url_open(way).text).xpath("//form[hasclass('oe_signup_form')]")[0]
+        page = self.url_open('/web/signup', data={
+            **dict(form.form_values()), 'name': 'Nina New', 'login': 'nina@example.com', 'password': 'a-Long-1-word', 'confirm_password': 'a-Long-1-word'})
+        self.assertIn(url, page.url)
+        self.assertIn('Web Deluxe', page.text)
+        self.assertRegex(page.text, r'<input[^>]*readonly[^>]*value="nina@example.com"')
+
+    def test_booking_is_made_in_the_name_of_the_account(self):
+        user = self._sign_in(self.guest['email'])
+        url = f'/book/details?{urlencode(self._params())}'
+        data = {**self.guest, 'csrf_token': re.search(r'name="csrf_token" value="([^"]+)"', self.url_open(url).text).group(1),
+                'name': 'Somebody Else', 'email': 'else@example.com'}
+        user.partner_id.write({'hotel_is_blacklisted': True})
+        self.assertIn('take this booking online', self.url_open(url, data=data).text.replace('&#39;', "'"))
+        user.partner_id.write({'hotel_is_blacklisted': False})
+        self.url_open(url, data=data)
+        booking = self.env['hotel.booking'].search([('partner_id', '=', user.partner_id.id)])
+        self.assertEqual((len(booking), user.partner_id.name, user.partner_id.email), (1, 'Emma Wilson', self.guest['email']))
+        self.assertEqual(user.partner_id.phone, self.guest['phone'], "What the account did not know yet is kept")
+        self.assertIn(booking, self.env['hotel.booking'].with_user(user).search([]))
 
     def test_book_and_pay_in_full(self):
         _response, booking = self._book(**{f'extra_{self.breakfast.id}': 1, f'extra_{self.pickup.id}': 1})
@@ -155,11 +206,8 @@ class TestWebsiteBooking(HttpCase, MailCase, CronMixinCase):
         self.assertIn('did not go through', page.text)
 
     def test_signed_in_guest_gets_the_confirmation(self):
-        user = self.env['res.users'].create({
-            'name': 'Signed In', 'login': 'signed.in@example.com', 'email': 'signed.in@example.com',
-            'group_ids': [Command.set(self.env.ref('base.group_portal').ids)]})
         _response, booking = self._book()
-        booking.partner_id = user.partner_id
+        user = self._sign_in(self.guest['email'])
         booking.with_user(user).sudo()._hotel_send_guest_message('confirmation')
         self.assertIn(user.partner_id, booking.message_ids.notification_ids.res_partner_id)
 
@@ -200,6 +248,7 @@ class TestWebsiteBooking(HttpCase, MailCase, CronMixinCase):
         self.assertEqual(len(booking.payment_transaction_ids), 1)
 
     def test_promo_code(self):
+        self._sign_in(self.guest['email'])
         url = f'/book/details?{urlencode(self._params())}'
         token = re.search(r'name="csrf_token" value="([^"]+)"', self.url_open(url).text).group(1)
         page = self.url_open(url, data={'csrf_token': token, 'code': 'spring20', 'apply_code': '1', **self.guest}).text
@@ -211,6 +260,8 @@ class TestWebsiteBooking(HttpCase, MailCase, CronMixinCase):
     def test_access_and_cancel(self):
         _response, booking = self._book()
         self._pay(booking)
+        self.assertEqual(self.url_open(f'/my/bookings/{booking.id}').status_code, 200, "Their own, without the link")
+        self._leave()
         self.assertEqual(self.url_open(f'/my/bookings/{booking.id}').status_code, 404)
         self.assertEqual(self.url_open(f'/my/bookings/{booking.id}?access_token=wrong').status_code, 404)
         page = self.url_open(f'/my/bookings/{booking.id}?access_token={booking.access_token}').text
@@ -270,6 +321,7 @@ class TestWebsiteBooking(HttpCase, MailCase, CronMixinCase):
 
     def test_find_booking(self):
         _response, booking = self._book()
+        self._leave()
         token = re.search(r'name="csrf_token" value="([^"]+)"', self.url_open('/my-booking').text).group(1)
         page = self.url_open('/my-booking', data={'csrf_token': token, 'reference': booking.name, 'email': 'other@example.com'})
         self.assertIn("can't find", page.text.replace('&#39;', "'"))
@@ -458,6 +510,7 @@ class TestWebsiteBooking(HttpCase, MailCase, CronMixinCase):
 
     def test_book_the_chosen_room(self):
         self._floors()
+        self._sign_in(self.guest['email'])
         page = self.url_open(f'/book/details?{urlencode(self._params(unit=self.rooms[1].id))}').text
         self.assertIn('Room W2', page)
         self.assertIn('First floor', page)
@@ -480,6 +533,7 @@ class TestWebsiteBooking(HttpCase, MailCase, CronMixinCase):
         self._floors()
         taken = self._hold_room(self.rooms[1])
         self.assertEqual(taken.line_ids.room_id, self.rooms[1])
+        self._sign_in(self.guest['email'])
         url = f'/book/details?{urlencode(self._params(unit=self.rooms[1].id))}'
         page = self.url_open(url).text
         self.assertIn('Room W2 has just been taken', page)
@@ -493,7 +547,8 @@ class TestWebsiteBooking(HttpCase, MailCase, CronMixinCase):
         _response, third = self._book(unit=suggested.id)
         self.assertEqual(third.line_ids.room_id, suggested)
         self._hold_room(self.room_type.room_ids - taken.line_ids.room_id - suggested)
-        self.opener.cookies.clear()  # another visitor: one's own hold never blocks oneself
+        self._leave()
+        self._sign_in('other@example.com')  # one's own hold never blocks oneself
         self.assertIn('sold=1', self.url_open(url).url, "Every room of the type is gone")
 
     def test_tampered_room(self):
@@ -534,7 +589,8 @@ class TestWebsiteBooking(HttpCase, MailCase, CronMixinCase):
         self._book()
         url = f'/book/details?{urlencode(self._params())}'
         self.assertNotIn('sold=1', self.url_open(url).url, "Back from the payment page: the room is still theirs")
-        self.opener.cookies.clear()
+        self._leave()
+        self._sign_in('other@example.com')
         self.assertIn('sold=1', self.url_open(url).url, "Nobody else gets it")
 
     def test_confirmation_lights_the_lantern(self):
@@ -547,6 +603,7 @@ class TestWebsiteBooking(HttpCase, MailCase, CronMixinCase):
         event = self.url_open(f'/book/{booking.id}/stay.ics?access_token={booking.access_token}')
         self.assertIn('text/calendar', event.headers['Content-Type'])
         self.assertIn(f'DTSTART:{booking.check_in:%Y%m%dT%H%M%SZ}', event.text)
+        self._leave()
         self.assertEqual(self.url_open(f'/book/{booking.id}/stay.ics?access_token=wrong').status_code, 404)
 
     # -- waiting list -----------------------------------------------------
@@ -611,7 +668,7 @@ class TestWebsiteBooking(HttpCase, MailCase, CronMixinCase):
         self.env.flush_all()
         self.env.cr.execute("UPDATE hotel_booking SET create_date = create_date - interval '3 hours' WHERE id = %s", [booking.id])
         booking.invalidate_recordset(['create_date'])
-        self.opener.cookies.clear()
+        self._leave()
         return booking
 
     def test_unfinished_booking_is_remembered_once(self):
@@ -625,6 +682,7 @@ class TestWebsiteBooking(HttpCase, MailCase, CronMixinCase):
             self.env['hotel.booking']._cron_unfinished()
         self.assertEqual(booking.reminder_state, 'sent')
         self.assertEqual(len(self._new_mails.filtered(lambda mail: 'waiting where you left it' in (mail.subject or ''))), 1)
+        self._sign_in(self.guest['email'])
         page = self.url_open(f'/book/{booking.id}/pay?access_token={booking.access_token}')
         self.assertIn('/book/details', page.url)
         self.assertIn('value="Emma Wilson"', page.text)

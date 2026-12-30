@@ -565,6 +565,7 @@ body.hw-noscroll { overflow: hidden; #wrapwrap > header { visibility: hidden; } 
     &--ok { color: #0f5733; background: #d9f2e3; } &--wait { color: #6b4304; background: #ffe7bd; } &--off { color: #4e4868; background: #e9e4ef; } &--now { color: #1a1038; background: $hw-sun; } }
 .hw-form {
     .hw-field { margin-bottom: 1.25rem; } label { font-weight: 600; margin-bottom: .4rem; display: block; } .form-control, .form-select { min-height: 54px; &:focus { border-color: var(--hw-accent); box-shadow: 0 0 0 1px var(--hw-accent); } &.is-invalid { border-color: var(--hw-error); } }
+    .form-control[readonly] { color: var(--hw-ink); background: none; border-style: dashed; } // from the guest's account
     .hw-two { display: grid; gap: 0 1.25rem; @include media-breakpoint-up(md) { grid-template-columns: 1fr 1fr; } }
     .hw-error { color: var(--hw-error); font-weight: 600; font-size: .9375rem; margin: .4rem 0 0; &:empty { display: none; } }
     h2 { font-size: 1.6rem; margin: 2.25rem 0 1.1rem; }

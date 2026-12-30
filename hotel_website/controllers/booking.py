@@ -62,6 +62,10 @@ class HotelBooking(PaymentPortal):
 
     @http.route('/book/details', type='http', auth='public', website=True, sitemap=False, methods=['GET', 'POST'])
     def details(self, **post):
+        """The step that makes the booking, for signed-in guests only. Not ``auth='user'``: that would empty the session, and with
+        it the room held and the details given so far."""
+        if request.env.user._is_public():
+            return request.redirect_query('/web/login', {'redirect': request.httprequest.full_path})
         stay, selection = self._selection()
         if not selection.valid or not selection.available():
             return request.redirect(stay.url('/book', sold=int(selection.valid)))
@@ -74,7 +78,7 @@ class HotelBooking(PaymentPortal):
                 promo_error, stay.code = request.env._("We don't recognise this code. Check it and try again."), ''
         guest, errors = self._default_guest(), {}
         if request.httprequest.method == 'POST':
-            guest = {key: (post.get(key) or '').strip()[:2000 if key == 'requests' else 120] for key in GUEST_FIELDS}
+            guest = {key: (post.get(key) or '').strip()[:2000 if key == 'requests' else 120] for key in GUEST_FIELDS} | self._account()
             request.session['hotel_guest'] = guest  # kept if the guest comes back or the payment fails
             errors = {} if 'apply_code' in post else self._check_guest(guest, post)
             if not errors and 'apply_code' not in post and not selection.taken:  # a room taken meanwhile: show the guest first
@@ -87,7 +91,7 @@ class HotelBooking(PaymentPortal):
                     chosen = Selection(stay, request.params)
                     return request.redirect(chosen.url('/book/details') if chosen.taken and chosen.available() else stay.url('/book', sold=1))
         return request.render('hotel_website.details', hotel_values(
-            stay=stay, selection=selection, quote=selection.quote(self._tax_partner(guest)), step=3, guest=guest,
+            stay=stay, selection=selection, quote=selection.quote(self._tax_partner(guest)), step=3, guest=guest, account=self._account(),
             story=stay.story(selection.moments(guest['arrival_time'])), expired=request.params.get('expired'), errors=errors, promo_error=promo_error, countries=request.env['res.country'].sudo().search([])))
 
     @http.route('/book/quote', type='jsonrpc', auth='public', website=True, readonly=True)
@@ -159,15 +163,19 @@ class HotelBooking(PaymentPortal):
             rooms[offer['room_type'].id] = {'ok': stay.bookable(offer), 'label': label}
         return {'error': stay.error, 'rooms': rooms}
 
+    def _account(self):
+        """Name and email of the guest's account: their booking is always made in this name."""
+        partner = request.env.user.partner_id.sudo()
+        return {} if request.env.user._is_public() else {key: partner[key] for key in ('name', 'email') if partner[key]}
+
     def _default_guest(self):
         guest = dict.fromkeys(GUEST_FIELDS, '')
         guest['country_id'] = str(request.env.company.country_id.id or '')  # the hotel's own country
         user = request.env.user
         if not user._is_public():
             partner = user.partner_id
-            guest.update(name=partner.name or '', email=partner.email or '', phone=partner.phone or '',
-                         country_id=str(partner.country_id.id or guest['country_id']))
-        return {**guest, **(request.session.get('hotel_guest') or {})}
+            guest.update(phone=partner.phone or '', country_id=str(partner.country_id.id or guest['country_id']))
+        return {**guest, **(request.session.get('hotel_guest') or {}), **self._account()}
 
     def _tax_partner(self, guest):
         """Unsaved contact: only its country matters, to show the taxes the folio will charge. Every step counts with the country
@@ -189,7 +197,8 @@ class HotelBooking(PaymentPortal):
         if not post.get('accept_terms'):
             errors['accept_terms'] = _("Please accept the cancellation terms to continue.")
         if not errors and request.env['res.partner'].sudo().search_count([
-                ('email_normalized', '=', email_normalize(guest['email'])), ('hotel_is_blacklisted', '=', True)], limit=1):
+                ('hotel_is_blacklisted', '=', True), '|', ('id', '=', request.env.user.partner_id.id),
+                ('email_normalized', '=', email_normalize(guest['email']))], limit=1):
             errors['email'] = _("We can't take this booking online. Please contact the hotel.")
         return errors
 
@@ -205,14 +214,9 @@ class HotelBooking(PaymentPortal):
     def _hold(self, selection, guest):
         """Hold the room for the guest, replacing a hold from an earlier attempt in this session."""
         self._own_hold().action_cancel()
-        user = request.env.user
-        vals = {'phone': guest['phone'], 'country_id': int(guest['country_id'])}
-        if user._is_public():
-            # Always a new contact: an email address alone must not give access to an existing guest's record.
-            partner = request.env['res.partner'].sudo().create({**vals, 'name': guest['name'], 'email': guest['email']})
-        else:
-            partner = user.partner_id.sudo()
-            partner.write({key: value for key, value in vals.items() if not partner[key]})
+        partner = request.env.user.partner_id.sudo()
+        vals = {'email': guest['email'], 'phone': guest['phone'], 'country_id': int(guest['country_id'])}
+        partner.write({key: value for key, value in vals.items() if not partner[key]})
         return selection.create_booking(partner, guest)
 
     # ------------------------------------------------------------------

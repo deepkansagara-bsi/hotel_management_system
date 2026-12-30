@@ -229,6 +229,7 @@
                                 </t>
                             </div>
                             <div class="hw-actions"><button type="submit" class="btn btn-primary hw-go">Continue to your details</button><a class="hw-link" t-att-href="stay.url('/book')">Change room</a></div>
+                            <p t-if="request.env.user._is_public()" class="hw-small hw-muted mt-3 mb-0">Next you sign in or create an account, so that nobody else can book in your name.</p>
                         </div>
                         <t t-call="hotel_website.summary" total="stay.money(quote['total'], True)" go_label.translate="Continue"><t t-call="hotel_website.summary_body"/></t>
                     </form>
@@ -251,17 +252,18 @@
                             <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                             <t t-call="hotel_website.room_taken"/>
                             <div t-if="expired" class="hw-note" role="alert"><t t-call="hotel_website.icon" icon.f="info"/><div><p><strong>We had to let your room go, but it is still free.</strong></p><p>Nothing was charged. Your details are below: accept the terms and go on.</p></div></div>
-                            <h1 class="mb-4">Who is staying?</h1>
+                            <h1 class="mb-2">Who is staying?</h1>
+                            <p class="hw-muted mb-4">The booking goes to your account. <a class="hw-link" t-attf-href="/web/session/logout?{{keep_query(redirect=selection.url('/book/details'))}}">Use another account</a></p>
                             <div t-if="errors" class="hw-note hw-note--bad" role="alert" tabindex="-1"><t t-call="hotel_website.icon" icon.f="info"/><p>Please check <t t-out="len(errors)"/> <t t-if="len(errors) == 1">field</t><t t-else="">fields</t> below.</p></div>
                             <div class="hw-field">
                                 <label for="g_name">Full name</label>
-                                <input id="g_name" name="name" autocomplete="name" required="required" t-att-value="guest['name']" t-attf-class="form-control {{errors.get('name') and 'is-invalid'}}" aria-describedby="err_name"/>
+                                <input id="g_name" name="name" autocomplete="name" required="required" t-att-readonly="account.get('name')" t-att-value="guest['name']" t-attf-class="form-control {{errors.get('name') and 'is-invalid'}}" aria-describedby="err_name"/>
                                 <t t-call="hotel_website.field_error" name.f="name"/>
                             </div>
                             <div class="hw-two">
                                 <div class="hw-field">
                                     <label for="g_email">Email</label>
-                                    <input id="g_email" type="email" name="email" autocomplete="email" required="required" t-att-value="guest['email']" t-attf-class="form-control {{errors.get('email') and 'is-invalid'}}" aria-describedby="err_email"/>
+                                    <input id="g_email" type="email" name="email" autocomplete="email" required="required" t-att-readonly="account.get('email')" t-att-value="guest['email']" t-attf-class="form-control {{errors.get('email') and 'is-invalid'}}" aria-describedby="err_email"/>
                                     <t t-call="hotel_website.field_error" name.f="email"/>
                                     <button type="button" class="hw-suggest" hidden="hidden"/>
                                 </div>

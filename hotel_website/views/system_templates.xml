@@ -4,6 +4,7 @@
     <template id="login_layout" inherit_id="website.login_layout" name="Hotel: sign-in pages">
         <xpath expr="//div[hasclass('oe_website_login_container')]" position="replace">
             <t t-set="hw_overlay" t-value="True"/>
+            <t t-set="hw_booking" t-value="'/book/details?' in (redirect or '')"/>
             <div id="wrap" class="hw hw-auth">
                 <div class="hw-auth__scene">
                     <img t-att-src="website.hotel_picture(hw_auth_picture or 'hotel-door')" alt="" fetchpriority="high"/>
@@ -11,8 +12,8 @@
                 </div>
                 <div class="hw-auth__side">
                     <div class="hw-auth__card">
-                        <h1><t t-if="hw_auth_title" t-out="hw_auth_title"/><t t-else="">Welcome back</t></h1>
-                        <p class="hw-auth__lead"><t t-if="hw_auth_text" t-out="hw_auth_text"/><t t-else="">Sign in to see your bookings, bills and details.</t></p>
+                        <h1><t t-if="hw_auth_title" t-out="hw_auth_title"/><t t-elif="hw_booking">Sign in to book</t><t t-else="">Welcome back</t></h1>
+                        <p class="hw-auth__lead"><t t-if="hw_auth_text" t-out="hw_auth_text"/><t t-elif="hw_booking">Your room and dates are kept. New here? Create an account below.</t><t t-else="">Sign in to see your bookings, bills and details.</t></p>
                         <div class="oe_website_login_container" t-out="0"/>
                     </div>
                 </div>
