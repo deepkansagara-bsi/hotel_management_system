@@ -125,6 +125,13 @@ class TestPlaces(FrontdeskCommon):
             with self.assertRaises(UserError):
                 again()
 
+    def test_the_tax_of_the_hotel_wherever_the_guest_lives(self):
+        self.walker.country_id = self._tax_at_home(self.massage)
+        reservation = self._past(self.walker).with_user(self.desk)
+        self.assertEqual(reservation.amount, 66)
+        reservation.action_pay_card()
+        self.assertEqual(reservation.sudo().invoice_id.amount_total, 66)
+
     def test_cancel_no_show_and_the_end_of_a_stay(self):
         soon = self.env['hotel.reservation'].create({
             'activity_id': self.spa.id, 'partner_id': self.walker.id, 'start': fields.Datetime.now() + timedelta(hours=3)})
@@ -303,6 +310,10 @@ class TestPlaces(FrontdeskCommon):
         for user in (staff, self.env.ref('base.public_user')):
             with self.assertRaises(AccessError):
                 reservation.with_user(user).read(['note'])
+        menus = self.env.ref('hotel_base.menu_hotel_guest_services') | self.env.ref('hotel_base.menu_hotel_day_view') \
+            | self.env.ref('hotel_base.menu_hotel_reservation')
+        for user, seen in ((staff, self.env['ir.ui.menu']), (self.desk, menus)):
+            self.assertEqual(menus.filtered(lambda menu: menu.id in menu.with_user(user)._visible_menu_ids()), seen)
 
 
 @tagged('post_install', '-at_install')

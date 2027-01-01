@@ -176,6 +176,25 @@ class TestGroup(FrontdeskCommon):
         self.assertEqual(self._invoiced(group), {self.organiser: 710})
         self.assertEqual(len(group.booking_ids.folio_id.invoice_ids), 1, "One joint invoice over the folios")
 
+    def test_the_bill_stays_when_a_guest_from_abroad_is_named(self):
+        country = self._tax_at_home(self.deluxe.product_id)
+        self.organiser.country_id = country
+        held = self._group('organiser', start=10)
+        held.action_block()
+        before = held.amount_total
+        held._active_bookings()[:1]._hotel_name_room('Guest From Nowhere')
+        self.assertEqual(held.amount_total, before)
+        group, _booking = self._stay_through('organiser')
+        group._active_bookings().partner_id.country_id = country
+        total = (3 * 2 * 80 + 2 * 100) * 1.1 + 30
+        self.assertAlmostEqual(group.amount_total, total)
+        for each in group._active_bookings():
+            each.action_check_out()
+        group.action_invoice_organiser()
+        joint = group.booking_ids.folio_id.invoice_ids
+        self.assertAlmostEqual(joint.amount_total, total)
+        self.assertFalse(joint.fiscal_position_id)
+
     def test_points_only_for_what_a_guest_pays(self):
         self.env['loyalty.program']._hotel_setup_points()
         for billing, earned in (('organiser', 0), ('rooms', 30)):

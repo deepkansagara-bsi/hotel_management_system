@@ -60,7 +60,7 @@ class TestOwnerReportFigures(OwnerReportCommon):
         self.assertEqual(cards['Occupancy']['trends'], [], "Nothing was sold a week or a year ago: no trend to show")
         month = self._cards('month_cards')
         self.assertEqual(month['Room revenue']['hint'], 'before taxes')
-        self.assertEqual(month['Occupancy']['hint'], '3 room nights sold' if self.today.day > 2 else '2 room nights sold')
+        self.assertEqual(month['Occupancy']['hint'], '2 room nights sold' if self.today.day == 2 else '3 room nights sold')
 
     def test_trend_against_last_week(self):
         week_ago = self._book(self.r104, -8, 1, 'checked_in')  # sold the night of the same weekday a week before yesterday

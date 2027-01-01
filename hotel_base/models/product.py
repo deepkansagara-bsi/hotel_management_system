@@ -59,10 +59,10 @@ class ProductProduct(models.Model):
 
     def _hotel_taxed(self, price, quantity=1.0, partner=None, fiscal_position=None):
         """Total of ``quantity`` at ``price`` including the taxes the folio charges ``partner`` (or those of
-        ``fiscal_position``, when the booking already has one)."""
+        ``fiscal_position``, when the booking already has one). See ``sale.order._compute_fiscal_position_id``."""
         company = self.env.company
         if fiscal_position is None:
-            fiscal_position = self.env['account.fiscal.position']._get_fiscal_position(partner)
+            fiscal_position = (partner or self.env['res.partner']).with_company(company).property_account_position_id
         taxes = fiscal_position.map_tax(self.taxes_id._filter_taxes_by_company(company))
         return taxes.compute_all(
             price, company.currency_id, quantity, product=self, partner=partner)['total_included']

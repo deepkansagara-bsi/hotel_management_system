@@ -1,6 +1,8 @@
-import { Component, onWillStart, onWillUpdateProps, useState } from "@odoo/owl";
+import { Component, useState } from "@odoo/owl";
 import { registry } from "@web/core/registry";
+import { KeepLast } from "@web/core/utils/concurrency";
 import { useService } from "@web/core/utils/hooks";
+import { useRecordObserver } from "@web/model/relational_model/utils";
 import { standardFieldProps } from "@web/views/fields/standard_field_props";
 
 /** Rooms and group price per room type: the table behind hotel.group.room_plan. */
@@ -11,15 +13,14 @@ export class RoomPlanField extends Component {
     setup() {
         this.orm = useService("orm");
         this.state = useState({ types: [] });
-        onWillStart(() => this.load(this.props));
-        onWillUpdateProps((props) => this.load(props));
+        this.keepLast = new KeepLast();
+        useRecordObserver((record) => this.load(record)); // also while the dates are typed, before the group is saved
     }
 
-    async load(props) {
-        const { resId, data } = props.record;
-        this.state.types = await this.orm.call("hotel.group", "get_room_board", [
+    async load({ resId, data }) {
+        this.state.types = await this.keepLast.add(this.orm.call("hotel.group", "get_room_board", [
             resId || false, data.arrival ? data.arrival.toISODate() : false,
-            data.departure ? data.departure.toISODate() : false, data.company_id?.id || false]);
+            data.departure ? data.departure.toISODate() : false, data.company_id?.id || false]));
     }
 
     entry(type) {

@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from odoo import fields
+from odoo import SUPERUSER_ID, fields
 from odoo.exceptions import AccessError, ValidationError
 from odoo.tests import TransactionCase, new_test_user, tagged
 
@@ -173,6 +173,23 @@ class TestHotelStock(TransactionCase):
         order.picking_ids.move_ids.quantity = 30
         order.picking_ids.button_validate()
         self.assertEqual(self._on_hand(self.cola, 'store'), 30)
+
+    def test_order_keeps_the_minimum(self):
+        """Rules made by the system (example data, an import): Odoo takes them for its own proposals."""
+        vendor = self.env['res.partner'].create({'name': 'Test Drinks Vendor'})
+        self.cola.seller_ids = [(0, 0, {'partner_id': vendor.id, 'price': 1})]
+        Rule = self.env['stock.warehouse.orderpoint']
+        place = {'location_id': self.places['store'].id, 'trigger': 'manual'}
+        rule = Rule.create({**place, 'product_id': self.cola.id, 'product_min_qty': 10, 'product_max_qty': 30})
+        proposal = Rule.create({**place, 'product_id': self.towel.id, 'product_min_qty': 0, 'product_max_qty': 0})
+        self.assertEqual((rule | proposal).create_uid.id, SUPERUSER_ID)
+        rule.with_user(self.manager).action_replenish()
+        self.env.invalidate_all()
+        self.assertEqual((rule.exists(), rule.qty_to_order, rule.product_max_qty), (rule, 0, 30))
+        removed = (rule | proposal).with_user(self.manager)._unlink_processed_orderpoints()
+        self.assertEqual((removed.ids, rule.exists(), proposal.exists()), (proposal.ids, rule, Rule))
+        rule.with_user(self.manager).unlink()
+        self.assertFalse(rule.exists(), "The manager can still delete it")
 
     def test_rights(self):
         Supply = self.env['hotel.room.supply']

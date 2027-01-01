@@ -52,6 +52,9 @@ class TestPoints(FrontdeskCommon):
             self.program['points'].copy({'hotel_kind': 'points'}).flush_recordset()
             self.env.cr.execute("UPDATE loyalty_program SET hotel_kind = 'points' WHERE id != %s AND company_id = %s",
                                 (self.program['points'].id, self.company.id))
+        for name in ('hotel_points_block', 'hotel_points_block_value'):
+            with mute_logger('odoo.sql_db'), self.assertRaises(IntegrityError), self.env.cr.savepoint():
+                self.company.write({name: 0})
         self.company.with_user(self.user).write({'hotel_points_per_amount': 2, 'hotel_points_block_value': 10})
         points = self.program['points']
         self.assertEqual((points.rule_ids.reward_point_amount, points.reward_ids.discount), (2, 0.1))

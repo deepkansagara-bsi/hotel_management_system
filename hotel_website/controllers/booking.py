@@ -29,7 +29,7 @@ class HotelBooking(PaymentPortal):
         if friend := request.params.get('friend'):  # a friend's link: /book?friend=CODE
             take_code(friend)
         stay = Stay(request.env, request.params)
-        offers = stay.offers(partner=self._tax_partner(self._default_guest()))
+        offers = stay.offers()
         sellable = [offer for offer in offers if offer['sellable'] and offer['rates']]
         full = [offer['room_type'] for offer in sellable if offer['fits'] and not offer['free'] and not offer['rule']]
         return request.render('hotel_website.results', hotel_values(
@@ -61,7 +61,7 @@ class HotelBooking(PaymentPortal):
         if not selection.addons:
             return request.redirect(selection.url('/book/details'))
         return request.render('hotel_website.extras', hotel_values(
-            stay=stay, selection=selection, quote=selection.quote(self._tax_partner(self._default_guest())), step=2, story=stay.story(selection.moments())))
+            stay=stay, selection=selection, quote=selection.quote(), step=2, story=stay.story(selection.moments())))
 
     @http.route('/book/details', type='http', auth='public', website=True, sitemap=False, methods=['GET', 'POST'])
     def details(self, **post):
@@ -103,16 +103,16 @@ class HotelBooking(PaymentPortal):
                     chosen = Selection(stay, params)
                     return request.redirect(chosen.url('/book/details') if chosen.taken and chosen.available() else stay.url('/book', sold=1))
         return request.render('hotel_website.details', hotel_values(
-            stay=stay, selection=selection, quote=selection.quote(self._tax_partner(guest)), step=3, guest=guest, account=self._account(),
+            stay=stay, selection=selection, quote=selection.quote(), step=3, guest=guest, account=self._account(),
             story=stay.story(selection.moments(guest['arrival_time'])), expired=request.params.get('expired'), errors=errors, promo_error=promo_error, countries=request.env['res.country'].sudo().search([]), code_notes=code_notes()))
 
     @http.route('/book/quote', type='jsonrpc', auth='public', website=True, readonly=True)
-    def quote(self, params, country_id=None, arrival_time=None):
+    def quote(self, params, arrival_time=None):
         """Live booking summary and sky of the stay for the extras and details pages."""
         stay, selection = self._selection(params)
         if not selection.valid:
             return {'html': False}
-        quote = selection.quote(self._tax_partner({'country_id': country_id} if country_id else self._default_guest()))
+        quote = selection.quote()
         return {
             'html': request.env['ir.qweb']._render('hotel_website.summary_body', {
                 'stay': stay, 'selection': selection, 'quote': quote}),
@@ -207,13 +207,6 @@ class HotelBooking(PaymentPortal):
             partner = user.partner_id
             guest.update(phone=partner.phone or '', country_id=str(partner.country_id.id or guest['country_id']))
         return {**guest, **(request.session.get('hotel_guest') or {}), **self._account()}
-
-    def _tax_partner(self, guest):
-        """Unsaved contact: only its country matters, to show the taxes the folio will charge. Every step counts with the country
-        the details form starts with, so the total never jumps on the way."""
-        country_id = str(guest.get('country_id') or '')
-        return request.env['res.partner'].sudo().new({'country_id': int(country_id)}) if country_id.isdigit() \
-            else request.env['res.partner'].sudo()
 
     def _check_guest(self, guest, post):
         _, errors = request.env._, {}

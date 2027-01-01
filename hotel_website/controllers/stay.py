@@ -162,10 +162,9 @@ class Stay:
             'refundable': refundable, 'terms': terms, 'member': rate == self.member_rate,
         }
 
-    def offers(self, room_types=None, partner=None):
+    def offers(self, room_types=None):
         """Every room type with whether it fits, how many rooms are free, the stay rule it breaks and its price per rate,
-        before tax and with the taxes the folio will charge ``partner``."""
-        partner = partner or self.env['res.partner']
+        before tax and with the taxes the folio will charge this guest."""
         room_types = room_types.with_env(self.env) if room_types else self.env['hotel.room.type'].search([])
         free = room_types._get_availability(self.check_in, self.check_out, self.own_lines) if not self.error else {}
         rates, result = self.rates(), []
@@ -178,7 +177,7 @@ class Stay:
                 total = room_type._hotel_quote(self.check_in, self.check_out, rate, self.kind, product, self.own_lines)['total']
                 nights = self.nights or 1
                 prices.append({**self.rate_info(rate), 'total': total, 'per_night': total / nights,
-                               'taxed': (product or room_type.product_id)._hotel_taxed(total / nights, nights, partner)})
+                               'taxed': (product or room_type.product_id)._hotel_taxed(total / nights, nights, self.member)})
             result.append({
                 'room_type': room_type, 'sellable': sellable, 'fits': room_type._website_fits(self.adults, self.children),
                 'free': max(free.get(room_type.id, 0), 0), 'rates': prices,
@@ -287,15 +286,14 @@ class Selection:
         return [moment for product in services for moment in product._hotel_moments(stay.check_in, stay.check_out)] \
             + arrival_moment(stay.env, stay.check_in, arrival_time)
 
-    def quote(self, partner=None):
-        """Lines and totals of the stay; taxes are those the folio will charge ``partner``."""
+    def quote(self):
+        """Lines and totals of the stay; taxes are those the folio will charge this guest."""
         stay, env = self.stay, self.stay.env
-        partner = partner or env['res.partner']
         quote = self.room_type._hotel_quote(stay.check_in, stay.check_out, self.rate, stay.kind, self.dayuse_product, stay.own_lines)
         room_product = self.dayuse_product or self.room_type.product_id
         quantity = stay.nights or 1
         lines = [{'label': self.room_type.name, 'detail': stay.length_label, 'amount': quote['total']}]
-        total = room_product._hotel_taxed(quote['total'] / quantity, quantity, partner)
+        total = room_product._hotel_taxed(quote['total'] / quantity, quantity, stay.member)
         subtotal = quote['total']
         addons = []
         for product in self.included:
@@ -310,7 +308,7 @@ class Selection:
             detail = " × ".join(filter(None, [str(qty) if qty > 1 else '', info['detail']]))
             lines.append({'label': product.name, 'detail': detail, 'amount': amount})
             subtotal += amount
-            total += product._hotel_taxed(info['price'], units, partner)
+            total += product._hotel_taxed(info['price'], units, stay.member)
         return {
             'lines': lines, 'subtotal': subtotal, 'tax': total - subtotal, 'total': total, 'addons': addons,
         }
@@ -329,7 +327,7 @@ class Selection:
             'hold_expiry': fields.Datetime.now() + timedelta(minutes=HOLD_MINUTES),
             'special_requests': guest.get('requests'),
             'arrival_time': guest.get('arrival_time'),
-            'website_addons': self.quote(partner)['addons'],
+            'website_addons': self.quote()['addons'],
             'line_ids': [Command.create({
                 'partner_id': partner.id, 'room_type_id': self.room_type.id, 'stay_type': stay.kind,
                 'check_in': stay.check_in, 'check_out': stay.check_out,

@@ -55,6 +55,16 @@ class FrontdeskCommon(TransactionCase):
         return datetime.combine(cls.today + timedelta(days=days), time(hour))
 
     @classmethod
+    def _tax_at_home(cls, product):
+        """A 10% tax that Odoo drops for every contact with a country: the hotel's own tax and a 'foreign trade' position."""
+        Position = cls.env['account.fiscal.position']
+        home = Position.create({'name': 'Home', 'company_id': cls.company.id})
+        Position.create({'name': 'Abroad', 'auto_apply': True, 'sequence': -1, 'company_id': cls.company.id})
+        product.taxes_id = cls.env['account.tax'].create({
+            'name': 'Stay 10%', 'amount': 10, 'company_id': cls.company.id, 'fiscal_position_ids': home.ids})
+        return cls.env.ref('base.in')
+
+    @classmethod
     def _book(cls, room, start, nights, state='confirmed'):
         booking = cls.env['hotel.booking'].create({
             'partner_id': cls.guest.id, 'company_id': cls.company.id,
@@ -223,6 +233,31 @@ class TestFrontdeskApi(FrontdeskCommon):
                          "Only room types selling the slab are offered")
         variant = self.env['product.product'].browse(dayuse['room_types'][0]['dayuse_product_id'])
         self.assertEqual(variant.product_template_attribute_value_ids.name, '3 hours')
+
+    def test_the_guests_country_does_not_change_the_tax(self):
+        self.guest.country_id = self._tax_at_home(self.deluxe.product_id)
+        self.assertTrue(self.env['account.fiscal.position'].with_company(self.company)._get_fiscal_position(self.guest))
+        to_string = fields.Datetime.to_string
+        options = self.frontdesk.get_walkin_options(
+            to_string(self._at(5, 14)), to_string(self._at(6, 12)), partner_id=self.guest.id)
+        quotes = {option['id']: option['quote_taxed'] for option in options['room_types']}
+        self.assertEqual(quotes[self.deluxe.id], 110.0)
+        booking = self._book(self.r104, 0, 1, 'checked_in')
+        self.assertFalse(booking.folio_id.fiscal_position_id)
+        booking._hotel_register_payment(booking._hotel_amount_to_pay(), self.env['account.journal'].search(
+            [('type', '=', 'bank'), ('company_id', '=', self.company.id)], limit=1))
+        booking.action_check_out()
+        invoice = booking.folio_id.invoice_ids
+        self.assertEqual((invoice.amount_untaxed, invoice.amount_total), (100.0, 110.0))
+        self.assertFalse(invoice.fiscal_position_id)
+        # exempt by hand in this hotel, priced by somebody who is working in another one
+        self.assertNotEqual(self.env.company, self.company)
+        exempt = self.env['account.fiscal.position'].create({'name': 'Exempt', 'company_id': self.company.id})
+        self.env['account.tax'].create({'name': 'Exempt 0%', 'amount': 0, 'company_id': self.company.id,
+                                        'fiscal_position_ids': exempt.ids, 'original_tax_ids': self.deluxe.product_id.taxes_id.ids})
+        self.guest.with_company(self.company).property_account_position_id = exempt
+        draft = self._book(self.r104, 5, 1, 'draft')
+        self.assertEqual(draft._hotel_taxed(self.deluxe.product_id, 100), 100.0)
 
     def test_create_walkin(self):
         service = self.env['product.product'].create({

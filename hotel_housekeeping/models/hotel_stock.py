@@ -34,6 +34,25 @@ class ResCompany(models.Model):
             company._hotel_stock_places()
 
 
+class StockWarehouseOrderpoint(models.Model):
+    _inherit = 'stock.warehouse.orderpoint'
+
+    # Odoo removes what it proposed itself (made by the system, by hand, nothing to order). A line with a minimum or a
+    # maximum is the hotel's own rule, whoever made it: it stays and warns again next time.
+    def action_replenish(self, force_to_max=False):
+        return super(StockWarehouseOrderpoint, self.with_context(hotel_keep_rules=True)).action_replenish(force_to_max)
+
+    @api.autovacuum
+    def _unlink_processed_orderpoints(self):
+        removed = super(StockWarehouseOrderpoint, self.with_context(hotel_keep_rules=True))._unlink_processed_orderpoints()
+        return removed - removed.exists()
+
+    def unlink(self):
+        if self.env.context.get('hotel_keep_rules'):
+            self = self.filtered(lambda rule: not rule.product_min_qty and not rule.product_max_qty)
+        return super().unlink()
+
+
 class StockMove(models.Model):
     _inherit = 'stock.move'
 

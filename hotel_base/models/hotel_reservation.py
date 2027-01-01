@@ -312,7 +312,9 @@ class HotelReservation(models.Model):
         if not reservation.invoice_id:
             reservation.invoice_id = env['account.move'].create({
                 'move_type': 'out_invoice', 'partner_id': reservation.partner_id.id, 'company_id': company.id,
-                'currency_id': reservation.currency_id.id, 'invoice_line_ids': [Command.create({
+                'currency_id': reservation.currency_id.id,
+                'fiscal_position_id': reservation.partner_id.property_account_position_id.id,
+                'invoice_line_ids': [Command.create({
                     'product_id': reservation.activity_id.product_id.id, 'quantity': reservation._hotel_quantity(),
                     'name': f"{reservation.activity_id.name}, {reservation._hotel_when()}", 'price_unit': reservation.price_unit})],
             })

@@ -291,6 +291,7 @@ class TestHotelPosPoints(TestPoSCommon, HotelPosCommon):
         Program._hotel_setup_points()
         program = Program._hotel_program('points', self.config.company_id)
         self.assertIn(program, self.config._get_program_ids())
+        self.assertIn('hotel_kind', program._load_pos_data_fields(self.config), "The till knows which points are the hotel's")
         self.assertNotIn(Program._hotel_program('gift', self.config.company_id), self.config._get_program_ids())
         self.booking.folio_id = self.env['sale.order'].create({
             'partner_id': self.guest.id, 'order_line': [Command.create(

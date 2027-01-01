@@ -13,14 +13,24 @@ class SaleOrder(models.Model):
             return lines
         return lines.filtered(lambda line: bool(line.hotel_booking_line_id) == room_charges)
 
+    def _compute_fiscal_position_id(self):
+        """A stay is taxed where the hotel is, whatever country the guest comes from: only a fiscal position somebody set on
+        the contact itself counts (a diplomat), never the one Odoo finds by country."""
+        folios = self.filtered('hotel_booking_id')
+        super(SaleOrder, self - folios)._compute_fiscal_position_id()
+        for folio in folios:
+            folio.fiscal_position_id = folio.partner_id.with_company(folio.company_id).property_account_position_id
+
     def _prepare_invoice(self):
         vals = super()._prepare_invoice()
+        if self.hotel_booking_id:  # the folio's own, also when it has none: Odoo would look for one by country
+            vals['fiscal_position_id'] = self.fiscal_position_id.id
         if partner_id := self.env.context.get('hotel_invoice_partner_id'):
             partner = self.env['res.partner'].browse(partner_id)
             vals.update(
                 partner_id=partner.id,
                 partner_shipping_id=partner.id,  # one invoice over several folios: the same on each
-                fiscal_position_id=self.env['account.fiscal.position']._get_fiscal_position(partner).id,
+                fiscal_position_id=partner.property_account_position_id.id,
             )
         return vals
 

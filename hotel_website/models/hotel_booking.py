@@ -308,7 +308,7 @@ class HotelBooking(models.Model):
         return '\r\n'.join('\r\n '.join(line[at:at + 60] for at in range(0, max(len(line), 1), 60)) for line in lines)
 
     def _website_has_tax(self):
-        """Whether the guest pays tax on the stay: a fiscal position can take it away, e.g. for guests from abroad."""
+        """Whether the guest pays tax on the stay: a fiscal position set on the contact can take it away."""
         product = self.line_ids[:1].room_type_id.product_id
         return bool(product) and not self.currency_id.is_zero(self._hotel_taxed(product, 100.0) - 100.0)
 

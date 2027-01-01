@@ -116,14 +116,29 @@ class TestWebsiteBooking(HttpCase, MailCase, CronMixinCase):
 
     def test_quote(self):
         quote = self.make_jsonrpc_request('/book/quote', {
-            'params': self._params(**{f'extra_{self.breakfast.id}': 1, f'extra_{self.pickup.id}': 1}),
-            'country_id': self.guest['country_id']})
+            'params': self._params(**{f'extra_{self.breakfast.id}': 1, f'extra_{self.pickup.id}': 1})})
         self.assertEqual(quote['total'], '$770.50')
         for text in ('$540.00', '$90.00', '$40.00', '$670.00', '$100.50'):
             self.assertIn(text, quote['html'])
         saver = self.make_jsonrpc_request('/book/quote', {
             'params': self._params(self.saver, **{f'extra_{self.breakfast.id}': 1})})
         self.assertEqual(saver['total'], '$558.90', "Included breakfast is not sold again")
+
+    def test_the_price_shown_is_the_price_booked(self):
+        """Whatever country the guest lives in; a fiscal position set on the contact counts from the first page on."""
+        position = self.env['account.fiscal.position'].create({'name': 'Abroad', 'auto_apply': True, 'sequence': -1})
+        self.env['account.tax'].create({
+            'name': 'Abroad 0%', 'amount': 0, 'fiscal_position_ids': position.ids, 'original_tax_ids': self.tax.ids})
+        partner = self._sign_in(self.guest['email']).partner_id
+        partner.country_id = self.env.ref('base.in')
+        for exempt, total in ((False, 621), (position, 540)):
+            partner.property_account_position_id = exempt
+            self.assertEqual(self.make_jsonrpc_request('/book/quote', {'params': self._params()})['total'], f'${total}.00')
+            _response, booking = self._book()
+            self.assertEqual((booking.amount_to_pay, booking.folio_id.amount_total or booking._hotel_unposted_total()), (total, total))
+            booking.action_confirm()
+            self.assertEqual((booking.folio_id.fiscal_position_id, booking.amount_to_pay), (position if exempt else position.browse(), total))
+            booking.action_cancel()
 
     def test_form_errors_keep_details(self):
         response, booking = self._book(guest={**self.guest, 'phone': '12', 'requests': 'A quiet room'})

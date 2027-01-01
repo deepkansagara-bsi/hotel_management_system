@@ -255,7 +255,7 @@ class HotelBooking(models.Model):
 
     def _hotel_taxed(self, product, price, quantity=1.0):
         """Total of ``quantity`` of ``product`` at ``price``, taxes included. A confirmed booking keeps the fiscal
-        position of its folio: what the guest accepted does not change when the guest's country is edited later."""
+        position of its folio: what the guest accepted does not change when the contact is edited later."""
         self.ensure_one()
         return product.with_company(self.company_id)._hotel_taxed(
             price, quantity, self.partner_id, self.folio_id.fiscal_position_id if self.folio_id else None)

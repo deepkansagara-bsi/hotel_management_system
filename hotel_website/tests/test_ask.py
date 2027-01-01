@@ -57,8 +57,17 @@ class TestAsk(HttpCase):
             public = self._ask(text, quiet=True)
             self.assertNotIn('ASK1', public['text'])
             self.assertNotIn('SECRETWIFI', public['text'])
-        self.assertIn('Log in', self._ask('What is my room number?')['text'])
+        own = ('How much do I owe?', 'do we still owe anything?', 'What have I booked so far?')
+        for text in ('What is my room number?', *own):
+            self.assertIn('Log in', self._ask(text)['text'], text)
+        for text in ('how much do I pay for the askable room', 'do I owe a deposit when I book',
+                     'What time is breakfast if I booked a room?', 'When I book, how much do I pay?'):
+            self.assertNotIn('Log in', self._ask(text, quiet=True)['text'], text)
         self.authenticate('nora@example.com', 'nora@example.com')
+        for text, part in zip(own, ('still to pay', 'still to pay', self.env['hotel.booking'].search(
+                [('partner_id', '=', self.mine.partner_id.id)]).name)):
+            self.assertIn(part, self._ask(text)['text'], text)
+        self.assertIn('bus 7', self._ask('I booked a room, how do I get to the hotel')['text'])
         self.assertEqual(self._ask('What is my room number?')['text'], 'Your room number is ASK1.')
         self.assertIn('SECRETWIFI', self._ask('wifi password')['text'])
         self.assertIn('12:00', self._ask('when is my check out')['text'])

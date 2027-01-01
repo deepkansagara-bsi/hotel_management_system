@@ -123,13 +123,13 @@ export class HotelCheckedForm extends Interaction {
 }
 registry.category("public.interactions").add("hotel_website.checked_form", HotelCheckedForm);
 
-/** Extras and details: summary and sky follow what the guest chooses; taxes depend on the country. */
+/** Extras and details: summary and sky follow what the guest chooses. */
 export class HotelLiveForm extends HotelCheckedForm {
     static selector = "form.hw-live";
     dynamicContent = {
         ...this.dynamicContent,
         "input[name^=extra_]": { "t-on-change": this.onExtra },
-        "select[name=country_id], select[name=arrival_time]": { "t-on-change": () => this.update() },
+        "select[name=arrival_time]": { "t-on-change": () => this.update() },
         ".hw-stepper button": { "t-on-click": this.onStep },
     };
 
@@ -189,7 +189,7 @@ export class HotelLiveForm extends HotelCheckedForm {
         const request = (this.request = {});
         summary.classList.add("is-loading");
         const [quote] = await this.waitFor(Promise.all([
-            rpc("/book/quote", { params, country_id: value("country_id"), arrival_time: value("arrival_time") }), flight,
+            rpc("/book/quote", { params, arrival_time: value("arrival_time") }), flight,
         ]));
         if (request !== this.request) {
             return;

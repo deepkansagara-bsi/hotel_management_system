@@ -211,9 +211,9 @@
     </record>
 
     <menuitem id="menu_hotel_day_view" name="Tables, Spa and Transport" parent="menu_hotel_guest_services"
-              action="action_hotel_day_view" sequence="5"/>
+              action="action_hotel_day_view" groups="group_hotel_receptionist" sequence="5"/>
     <menuitem id="menu_hotel_reservation" name="All Table and Spa Bookings" parent="menu_hotel_guest_services"
-              action="action_hotel_reservation" sequence="25"/>
+              action="action_hotel_reservation" groups="group_hotel_receptionist" sequence="25"/>
     <menuitem id="menu_hotel_activity" name="Activities and Outlets" parent="menu_hotel_config"
               action="action_hotel_activity" sequence="46"/>
 </odoo>

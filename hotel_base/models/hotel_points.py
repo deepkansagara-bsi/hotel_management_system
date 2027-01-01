@@ -48,6 +48,7 @@ class ResCompany(models.Model):
     def write(self, vals):
         res = super().write(vals)
         if any(name in vals for name in SETTINGS):
+            self.flush_recordset(SETTINGS)  # refuses points that are worth nothing before they are divided by
             self.env['loyalty.program'].sudo()._hotel_setup_points()
         return res
 

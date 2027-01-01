@@ -5,7 +5,7 @@ from urllib.parse import urlencode
 from odoo import api, fields, models
 from odoo.addons.hotel_base.models.hotel_frontdesk import WEEKEND_DAYS
 from odoo.addons.hotel_base.models.hotel_voucher import VALID_DAYS, VOUCHER_MAX, VOUCHER_MIN
-from odoo.addons.hotel_base.tools.words import PERIOD_WORDS, closest, hits, meaning, period, understood, words
+from odoo.addons.hotel_base.tools.words import FILLERS, PERIOD_WORDS, closest, hits, meaning, period, understood, words
 from odoo.tools import format_date, format_datetime
 
 # A word of the guest that stands for words of the hotel's own answers
@@ -27,6 +27,8 @@ OWN = {
     'booking': (['my booking', 'my reservation', 'my stay'], True),
     'points': (['my point', 'point i have'], False),
 }
+# The same without "my", when nothing else is asked: "How much do I still owe?", "What have we booked?"
+OWN_WORD = {'owe': 'bill', 'booked': 'booking'}
 PRICE = {'price', 'cost', 'much', 'rate', 'expensive', 'cheap', 'cheapest'}
 BOOKING = {'book', 'reserve', 'reservation', 'availability', 'room', 'night'}
 # What is booked for a time of a day, by the kind of activity: the words that mean it
@@ -108,11 +110,14 @@ class HotelAssistant(models.AbstractModel):
         def reply(message, url=False, label=False):
             return {'known': True, 'text': message, 'more': bool(url) and {'url': url, 'label': label}}
 
-        topic = next((key for key, (phrases, _own) in OWN.items()
-                      if any(set(understood(phrase, set())) <= said for phrase in phrases)), None)
-        mine = 'my' in said or bool(said & {'i', 'we'} and words(text)[:1] in (['when'], ['what'], ['which']))
-        if topic and OWN[topic][1] and not mine:
-            topic = None
+        about_me, rest = said & {'i', 'we'}, said - FILLERS - {'still', 'now', 'already', 'anything', 'yet', 'so', 'far'}
+        topic = about_me and len(rest) == 1 and OWN_WORD.get(*rest)
+        mine = bool(topic) or 'my' in said  # it cannot be a question about the hotel
+        if not topic:
+            topic = next((key for key, (phrases, _own) in OWN.items()
+                          if any(set(understood(phrase, set())) <= said for phrase in phrases)), None)
+            if topic and OWN[topic][1] and not (mine or about_me and words(text)[:1] in (['when'], ['what'], ['which'])):
+                topic = None
         if topic == 'booking' and said & {'cancellation', 'change', 'date'}:
             topic = None
         wanted = self._guest_wanted(text, heard, asked)
@@ -120,7 +125,7 @@ class HotelAssistant(models.AbstractModel):
             topic = None
         user = self.env.user
         if topic and not user._is_public():
-            if own := self._guest_own(topic, user.partner_id, 'my' in said):
+            if own := self._guest_own(topic, user.partner_id, mine):
                 return reply(*own)
 
         # sudo: only answers a manager gave to guests
@@ -134,7 +139,7 @@ class HotelAssistant(models.AbstractModel):
             if stay := self._guest_dates(text, heard):
                 return reply(_("Here are the rooms and prices for what you said. Nothing is booked until you do it."),
                              f'/book?{urlencode(stay)}', _("See rooms and prices"))
-        login = topic and 'my' in said and user._is_public() and (
+        login = topic and mine and user._is_public() and (
             _("Log in, and I can tell you about your own stay."), '/web/login?redirect=/my/bookings', _("Log in"))
         if login and topic in ('room', 'bill', 'requests', 'booking', 'points'):
             return reply(*login)
@@ -309,7 +314,7 @@ class HotelAssistant(models.AbstractModel):
         return ", ".join(f"{name}: {dishes[name]}" for name in [name for name in dishes if scored[name] == best][:4])
 
     def _guest_own(self, topic, partner, mine):
-        """(text, url, label) about the stay of this guest only, or False. ``mine``: the guest said "my"."""
+        """(text, url, label) about the stay of this guest only, or False. ``mine``: it cannot be a question about the hotel."""
         _ = self.env._
         company = self.env.company
         if topic == 'points':
