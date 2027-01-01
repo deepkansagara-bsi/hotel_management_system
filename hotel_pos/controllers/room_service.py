@@ -36,6 +36,7 @@ class HotelRoomService(http.Controller):
             'room': room,
             'token': token,
             'lantern': booking._hotel_lantern(),
+            'places_url': booking._hotel_places_url(),
             'requests': booking._hotel_request_page(room),
             'requests_url': f'/room-service/{token}/requests',
             'outlets': [{

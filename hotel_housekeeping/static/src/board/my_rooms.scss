@@ -551,7 +551,7 @@
     .o_hkp_receipt {
         position: fixed;
         inset: auto 12px 16px;
-        z-index: 1050;
+        z-index: 1150; // over the refill sheet, which stays open: its Undo must be in reach
         display: flex;
         align-items: center;
         gap: 12px;
@@ -887,6 +887,95 @@
             height: 28px;
             accent-color: var(--hms-primary);
         }
+    }
+
+    // ---------------- Stores: refill list and linen ----------------
+    .o_hkp_stores {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 10px;
+        margin-bottom: 18px;
+
+        button {
+            display: grid;
+            grid-template-columns: auto 1fr;
+            align-items: center;
+            column-gap: 12px;
+            min-height: var(--hkp-tap);
+            padding: 12px 16px;
+            border: 0;
+            border-radius: 16px;
+            color: var(--hms-ink);
+            background: var(--hms-surface);
+            box-shadow: var(--hms-shadow);
+            font-weight: 600;
+            text-align: start;
+
+            .fa {
+                grid-row: span 2;
+                color: var(--hms-coral-ink);
+                font-size: 1.5rem;
+            }
+            small {
+                color: var(--hms-ink);
+                font-weight: 400;
+            }
+        }
+    }
+    .o_hkp_floor {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 8px;
+
+        h4 {
+            margin: 0;
+            font-family: var(--hms-font-head);
+        }
+    }
+    .o_hkp_refill_room {
+        display: grid;
+        grid-template-columns: 3.5rem 1fr auto;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 8px;
+        padding: 10px 12px;
+        border-radius: 14px;
+        background: var(--hms-surface-muted);
+
+        strong {
+            font-family: var(--hms-font-head);
+            font-size: 1.3rem;
+        }
+        ul {
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+    }
+    .o_hkp_floor button,
+    .o_hkp_refill_room button,
+    .o_hkp_other {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: var(--hkp-tap);
+        padding: 0 16px;
+        border: 0;
+        border-radius: 14px;
+        color: var(--hms-ink);
+        background: var(--hms-surface-sunk);
+        font-weight: 600;
+
+        &:disabled {
+            opacity: .5;
+        }
+    }
+    .o_hkp_linen footer {
+        display: grid;
+        gap: 8px;
     }
 
     @media (min-width: 768px) {

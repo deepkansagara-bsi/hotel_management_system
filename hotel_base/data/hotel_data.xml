@@ -1,10 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo noupdate="1">
+    <!-- also when the module is updated: a hotel without a time zone gets one -->
+    <data noupdate="0">
+        <function model="res.company" name="_hotel_setup_tz"/>
+    </data>
+
     <record id="seq_hotel_booking" model="ir.sequence">
         <field name="name">Hotel Booking</field>
         <field name="code">hotel.booking</field>
         <field name="prefix">BK/%(year)s/</field>
         <field name="padding">5</field>
+        <field name="company_id" eval="False"/>
+    </record>
+
+    <record id="seq_hotel_group" model="ir.sequence">
+        <field name="name">Hotel Group</field>
+        <field name="code">hotel.group</field>
+        <field name="prefix">GRP/%(year)s/</field>
+        <field name="padding">4</field>
         <field name="company_id" eval="False"/>
     </record>
 
@@ -71,5 +84,4 @@
         <field name="company_id" eval="False"/>
         <field name="benefits">Room upgrade when one is free on arrival. Welcome drink. Late check-out until 4 pm.</field>
     </record>
-
 </odoo>

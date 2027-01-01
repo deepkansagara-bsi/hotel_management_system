@@ -94,6 +94,17 @@
         <field name="print_report_name">'Day Close'</field>
     </record>
 
+    <record id="action_report_hotel_shift" model="ir.actions.report">
+        <field name="name">Shift Report</field>
+        <field name="model">hotel.shift</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">hotel_base.report_hotel_shift</field>
+        <field name="report_file">hotel_base.report_hotel_shift</field>
+        <field name="print_report_name">'Shift - %s' % object.display_name</field>
+        <field name="binding_model_id" ref="model_hotel_shift"/>
+        <field name="binding_type">report</field>
+    </record>
+
     <record id="action_report_customer_statement" model="ir.actions.report">
         <field name="name">Customer Statement</field>
         <field name="model">res.partner</field>

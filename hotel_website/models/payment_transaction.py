@@ -19,3 +19,19 @@ class PaymentTransaction(models.Model):
                 tx.hotel_booking_id._website_payment_received(format_amount(tx.env, tx.amount, tx.currency_id))
             elif tx.state == 'pending':
                 tx.hotel_booking_id._website_payment_pending()
+        for order in self.filtered(lambda tx: tx.state == 'done').sudo().sale_order_ids.filtered(
+                lambda order: order.hotel_voucher_to and not order.hotel_voucher_id):
+            done = order.transaction_ids.filtered(lambda tx: tx.state == 'done' and tx.payment_id)
+            if not done:
+                continue
+            done.payment_id.hotel_voucher_order_id = order
+            # the browser says how much it pays: the card is made only when the whole order is paid
+            if order.currency_id.compare_amounts(sum(done.mapped('amount')), order.amount_total) >= 0:
+                order._hotel_issue_voucher(done.payment_id)
+            else:
+                order.env['hotel.frontdesk']._hotel_live(
+                    'voucher', order.env._("Gift voucher paid only in part"),
+                    order.env._("%(order)s: %(paid)s of %(total)s paid. No voucher is sent yet.", order=order.name,
+                                paid=format_amount(order.env, sum(done.mapped('amount')), order.currency_id),
+                                total=format_amount(order.env, order.amount_total, order.currency_id)),
+                    record=order, tone='warning')

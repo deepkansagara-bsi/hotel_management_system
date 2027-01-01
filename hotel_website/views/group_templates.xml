@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="groups" name="Hotel: weddings and groups">
+        <t t-call="website.layout">
+            <t t-set="additional_title">Weddings and groups</t>
+            <t t-set="website_meta_description">Weddings, tours and conferences at <t t-out="hotel_company.name"/>: several rooms under one name, one price and one bill. Ask for your dates.</t>
+            <div id="wrap" class="hw">
+                <t t-call="hotel_website.cover" image="website.hotel_picture('lobby')" title.translate="Weddings and groups">Many rooms, one name. We hold them for you, agree one price and keep the guest list with you.</t>
+                <section class="hw-section" data-name="How groups work">
+                    <div class="hw-wrap"><ul class="hw-asks">
+                        <li><a href="#request"><strong>Tell us the dates</strong><span>How many rooms, of which kind, and what the occasion needs.</span></a></li>
+                        <li><a href="#request"><strong>We hold the rooms</strong><span>You get a group price and a date until which they stay yours.</span></a></li>
+                        <li><a href="#request"><strong>You name your guests</strong><span>On your own page, room by room. One bill for you, or each pays their own.</span></a></li>
+                    </ul></div>
+                </section>
+                <div id="request" class="hw-wrap--narrow pb-5">
+                    <div t-if="group" class="hw-note hw-note--ok" role="status">
+                        <t t-call="hotel_website.icon" icon.f="check"/>
+                        <p><strong>We have your request <t t-out="group.reference"/>.</strong><br/>We check the rooms and come back to you with a price. Nothing is booked yet. <a t-attf-href="/my/groups/{{group.id}}">Your group page</a></p>
+                    </div>
+                    <form t-else="" class="hw-sheet hw-form" method="post" action="/groups#request">
+                        <h2 class="h3 mt-0">Ask for your dates</h2>
+                        <t t-if="public">
+                            <p>Sending a request needs an account, so that only you can see your group and its guest list.</p>
+                            <div class="hw-actions"><a class="btn btn-primary" href="/web/login?redirect=/groups%23request">Log in to ask</a><a class="hw-link" href="/web/signup?redirect=/groups%23request">Create an account</a></div>
+                        </t>
+                        <t t-else="">
+                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                            <div t-if="error" class="hw-note hw-note--bad" role="alert"><t t-call="hotel_website.icon" icon.f="info"/><p t-out="error"/></div>
+                            <p class="hw-muted">Asking as <t t-out="account.name"/> (<t t-out="account.email"/>).</p>
+                            <div class="hw-two">
+                                <div class="hw-field"><label for="g_name">Name of the event</label><input id="g_name" class="form-control" name="name" required="required" maxlength="80" placeholder="e.g. Mehta wedding" t-att-value="post.get('name')"/></div>
+                                <div class="hw-field"><label for="g_kind">Occasion</label><select id="g_kind" class="form-select" name="kind"><option t-foreach="kinds" t-as="kind" t-att-value="kind[0]" t-att-selected="post.get('kind') == kind[0]" t-out="kind[1]"/></select></div>
+                                <div class="hw-field"><label for="g_arrival">Arrival</label><input id="g_arrival" type="date" class="form-control" name="arrival" required="required" t-att-min="today" t-att-value="post.get('arrival')"/></div>
+                                <div class="hw-field"><label for="g_departure">Departure</label><input id="g_departure" type="date" class="form-control" name="departure" required="required" t-att-min="today" t-att-value="post.get('departure')"/></div>
+                            </div>
+                            <fieldset class="hw-group-rooms">
+                                <legend>How many rooms?</legend>
+                                <div t-foreach="types" t-as="room_type" class="hw-field">
+                                    <label t-attf-for="g_rooms_{{room_type.id}}" t-out="room_type.name"/>
+                                    <input t-attf-id="g_rooms_{{room_type.id}}" type="number" class="form-control" min="0" t-att-max="room_type.room_count" t-attf-name="rooms_{{room_type.id}}" t-att-value="post.get('rooms_%s' % room_type.id) or 0"/>
+                                </div>
+                            </fieldset>
+                            <div class="hw-field"><label for="g_phone">Phone</label><input id="g_phone" type="tel" class="form-control" name="phone" maxlength="40" autocomplete="tel" t-att-value="post.get('phone') or account.phone"/></div>
+                            <div class="hw-field"><label for="g_note">What else should we know?</label><textarea id="g_note" class="form-control" name="note" rows="4" maxlength="2000" t-out="post.get('note') or ''"/></div>
+                            <div class="hw-actions"><button type="submit" class="btn btn-primary">Send the request</button><a class="hw-link" href="/my/groups">My groups</a></div>
+                        </t>
+                    </form>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    <template id="group_state">
+        <span t-attf-class="hw-tag hw-tag--{{{'request': 'wait', 'held': 'wait', 'confirmed': 'ok'}.get(group.state, 'off')}}"><t t-if="group.state == 'request'">Request sent</t><t t-elif="group.state == 'draft'">Being planned</t><t t-elif="group.state == 'held'">Rooms held</t><t t-elif="group.state == 'confirmed'">Confirmed</t><t t-elif="group.state == 'released'">Released</t><t t-else="">Cancelled</t></span>
+    </template>
+
+    <template id="my_groups" name="Hotel: my groups">
+        <t t-call="website.layout">
+            <t t-set="additional_title">My groups</t>
+            <div id="wrap" class="hw hw--book">
+                <div class="hw-wrap--narrow">
+                    <header class="hw-page-head"><h1>My groups</h1></header>
+                    <div t-if="not groups" class="hw-sheet"><h2>No group yet</h2><p>Planning a wedding, a tour or a conference? Ask us for your dates.</p><div class="hw-actions"><a class="btn btn-primary" href="/groups">Weddings and groups</a></div></div>
+                    <div t-foreach="groups" t-as="group" class="hw-sheet mb-4">
+                        <h2 class="h3" t-out="group.name"/>
+                        <p class="d-flex flex-wrap align-items-center gap-3"><t t-call="hotel_website.group_state"/><span><span t-field="group.arrival" t-options="{'widget': 'date', 'format': 'EEE d MMM'}"/> to <span t-field="group.departure" t-options="{'widget': 'date', 'format': 'EEE d MMM y'}"/></span></p>
+                        <a class="hw-link" t-attf-href="/my/groups/{{group.id}}">Open<span class="visually-hidden"> <t t-out="group.name"/></span></a>
+                    </div>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    <template id="my_group" name="Hotel: organiser's page of a group">
+        <t t-call="website.layout">
+            <t t-set="additional_title" t-value="group.name"/>
+            <div id="wrap" class="hw hw--book">
+                <div class="hw-wrap--narrow">
+                    <header class="hw-page-head"><h1 t-out="group.name"/><p><t t-call="hotel_website.group_state"/></p></header>
+                    <div t-if="saved" class="hw-note hw-note--ok" role="status"><t t-call="hotel_website.icon" icon.f="check"/><p>Your guest list is saved.</p></div>
+                    <div t-if="refused" class="hw-note hw-note--bad" role="alert"><t t-call="hotel_website.icon" icon.f="info"/><p>Your list was not saved: these rooms are no longer held. Please call the front desk.<t t-if="lost"> Names not saved: <t t-out="', '.join(lost)"/>.</t></p></div>
+                    <div t-elif="lost" class="hw-note hw-note--bad" role="alert"><t t-call="hotel_website.icon" icon.f="info"/><p>Not saved, their rooms are no longer open: <t t-out="', '.join(lost)"/>. Please call the front desk.</p></div>
+                    <div t-if="errors" class="hw-note hw-note--bad" role="alert"><t t-call="hotel_website.icon" icon.f="info"/><p>Some rooms were not saved. Look at the notes below them.</p></div>
+                    <div class="hw-sheet mb-4">
+                        <dl class="hw-dl mt-0">
+                            <t t-foreach="facts" t-as="fact"><dt t-out="fact[0]"/><dd t-out="fact[1]"/></t>
+                            <t t-if="group.state == 'held' and group.deadline"><dt>Held until</dt><dd><span t-field="group.deadline" t-options="{'widget': 'datetime', 'format': 'EEE d MMM y, HH:mm'}"/></dd></t>
+                            <dt>Who pays</dt><dd><t t-if="group.billing == 'organiser'">You pay everything.</t><t t-elif="group.billing == 'rooms'">You pay the rooms, your guests pay their extras.</t><t t-else="">Everybody pays their own.</t></dd>
+                            <t t-if="group.billing != 'own' and group.state in ('held', 'confirmed') and group.amount_total">
+                                <dt>Your bill</dt><dd t-out="group.amount_total" t-options="{'widget': 'monetary', 'display_currency': group.currency_id}"/>
+                                <dt>Paid</dt><dd t-out="group.amount_paid" t-options="{'widget': 'monetary', 'display_currency': group.currency_id}"/>
+                                <dt>Still to pay</dt><dd t-out="group.amount_due" t-options="{'widget': 'monetary', 'display_currency': group.currency_id}"/>
+                            </t>
+                        </dl>
+                    </div>
+                    <div t-if="not bookings" class="hw-sheet"><h2>Guest list</h2><p t-if="group.state == 'request'">As soon as the hotel holds your rooms, you name your guests here.</p><p t-else="">There are no rooms in this group at the moment. Please call the front desk.</p></div>
+                    <form t-else="" class="hw-sheet hw-form" method="post" t-attf-action="/my/groups/{{group.id}}">
+                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                        <h2 class="h3 mt-0">Guest list</h2>
+                        <p class="hw-muted">One card per room. Leave a name empty if you do not know it yet. With an email address, your guest hears from us before arriving.</p>
+                        <fieldset t-foreach="bookings" t-as="booking" class="hw-guest">
+                            <t t-set="open" t-value="group.state in ('held', 'confirmed') and booking.state in ('draft', 'confirmed')"/>
+                            <legend><t t-out="booking_index + 1"/>. <t t-out="booking.group_room_type_id.name"/><t t-if="booking.group_room_id"> · Room <t t-out="booking.group_room_id.name"/></t><t t-if="booking.state == 'checked_in'"> · Checked in</t><t t-elif="booking.state == 'checked_out'"> · Checked out</t></legend>
+                            <t t-if="open">
+                                <div class="hw-field"><label t-attf-for="n_{{booking.id}}">Guest name</label><input t-attf-id="n_{{booking.id}}" class="form-control" maxlength="120" t-attf-name="name_{{booking.id}}" t-att-value="post.get('name_%s' % booking.id, booking.group_name or '')" t-attf-aria-describedby="e_{{booking.id}}"/></div>
+                                <div class="hw-field"><label t-attf-for="m_{{booking.id}}">Email</label><input t-attf-id="m_{{booking.id}}" type="email" class="form-control" maxlength="120" t-attf-name="email_{{booking.id}}" t-att-value="post.get('email_%s' % booking.id, booking.group_email or '')"/></div>
+                                <div class="hw-field hw-guest__others"><label t-attf-for="c_{{booking.id}}">Also in this room</label><input t-attf-id="c_{{booking.id}}" class="form-control" maxlength="300" placeholder="Names, with commas" t-attf-name="companions_{{booking.id}}" t-att-value="post.get('companions_%s' % booking.id, booking.group_companions or '')"/></div>
+                                <p t-if="booking.id in errors" t-attf-id="e_{{booking.id}}" class="hw-guest__error" t-out="errors[booking.id]"/>
+                            </t>
+                            <p t-else="" class="hw-guest__others mb-0"><t t-out="booking.group_name or 'No name'"/><t t-if="booking.group_companions">, with <t t-out="booking.group_companions"/></t></p>
+                        </fieldset>
+                        <div t-if="group.state in ('held', 'confirmed')" class="hw-actions"><button type="submit" class="btn btn-primary">Save the guest list</button><a class="hw-link" href="/my/groups">All my groups</a></div>
+                    </form>
+                </div>
+            </div>
+        </t>
+    </template>
+</odoo>

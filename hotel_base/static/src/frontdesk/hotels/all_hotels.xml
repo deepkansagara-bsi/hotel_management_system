@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="hotel_base.AllHotels">
+        <div class="o_action o_hms_dashboard o_hms_hotels">
+            <t t-set="data" t-value="state.data"/>
+            <div class="o_hms_dash_main">
+                <header class="o_hms_top">
+                    <p class="o_hms_eyebrow">Your hotels side by side</p>
+                    <h1>All Hotels</h1>
+                    <div class="o_hms_actions">
+                        <button class="btn btn-secondary" t-on-click="() => this.load()"><i class="fa fa-refresh"/><t t-esc="state.updatedAt"/></button>
+                    </div>
+                </header>
+
+                <div t-if="!data.hotels.length" class="o_hms_card o_hms_empty">
+                    <i class="fa fa-building-o"/>No hotel yet: add room types and rooms under Hotel, Configuration
+                </div>
+
+                <section t-if="data.hotels.length > 1" class="o_hms_card o_hms_total" aria-label="All hotels together">
+                    <h2 class="o_hms_card_title">All <t t-esc="data.hotels.length"/> hotels together</h2>
+                    <p class="o_hms_card_text">
+                        <t t-if="data.converted">In <t t-esc="data.currency"/>, the currency of the current hotel, converted with today's exchange rates in Odoo.</t>
+                        <t t-else="">In <t t-esc="data.currency"/>.</t>
+                        Revenue is room revenue before taxes.
+                    </p>
+                    <p t-if="data.no_rate.length" class="o_hms_warn" role="alert"><i class="fa fa-exclamation-triangle"/>No exchange rate is set for <t t-esc="data.no_rate.join(', ')"/>: it is counted one for one. Add the rate under Settings, Currencies.</p>
+                    <div class="o_hms_figures">
+                        <div t-foreach="totals" t-as="figure" t-key="figure.label">
+                            <span t-esc="figure.label"/>
+                            <strong t-esc="figure.value"/>
+                            <t t-if="figure.trend"><t t-call="hotel_base.Trend"><t t-set="trend" t-value="figure.trend"/></t></t>
+                            <small t-elif="figure.hint" t-esc="figure.hint"/>
+                        </div>
+                    </div>
+                </section>
+
+                <div class="o_hms_hotel_list">
+                    <article t-foreach="data.hotels" t-as="hotel" t-key="hotel.id" class="o_hms_card o_hms_hotel">
+                        <header>
+                            <h2><t t-esc="hotel.name"/></h2>
+                            <small><t t-esc="hotel.place"/><t t-if="hotel.id === data.current_id"><t t-if="hotel.place"> · </t>current hotel</t></small>
+                        </header>
+                        <div class="o_hms_hotel_occupancy">
+                            <strong><t t-esc="hotel.tonight.occupancy"/>%</strong>
+                            <span>occupancy tonight, <t t-esc="hotel.tonight.nights"/> of <t t-esc="hotel.available"/> rooms</span>
+                            <div class="o_hms_hotel_meter" aria-hidden="true"><i t-attf-style="width: {{Math.min(hotel.tonight.occupancy, 100)}}%"/></div>
+                        </div>
+                        <dl>
+                            <div><dt>Average price</dt><dd t-esc="money(hotel.tonight.adr, hotel.currency_id)"/></div>
+                            <div><dt>Per available room</dt><dd t-esc="money(hotel.tonight.revpar, hotel.currency_id)"/></div>
+                            <div><dt>Revenue today</dt><dd t-esc="money(hotel.tonight.revenue, hotel.currency_id)"/></div>
+                            <div>
+                                <dt>Revenue this month</dt>
+                                <dd><t t-esc="money(hotel.month.revenue, hotel.currency_id)"/><t t-call="hotel_base.Trend"><t t-set="trend" t-value="trend(hotel.change)"/></t></dd>
+                            </div>
+                            <div><dt>Arriving / leaving today</dt><dd><t t-esc="hotel.arrivals"/> / <t t-esc="hotel.departures"/></dd></div>
+                            <div><dt>In house</dt><dd t-esc="hotel.in_house"/></div>
+                        </dl>
+                        <p t-if="hotel.worst" class="o_hms_hotel_problems" t-att-data-tone="hotel.worst.tone">
+                            <i class="fa fa-exclamation-circle"/><b><t t-esc="hotel.problems"/> open</b><span t-esc="hotel.worst.title"/>
+                        </p>
+                        <p t-else="" class="o_hms_hotel_problems"><i class="fa fa-check-circle"/>Nothing is waiting</p>
+                        <button class="btn btn-primary" t-on-click="() => this.open(hotel)">Open <t t-esc="hotel.name"/></button>
+                    </article>
+                </div>
+
+                <section t-if="data.hotels.length === 1" class="o_hms_card o_hms_add">
+                    <h2 class="o_hms_card_title">Run a second hotel here</h2>
+                    <p class="o_hms_card_text">Each hotel is its own company, with its own books. Create the company, give your users access to it, choose it in the company switcher, set up its accounting, then add its room types and rooms. It appears here by itself.</p>
+                    <button t-if="data.can_add" class="btn btn-secondary" t-on-click="openCompanies">Open Companies</button>
+                    <p t-else="" class="o_hms_card_text">Ask your administrator to create the company.</p>
+                </section>
+            </div>
+        </div>
+    </t>
+</templates>

@@ -1,3 +1,4 @@
+import logging
 from datetime import timedelta
 
 from odoo import Command, api, fields, models
@@ -5,6 +6,8 @@ from odoo.exceptions import AccessError, UserError
 from odoo.tools import SQL, format_date, format_datetime
 
 from .hotel_frontdesk import SOLD_STATES
+
+_logger = logging.getLogger(__name__)
 
 HORIZONS = (30, 60, 90)
 PICKUP_DAYS = 7
@@ -43,7 +46,30 @@ class HotelOwnerReport(models.AbstractModel):
     def _for(self, company):
         """The hotel's own company and time zone, whoever asks (the morning job, or a manager of another zone)."""
         return self.with_company(company).with_context(
-            allowed_company_ids=company.ids, tz=company.partner_id.tz or 'UTC')
+            allowed_company_ids=company.ids, tz=company._hotel_tz_name())
+
+    @api.model
+    def _hotels(self):
+        """The companies that run a hotel: they have rooms."""
+        rooms = self.env['hotel.room'].sudo()._read_group([], ['company_id'])
+        return self.env['res.company'].search([('id', 'in', [company.id for company, in rooms])])
+
+    @api.model
+    def _each_hotel(self, label, job):
+        """Run ``job(env)`` for every hotel, in its company and time zone (scheduled jobs). The system user sees all
+        companies, so the job filters on ``env.company``. A hotel that fails does not stop the others: it is logged
+        and its managers are told. ``label``: what the job does, for them."""
+        for company in self._hotels():
+            env = self._for(company).env
+            try:
+                with env.cr.savepoint():
+                    job(env)
+            except Exception:
+                _logger.exception("%s failed for hotel %s (company %s)", label, company.name, company.id)
+                env['hotel.frontdesk']._hotel_live(
+                    'job_failed', env._("%(job)s failed at %(hotel)s", job=label, hotel=company.name),
+                    env._("It is tried again at the next run. Your administrator finds the reason in the server log."),
+                    tone='danger', group='hotel_base.group_hotel_manager')
 
     @api.model
     def _pos_revenue(self, day, month_first):
@@ -71,7 +97,7 @@ class HotelOwnerReport(models.AbstractModel):
     def _forecast(self):
         _ = self.env._
         frontdesk = self.env['hotel.frontdesk']
-        today = fields.Date.context_today(self)
+        today = self.env.company._hotel_today()
         horizon_last = today + timedelta(days=max(HORIZONS) - 1)
         available = {day: stats[2] for day, stats in frontdesk._night_stats(today, horizon_last).items()}
         books = self._books(today - timedelta(days=LOOKBACK_DAYS), horizon_last)
@@ -218,7 +244,7 @@ class HotelOwnerReport(models.AbstractModel):
         _ = self.env._
         frontdesk = self.env['hotel.frontdesk']
         company = self.env.company
-        today = fields.Date.context_today(self)
+        today = self.env.company._hotel_today()
         day = today - timedelta(days=1)
         month_first = day.replace(day=1)
         stats = frontdesk._night_stats(month_first - timedelta(days=LOOKBACK_DAYS), day)
@@ -241,7 +267,7 @@ class HotelOwnerReport(models.AbstractModel):
         kpis = {kpi['key']: kpi for kpi in frontdesk.get_dashboard_data()['kpis']}
         midnight = self.env['hotel.booking.line']._hotel_datetime
         no_shows = self.env['hotel.booking'].search([
-            ('state', '=', 'no_show'), ('check_in', '>=', midnight(day, 0)), ('check_in', '<', midnight(today, 0))])
+            ('company_id', '=', company.id), ('state', '=', 'no_show'), ('check_in', '>=', midnight(day, 0)), ('check_in', '<', midnight(today, 0))])
         (cancelled, lost_nights, lost_revenue), = self.env['hotel.booking.report']._read_group(
             [('state', '=', 'cancelled'), ('closed_on', '=', day)], [],
             ['booking_id:count_distinct', 'room_nights:sum', 'revenue:sum'])
@@ -334,7 +360,7 @@ class HotelOwnerReport(models.AbstractModel):
         if not recipients:
             return []
         env_self = self._for(company)
-        today = fields.Date.context_today(env_self)
+        today = company._hotel_today()
         previous = company.hotel_owner_report_last_date or None
         self.env.cr.execute(SQL(
             "UPDATE res_company SET hotel_owner_report_last_date = %s WHERE id = %s "

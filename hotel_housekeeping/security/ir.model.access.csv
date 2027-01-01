@@ -9,3 +9,6 @@ access_hotel_request_housekeeper,hotel.request housekeeper,hotel_base.model_hote
 access_hotel_floor_housekeeper,hotel.floor housekeeper,hotel_base.model_hotel_floor,group_hotel_housekeeper,1,0,0,0
 access_hotel_room_sale_receptionist,hotel.room.sale receptionist,model_hotel_room_sale,hotel_base.group_hotel_receptionist,1,1,0,0
 access_hotel_room_sale_manager,hotel.room.sale manager,model_hotel_room_sale,hotel_base.group_hotel_manager,1,1,1,1
+access_hotel_room_supply_housekeeper,hotel.room.supply housekeeper,model_hotel_room_supply,group_hotel_housekeeper,1,0,0,0
+access_hotel_room_supply_receptionist,hotel.room.supply receptionist,model_hotel_room_supply,hotel_base.group_hotel_receptionist,1,0,0,0
+access_hotel_room_supply_manager,hotel.room.supply manager,model_hotel_room_supply,hotel_base.group_hotel_manager,1,1,1,1

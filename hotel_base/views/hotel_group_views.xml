@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="hotel_group_view_form" model="ir.ui.view">
+        <field name="name">hotel.group.form</field>
+        <field name="model">hotel.group</field>
+        <field name="arch" type="xml">
+            <form string="Group">
+                <header>
+                    <button name="action_block" type="object" string="Block Rooms" class="btn-primary" icon="fa-lock"
+                            invisible="state not in ('request', 'draft', 'released')"/>
+                    <button name="action_block" type="object" string="Update Rooms" icon="fa-refresh"
+                            invisible="state not in ('held', 'confirmed')"/>
+                    <button name="action_confirm" type="object" string="Confirm Group" class="btn-primary" icon="fa-check"
+                            invisible="state != 'held'"
+                            confirm="Confirm all held rooms? The organiser gets an email."/>
+                    <button name="action_check_in_all" type="object" string="Check In All" class="btn-primary" icon="fa-sign-in"
+                            invisible="state != 'confirmed' or room_count == in_house_count"/>
+                    <button name="action_register_payment" type="object" string="Register Payment" icon="fa-credit-card"
+                            invisible="state in ('request', 'draft') or amount_due == 0"/>
+                    <button name="action_invoice_organiser" type="object" string="Invoice Organiser" icon="fa-pencil-square-o"
+                            invisible="not to_invoice_count"/>
+                    <button name="action_assign_rooms" type="object" string="Assign Rooms" icon="fa-key"
+                            invisible="state not in ('held', 'confirmed')"/>
+                    <button name="%(action_report_hotel_rooming_list)d" type="action" string="Rooming List" icon="fa-print"
+                            invisible="state not in ('held', 'confirmed')"/>
+                    <button name="action_cancel" type="object" string="Cancel Group" class="btn-link"
+                            invisible="state == 'cancelled'"
+                            confirm="Cancel the group? Its rooms are released; confirmed rooms are charged as their cancellation policy says."/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,held,confirmed"/>
+                </header>
+                <div class="alert alert-info mb-0 rounded-0" role="status" invisible="state != 'request'">
+                    <i class="fa fa-envelope me-1" title="Website request"/>A request from the website. Check the rooms and prices, then <strong>Block Rooms</strong> makes it a group.
+                </div>
+                <div class="alert alert-warning mb-0 rounded-0" role="status" invisible="state != 'released'">
+                    <i class="fa fa-hourglass-end me-1" title="Released"/>The deadline passed and the rooms were released. Set a new one and block them again.
+                </div>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_bookings" type="object" class="oe_stat_button" icon="fa-bed" invisible="not room_count">
+                            <field name="room_count" widget="statinfo" string="Rooms"/>
+                        </button>
+                        <button name="action_view_invoices" type="object" class="oe_stat_button" icon="fa-pencil-square-o" invisible="not invoice_count">
+                            <field name="invoice_count" widget="statinfo" string="Invoices"/>
+                        </button>
+                        <button name="action_view_payments" type="object" class="oe_stat_button" icon="fa-money" invisible="not payment_count">
+                            <field name="payment_count" widget="statinfo" string="Payments"/>
+                        </button>
+                    </div>
+                    <widget name="web_ribbon" title="Cancelled" bg_color="text-bg-secondary" invisible="state != 'cancelled'"/>
+                    <field name="currency_id" invisible="1"/>
+                    <field name="to_invoice_count" invisible="1"/>
+                    <field name="in_house_count" invisible="1"/>
+                    <div class="oe_title">
+                        <div class="text-muted" invisible="reference == '/'"><field name="reference"/></div>
+                        <h1><field name="name" placeholder="e.g. Mehta wedding"/></h1>
+                    </div>
+                    <group>
+                        <group string="Organiser">
+                            <field name="partner_id" string="Name" widget="res_partner_many2one" context="{'show_vat': False}"/>
+                            <field name="organiser_phone" widget="phone" invisible="not partner_id"/>
+                            <field name="organiser_email" widget="email" invisible="not partner_id"/>
+                            <field name="kind"/>
+                            <field name="company_id" groups="base.group_multi_company" options="{'no_create': True}" readonly="room_count"/>
+                        </group>
+                        <group string="Stay">
+                            <field name="arrival" readonly="state == 'cancelled'"/>
+                            <field name="departure" readonly="state == 'cancelled'"/>
+                            <field name="deadline" invisible="state == 'confirmed'"/>
+                            <field name="billing" widget="radio"/>
+                        </group>
+                    </group>
+                    <group string="Money" invisible="not room_count and not payment_count">
+                        <group>
+                            <field name="amount_stay"/>
+                            <field name="amount_total" invisible="billing == 'own'"/>
+                        </group>
+                        <group invisible="billing == 'own' and not amount_paid">
+                            <field name="amount_paid"/>
+                            <field name="amount_due" decoration-danger="amount_due &gt; 0" decoration-bf="amount_due &gt; 0"/>
+                        </group>
+                    </group>
+                    <group string="Their Wishes" invisible="not request_note">
+                        <field name="request_note" nolabel="1" colspan="2" readonly="1"/>
+                    </group>
+                    <notebook>
+                        <page string="Rooms and Prices" name="rooms">
+                            <field name="room_plan" widget="hotel_room_plan" readonly="state == 'cancelled'"/>
+                        </page>
+                        <page string="Guest List" name="guests" invisible="not room_count">
+                            <p class="text-muted" invisible="not unnamed_count"><field name="unnamed_count" class="d-inline"/> room(s) still need a name.</p>
+                            <field name="room_booking_ids" context="{'default_group_id': id}">
+                                <list editable="bottom" create="0" delete="0" default_order="id"
+                                      decoration-muted="state in ('checked_out', 'no_show')">
+                                    <field name="state" widget="badge" decoration-warning="state == 'draft'"
+                                           decoration-info="state == 'confirmed'" decoration-primary="state == 'checked_in'"/>
+                                    <field name="group_room_type_id" string="Type" readonly="1"/>
+                                    <field name="group_room_id" string="Room" options="{'no_create': True}" placeholder="Assign later"
+                                           domain="[('room_type_id', '=', group_room_type_id)]" readonly="state not in ('draft', 'confirmed')"/>
+                                    <field name="group_name" readonly="state not in ('draft', 'confirmed')" placeholder="Name to come"/>
+                                    <field name="group_email" readonly="state not in ('draft', 'confirmed')"/>
+                                    <field name="group_phone" readonly="state not in ('draft', 'confirmed')" optional="show"/>
+                                    <field name="group_companions" readonly="state not in ('draft', 'confirmed')" placeholder="Names, with commas" optional="show"/>
+                                    <field name="check_in" string="Arrival" optional="hide" readonly="1"/>
+                                    <field name="check_out" string="Departure" optional="hide" readonly="1"/>
+                                    <button name="get_formview_action" type="object" icon="fa-external-link" title="Open booking"/>
+                                </list>
+                            </field>
+                            <div class="d-flex flex-wrap gap-3 align-items-center mt-3" invisible="state == 'cancelled'">
+                                <strong>Import names</strong>
+                                <field name="guest_file_name" invisible="1"/>
+                                <field name="guest_file" filename="guest_file_name" options="{'accepted_file_extensions': '.csv,.xlsx,.xls'}" class="oe_inline"/>
+                                <button name="action_import_guests" type="object" string="Import" class="btn-secondary" invisible="not guest_file"/>
+                                <span class="text-muted">CSV or Excel. First line: Name, Email, Phone, Room Type, Other Guests (only Name is needed).</span>
+                            </div>
+                        </page>
+                        <page string="Internal Notes" name="note">
+                            <field name="note" placeholder="Only staff see this; it is printed on the rooming list."/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="hotel_group_view_list" model="ir.ui.view">
+        <field name="name">hotel.group.list</field>
+        <field name="model">hotel.group</field>
+        <field name="arch" type="xml">
+            <list string="Groups" decoration-muted="state in ('cancelled', 'released')">
+                <field name="currency_id" column_invisible="True"/>
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="kind" optional="show"/>
+                <field name="arrival"/>
+                <field name="departure"/>
+                <field name="wanted_count" string="Wanted"/>
+                <field name="room_count" string="Blocked"/>
+                <field name="unnamed_count" string="No Name"/>
+                <field name="amount_due" string="Still to Pay" sum="Total" optional="show"/>
+                <field name="deadline" string="Held Until" optional="show" invisible="state != 'held'"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+                <field name="state" widget="badge" decoration-warning="state in ('request', 'held')" decoration-success="state == 'confirmed'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hotel_group_view_kanban" model="ir.ui.view">
+        <field name="name">hotel.group.kanban</field>
+        <field name="model">hotel.group</field>
+        <field name="arch" type="xml">
+            <kanban default_group_by="state" records_draggable="0" group_create="0" group_edit="0" group_delete="0" quick_create="0">
+                <field name="currency_id"/>
+                <field name="state"/>
+                <field name="billing"/>
+                <templates>
+                    <t t-name="card">
+                        <field name="name" class="fw-bold fs-5"/>
+                        <field name="partner_id"/>
+                        <div class="d-flex gap-2"><field name="arrival"/><i class="oi oi-arrow-right align-self-center" title="to"/><field name="departure"/></div>
+                        <div t-if="record.state.raw_value == 'request'"><field name="wanted_count"/> rooms asked for</div>
+                        <div t-else=""><field name="room_count"/> rooms, <field name="unnamed_count"/> to name</div>
+                        <div t-if="record.state.raw_value == 'held' and record.deadline.raw_value" class="text-warning">Held until <field name="deadline"/></div>
+                        <div t-if="record.billing.raw_value != 'own' and record.amount_due.raw_value &gt; 0"><field name="amount_due" widget="monetary"/> to pay</div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="hotel_group_view_search" model="ir.ui.view">
+        <field name="name">hotel.group.search</field>
+        <field name="model">hotel.group</field>
+        <field name="arch" type="xml">
+            <search string="Groups">
+                <field name="name" string="Event or Organiser" filter_domain="['|', '|', ('name', 'ilike', self), ('reference', 'ilike', self), ('partner_id', 'ilike', self)]"/>
+                <filter name="coming" string="Coming" domain="[('departure', '&gt;=', context_today().strftime('%Y-%m-%d')), ('state', '!=', 'cancelled')]"/>
+                <filter name="requests" string="Website Requests" domain="[('state', '=', 'request')]"/>
+                <filter name="cancelled" string="Cancelled" domain="[('state', '=', 'cancelled')]"/>
+                <group>
+                    <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
+                    <filter name="group_arrival" string="Arrival" context="{'group_by': 'arrival:month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_hotel_group" model="ir.actions.act_window">
+        <field name="name">Groups</field>
+        <field name="res_model">hotel.group</field>
+        <field name="view_mode">list,kanban,form</field>
+        <field name="context">{'search_default_coming': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Plan a wedding, tour or conference</p>
+            <p>Name the organiser and the dates, say how many rooms of each type, then block them.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_hotel_group" name="Groups" parent="menu_hotel_reservations" action="action_hotel_group" sequence="15"/>
+</odoo>

@@ -144,6 +144,7 @@
                                    domain="[('hotel_is_rate_plan', '=', True)]" readonly="state not in ('draft', 'confirmed')"/>
                         </div>
                         <div><label for="source"/><field name="source"/></div>
+                        <div invisible="not group_id"><label for="group_id"/><field name="group_id"/></div>
                         <div invisible="not channel_id">
                             <label for="channel_ref" string="Site Reference"/>
                             <field name="channel_ref"/>
@@ -151,7 +152,8 @@
                         <div>
                             <label for="bill_to_partner_id"/>
                             <field name="bill_to_partner_id" placeholder="The guest"
-                                   readonly="state in ('checked_out', 'cancelled', 'no_show')"/>
+                                   readonly="state in ('checked_out', 'cancelled', 'no_show') or group_billing in ('organiser', 'rooms')"/>
+                            <field name="group_billing" invisible="1"/>
                         </div>
                         <div><label for="cancel_policy_id" string="Cancellation"/><field name="cancel_policy_id" options="{'no_create': True}"/></div>
                         <div invisible="state != 'draft'"><label for="hold_expiry" string="Held Until"/><field name="hold_expiry"/></div>
@@ -292,6 +294,7 @@
                 <field name="adults" optional="hide"/>
                 <field name="children" optional="hide"/>
                 <field name="source" optional="show"/>
+                <field name="group_id" optional="hide"/>
                 <field name="pricelist_id" optional="hide"/>
                 <field name="bill_to_partner_id" optional="hide"/>
                 <field name="user_id" widget="many2one_avatar_user" optional="hide"/>
@@ -413,6 +416,7 @@
                 <field name="line_ids" string="Room" filter_domain="[('line_ids.room_id.name', 'ilike', self)]"/>
                 <field name="bill_to_partner_id"/>
                 <field name="pricelist_id"/>
+                <field name="group_id"/>
                 <field name="channel_id"/>
                 <field name="channel_ref" string="Site Reference" filter_domain="[('channel_reservation_ids.external_ref', 'ilike', self)]"/>
                 <filter name="tentative" string="Tentative" domain="[('state', '=', 'draft')]"/>
@@ -429,6 +433,7 @@
                 <filter name="filter_check_in" string="Arrival Date" date="check_in"/>
                 <group>
                     <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
+                    <filter name="group_group" string="Group" context="{'group_by': 'group_id'}"/>
                     <filter name="group_source" string="Source" context="{'group_by': 'source'}"/>
                     <filter name="group_channel" string="Booking Site" context="{'group_by': 'channel_id'}"/>
                     <filter name="group_pricelist" string="Rate Plan" context="{'group_by': 'pricelist_id'}"/>
@@ -512,7 +517,13 @@
         <field name="model">sale.order</field>
         <field name="inherit_id" ref="sale.view_order_form"/>
         <field name="arch" type="xml">
+            <header position="inside">
+                <field name="hotel_voucher_to" invisible="1"/>
+                <button name="action_hotel_issue_voucher" type="object" string="Issue Voucher" groups="hotel_base.group_hotel_receptionist"
+                        invisible="not hotel_voucher_to or hotel_voucher_id"/>
+            </header>
             <group name="partner_details" position="inside">
+                <field name="hotel_voucher_id" string="Gift Voucher" invisible="not hotel_voucher_id"/>
                 <field name="hotel_booking_id" invisible="not hotel_booking_id" readonly="1"/>
             </group>
         </field>

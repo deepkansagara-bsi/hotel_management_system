@@ -18,3 +18,14 @@ registry.category("web_tour.tours").add("hotel_frontdesk_tour", {
         { trigger: ".o_hms_wi_submit:disabled" },
     ],
 });
+
+registry.category("web_tour.tours").add("hotel_day_view_tour", {
+    steps: () => [
+        { trigger: ".o_hpd_top p:contains(1 person booked)" },
+        { trigger: ".o_hpd_card:contains(Tour Guest) .btn-link:contains(Cancel)", run: "click" },
+        { trigger: ".modal:contains(Cancel this booking?) .modal-footer .btn-secondary", run: "click" },
+        { trigger: "body:not(:has(.modal)) .o_hpd_card[data-state=confirmed]:contains(Tour Guest) .btn-link:contains(Cancel)", run: "click" },
+        { trigger: ".modal .modal-footer .btn-primary", run: "click" },
+        { trigger: ".o_hpd_card[data-state=cancelled]:contains(Tour Guest)" },
+    ],
+});

@@ -135,10 +135,10 @@ class TestWebsiteBooking(HttpCase, MailCase, CronMixinCase):
         url = f'/book/details?{urlencode(self._params())}'
         extras = self.url_open(f'/book/extras?{urlencode(self._params())}')
         self.assertIn('/book/extras', extras.url, "Looking and choosing stay open to everybody")
-        self.assertIn('Next you sign in', extras.text)
+        self.assertIn('Next you log in', extras.text)
         page = self.url_open(url)
         self.assertIn('/web/login', page.url)
-        self.assertIn('Sign in to book', page.text)
+        self.assertIn('Log in to book', page.text)
         token = re.search(r'name="csrf_token" value="([^"]+)"', page.text).group(1)
         self.assertIn('/web/login', self.url_open(url, data={'csrf_token': token, **self.guest}).url)
         self.assertFalse(self.env['hotel.booking'].search([('source', '=', 'website'), ('line_ids.room_type_id', '=', self.room_type.id)]))
@@ -150,6 +150,57 @@ class TestWebsiteBooking(HttpCase, MailCase, CronMixinCase):
         self.assertIn(url, page.url)
         self.assertIn('Web Deluxe', page.text)
         self.assertRegex(page.text, r'<input[^>]*readonly[^>]*value="nina@example.com"')
+
+    def _confirm_page(self, **data):
+        """What the page that asks for the code from the email answers, after sending it ``data``."""
+        page = self.url_open(f"/my/confirm-email?{urlencode({'redirect': self.details_url})}")
+        token = re.search(r'name="csrf_token" value="([^"]+)"', page.text).group(1)
+        return self.url_open('/my/confirm-email', data={'csrf_token': token, 'redirect': self.details_url, **data}) if data else page
+
+    def test_new_guest_confirms_the_email_once(self):
+        self.details_url = f'/book/details?{urlencode(self._params())}'
+        user = self._sign_in(self.guest['email'])
+        self.assertIn('/book/details', self.url_open(self.details_url).url, "No mail server yet: no code could arrive")
+        self.env['ir.mail_server'].create({'name': 'Hotel mail', 'smtp_host': 'smtp.example.com'})
+        with self.mock_mail_gateway():
+            page = self.url_open(self.details_url)
+            self.url_open(self.details_url)
+        self.assertIn('/my/confirm-email', page.url)
+        self.assertIn('Your room and dates are kept', page.text)
+        self.assertEqual(len(self._mails), 1, "Opening the page again sends nothing")
+        self.assertEqual(self._mails[0]['email_to'], [self.guest['email']])
+        code = re.match(r'\d{6}', self._mails[0]['subject']).group()
+        self.assertIn(code, self._mails[0]['body'])
+        token = re.search(r'name="csrf_token" value="([^"]+)"', page.text).group(1)
+        self.assertIn('/my/confirm-email', self.url_open(self.details_url, data={'csrf_token': token, **self.guest}).url)
+        self.assertFalse(self.env['hotel.booking'].search([('partner_id', '=', user.partner_id.id)]))
+        self.assertIn('That is not the code', self._confirm_page(code='12345').text)
+        self.assertIn('/book/details', self._confirm_page(code=f'{code[:3]} {code[3:]}').url)
+        self.assertIn('/book/details', self.url_open(self.details_url).url, "Asked only once")
+        user.partner_id.email = 'emma.new@example.com'
+        self.assertTrue(user._hotel_must_confirm_email(), "A new address is confirmed again")
+
+    def test_email_code_limits_and_failures(self):
+        self.details_url = f'/book/details?{urlencode(self._params())}'
+        user = self._sign_in(self.guest['email'])
+        self.env['ir.mail_server'].create({'name': 'Hotel mail', 'smtp_host': 'smtp.example.com'})
+        with patch.object(self.env.registry['ir.mail_server'], '_connect__', side_effect=ConnectionRefusedError), \
+                mute_logger('odoo.addons.mail.models.mail_mail'):
+            self.assertIn('could not send the email', self._confirm_page().text)
+        with self.mock_mail_gateway():
+            self.assertIn('A new email is on its way', self._confirm_page(again=1).text)
+            for _time in range(5):
+                self._confirm_page(code='000000')
+            self.assertIn('reached the limit', self._confirm_page(code='000000').text)
+        self.assertTrue(user._hotel_must_confirm_email())
+
+    def test_invitation_link_confirms_the_email(self):
+        self.env['ir.mail_server'].create({'name': 'Hotel mail', 'smtp_host': 'smtp.example.com'})
+        partner = self.env['res.partner'].create({'name': 'Ivy Invited', 'email': 'Ivy@example.com'})
+        partner.signup_prepare()
+        self.env['res.users'].signup({'login': 'ivy@example.com', 'password': 'a-Long-1-word'}, partner._generate_signup_token())
+        self.assertEqual(partner.user_ids.hotel_confirmed_email, 'ivy@example.com')
+        self.assertFalse(partner.user_ids._hotel_must_confirm_email())
 
     def test_booking_is_made_in_the_name_of_the_account(self):
         user = self._sign_in(self.guest['email'])
@@ -353,7 +404,7 @@ class TestWebsiteBooking(HttpCase, MailCase, CronMixinCase):
         self.assertTrue(tour.xpath(f".//*[@id='{enter.get('aria-controls')}']//article"))
         self.assertTrue(tour.xpath(".//button[hasclass('hw-tour__leave')]"))
         self.assertTrue(tour.xpath(".//*[@role='status']"))
-        # what concierge.js reads from the page
+        # what concierge.js reads from the page, and the answers /hotel/ask reads from the other
         self.assertEqual(len(tour.xpath(".//div[hasclass('hw-tour__dock')]//div/button")), len(tour.xpath(".//article[hasclass('hw-stop')]")) + 1)
         self.assertTrue(tour.xpath(".//section[hasclass('hw-ask')]//input[@aria-label]"))
         self.assertTrue(html.fromstring(self.url_open('/your-stay').text).xpath("//section[hasclass('hw-answers')]//details[summary]//p"))
@@ -419,6 +470,33 @@ class TestWebsiteBooking(HttpCase, MailCase, CronMixinCase):
         self.env['hotel.request.type'].search([]).active = False
         page = html.fromstring(self.url_open('/your-stay').text)
         self.assertFalse(page.xpath("//*[@id='requests'] | //a[@href='#requests']"))
+
+    def test_your_stay_one_bill(self):
+        page = html.fromstring(self.url_open('/your-stay').text)
+        self.assertTrue(page.xpath("//*[@id='one-bill']//*[@id='check-out']"), "old links to the check-out still land")
+        self.assertEqual(len(page.xpath("//*[@id='one-bill']//*[hasclass('hw-scene--leave')]//button")), 2)
+        self.env.company.hotel_online_checkout = False
+        page = html.fromstring(self.url_open('/your-stay').text)
+        self.assertFalse(page.xpath("//*[@id='check-out'] | //*[@id='one-bill']//button"))
+
+    def test_your_stay_new_scenes(self):
+        self.env['loyalty.program']._hotel_setup_points()
+        self.env['hotel.activity'].search([]).active = False
+        activity = self.env['hotel.activity'].create({
+            'name': 'Test reef walk', 'places': 4, 'max_people': 4,
+            **{f'hours_{day}': '09:00-18:00' for day in ('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday')}})
+        keys = ['group', 'app', 'experiences', 'points', 'voucher']
+
+        def shown():
+            page = html.fromstring(self.url_open('/your-stay').text)
+            return page, [key for key in page.xpath("//*[hasclass('hw-ys__chapter')]/@id") if key in keys]
+        page, found = shown()
+        self.assertEqual(found, keys)
+        self.assertIn('Test reef walk', page.xpath("string(//*[hasclass('hw-scene--book')]//button/@data-pick)"))
+        activity.active = False
+        for kind in ('points', 'gift'):
+            self.env['loyalty.program']._hotel_program(kind, self.env.company).active = False
+        self.assertEqual(shown()[1], ['group', 'app'])
 
     def test_lantern_name(self):
         name = self.make_jsonrpc_request('/your-stay/lantern', {'key': '0123456789abcdef'})

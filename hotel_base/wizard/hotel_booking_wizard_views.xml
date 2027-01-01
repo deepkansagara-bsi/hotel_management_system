@@ -140,11 +140,13 @@
         <field name="arch" type="xml">
             <form string="Register Payment">
                 <field name="booking_id" invisible="1"/>
+                <field name="group_id" invisible="1"/>
                 <field name="company_id" invisible="1"/>
                 <field name="currency_id" invisible="1"/>
                 <field name="checkout" invisible="1"/>
                 <div class="o_hms_figure">
-                    <span invisible="checkout or amount_to_pay &lt; 0">Left to pay for the stay</span>
+                    <span invisible="group_id or checkout or amount_to_pay &lt; 0">Left to pay for the stay</span>
+                    <span invisible="not group_id or amount_to_pay &lt; 0">Left to pay by the organiser</span>
                     <span invisible="amount_to_pay &gt;= 0">To give back to the guest</span>
                     <span invisible="not checkout">Settle this balance to check out</span>
                     <strong><field name="amount_to_pay"/></strong>
@@ -152,6 +154,11 @@
                 <group>
                     <field name="amount" string="Amount Received" class="fs-3 fw-bold"/>
                     <field name="journal_id" widget="radio" options="{'horizontal': true}"/>
+                    <field name="shift_missing" invisible="1" readonly="1" force_save="1"/>
+                    <field name="opening_cash" invisible="not shift_missing"/>
+                    <div class="o_hms_muted" colspan="2" invisible="not shift_missing">
+                        No shift is open. Count the drawer before you add this payment: your shift opens with it.
+                    </div>
                     <field name="memo" placeholder="Deposit, card slip no..."/>
                 </group>
                 <footer>

@@ -1,8 +1,9 @@
 import re
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path
 
 from odoo import http
+from odoo.addons.hotel_base.models.hotel_activity import DAYS_AHEAD
 from odoo.addons.hotel_base.tools import lantern, sky
 from odoo.http import request
 from odoo.tools import file_path, format_date
@@ -15,6 +16,9 @@ SWITCHES = {
     'change-dates': ('hotel_online_dates',), 'check-out': ('hotel_online_checkout',),
     'offers': ('hotel_offer_upgrade', 'hotel_offer_early', 'hotel_offer_late', 'hotel_offer_addons'),
 }
+
+# The gift voucher amounts offered as buttons
+AMOUNTS = (50, 100, 200, 500)
 
 
 def scenes_url():
@@ -30,15 +34,44 @@ def hotel_values(**values):
     request.update_context(tz=stay.env.context['tz'])  # dates on the page are in the hotel's time
     slabs = stay.env['hotel.room.type'].search([]).dayuse_product_tmpl_id.attribute_line_ids.value_ids.filtered(
         lambda value: value.hotel_duration_hours and not value.hotel_is_extra_hour)
+    tables = stay.env['hotel.activity']._hotel_offered(stay.env.company).filtered(lambda activity: activity.kind == 'table')
+    # one outlet and no "Website Button" chosen: its tables are the restaurant's
+    shown = {place: tables.filtered(lambda activity: activity.showcase == place)[:1] for place in ('restaurant', 'bar')}
+    if not any(shown.values()):
+        shown['restaurant'] = tables[:1]
     return {
         'stay': stay,
         'hotel_company': stay.env.company,
+        # what the restaurant's and the bar's button book; empty: no button
+        **{f'{place}_table': table for place, table in shown.items()},
         'scenes': scenes_url(),
         'switched_off': {key for key, names in SWITCHES.items() if not any(stay.env.company[name] for name in names)},
         'dayuse_starts': DAYUSE_STARTS,
         'dayuse_hours': sorted({int(hours) for hours in slabs.mapped('hotel_duration_hours')}),
         **values,
     }
+
+
+def keep_typed(form, post, names):
+    """What a visitor typed, kept through the sign-in page. In the session, never in the address: it is personal."""
+    request.session[f'hotel_typed_{form}'] = {name: (post.get(name) or '')[:500] for name in names}
+
+
+def typed(form, post):
+    return post or request.session.get(f'hotel_typed_{form}') or {}
+
+
+def booking_choice(activity, day=None, people=None):
+    """The day, the party and the free times of an activity, from what the address asks for (hotel_website.experience_choose)."""
+    today, largest = activity._hotel_today(), activity._hotel_largest()
+    people = int(people) if str(people or '').isdigit() else min(2, largest)
+    people = min(max(people, 1), activity.max_people)
+    try:
+        chosen = max(date.fromisoformat(day), today)
+    except (TypeError, ValueError):
+        chosen = activity._hotel_next_day(people)[0] or today
+    return {'activity': activity, 'day': chosen, 'today': today, 'last_day': today + timedelta(days=DAYS_AHEAD),
+            'people': people, 'largest': largest, 'times': activity._hotel_times(chosen, people)}
 
 
 def sky_values(stay, moments=None):
@@ -95,8 +128,38 @@ class HotelWebsite(http.Controller):
         room_types = self._room_types()
         values = hotel_values(room_types=room_types, room_count=sum(room_types.mapped('room_count')))
         values['dayuse_rows'] = self._dayuse_table(room_types, values['stay'])
-        values.update(self._services(room_types), sky=sky_values(values['stay']), menus=self._menus())
+        values.update(self._services(room_types), sky=sky_values(values['stay']), menus=self._menus(),
+                      experiences=self._next_experiences())
         return request.render('hotel_website.home', values)
+
+    def _next_experiences(self):
+        """One activity of each kind that has a free time, with that time: [(activity, when, link)]."""
+        found, _ = {}, request.env._
+        for activity in request.env['hotel.activity']._hotel_offered(request.env.company):
+            if activity.kind in found:
+                continue
+            people = min(2, activity._hotel_largest())
+            day, free = activity._hotel_next_day(people)
+            if free:
+                ahead, label = (day - activity._hotel_today()).days, free['label']
+                when = _("today at %s", label) if not ahead else _("tomorrow at %s", label) if ahead == 1 else _(
+                    "%(day)s at %(time)s", day=format_date(request.env, day, date_format='EEE d MMM'), time=label)
+                found[activity.kind] = (
+                    activity, when, f'{activity.website_url}?day={day.isoformat()}&people={people}&time={label}#confirm')
+        return list(found.values())
+
+    def _fitting_experiences(self, stay):
+        """Treatments and tables that fit inside the hours of a day-use visit: [(activity, people, times)]."""
+        fitting = []
+        for activity in request.env['hotel.activity']._hotel_offered(request.env.company).filtered(
+                lambda each: each.kind in ('spa', 'table')):
+            people = min(stay.adults, activity._hotel_largest())
+            length = timedelta(minutes=activity.minutes)
+            times = [free for free in activity._hotel_times(stay.arrival, people)
+                     if stay.check_in <= free['start'] <= stay.check_out - length]
+            if times:
+                fitting.append((activity, people, times[:6]))
+        return fitting
 
     def _menus(self):
         return request.env['hotel.frontdesk']._outlet_menus(request.env.company)
@@ -130,23 +193,42 @@ class HotelWebsite(http.Controller):
         room_types, stay = self._room_types(), Stay(request.env, {})
         values = hotel_values(stay=stay, room_types=room_types, **self._services(room_types))
         _ = request.env._
+        terms, example = request.env['hotel.assistant']._guest_terms(), values['example']
+        bookable = []
+        for activity, when, _link in self._next_experiences():
+            product = activity.sudo().product_id
+            line = [activity.name, when]
+            if product:
+                price = stay.money(product._hotel_taxed(product.lst_price))
+                line.append(_("%s each", price) if activity.price_per == 'person' else price)
+            bookable.append((activity, ' · '.join(line)))
+        points = 0
+        if example and terms['points']:
+            points = int((example['total'] - example['tax']) * values['hotel_company'].sudo().hotel_points_per_amount + 1e-6)
+        offered = {'group': example, 'app': example, 'experiences': bookable, 'points': points, 'voucher': terms['gift'],
+                   'requests': values['request_types']}
 
         def at(day, hour):
             return stay.env['hotel.booking.line']._hotel_datetime(stay.arrival + timedelta(days=day), hour)
         story = sky.story(stay.env, stay.env.company, at(-1, 8), at(3, 1), [
             {'at': at(day, hour), 'key': key, 'icon': icon, 'label': label, 'detail': ''} for key, day, hour, icon, label in (
-                ('waiting-list', -1, 10, 'fa-bell-o', _("Waiting list")),
-                ('change-dates', -1, 15, 'fa-calendar', _("Change your dates")),
-                ('offers', -1, 20, 'fa-gift', _("Offers for your stay")),
+                ('waiting-list', -1, 9, 'fa-bell-o', _("Waiting list")),
+                ('change-dates', -1, 12, 'fa-calendar', _("Change your dates")),
+                ('offers', -1, 15, 'fa-gift', _("Offers for your stay")),
+                ('group', -1, 19, 'fa-users', _("A group's guest list")),
                 ('check-in', 0, 9, 'fa-id-card-o', _("Check in online")),
+                ('app', 0, 13, 'fa-mobile', _("The app")),
+                ('experiences', 0, 17, 'fa-calendar-check-o', _("Tables and treatments")),
                 ('requests', 0, 21, 'fa-hand-o-up', _("Ask for anything")),
-                ('one-bill', 1, 19, 'fa-list-ul', _("One bill")),
-                ('check-out', 2, 9, 'fa-sign-out', _("Check out")),
+                ('one-bill', 2, 8, 'fa-list-ul', _("One bill")),
+                ('points', 2, 11, 'fa-star-o', _("Points")),
                 ('lost-and-found', 2, 14, 'fa-search', _("Lost and found")),
+                ('voucher', 2, 17, 'fa-ticket', _("Gift vouchers")),
                 ('lantern', 2, 21, 'fa-lightbulb-o', _("Your lantern")),
-            ) if key not in values['switched_off'] and (key != 'requests' or values['request_types'])])
+            ) if key not in values['switched_off'] and offered.get(key, True)])
         return request.render('hotel_website.your_stay', {
             **values, 'story': story, 'moments': {moment['key']: moment for moment in story['moments']},
+            'bookable': bookable, 'points': points, 'voucher_amounts': AMOUNTS, 'valid_days': terms['valid_days'],
             'nights': [format_date(stay.env, stay.arrival + timedelta(days=day), date_format='EEE d MMM') for day in range(6)]})
 
     @http.route('/your-stay/lantern', type='jsonrpc', auth='public', website=True, readonly=True)
@@ -176,13 +258,17 @@ class HotelWebsite(http.Controller):
         stay = Stay(request.env, {'kind': 'day_use', **request.params})
         values = hotel_values(stay=stay, dayuse_rows=self._dayuse_table(self._room_types(), stay), sky=sky_values(stay))
         return request.render('hotel_website.day_use', {
-            **values, 'dayuse_choice': format_list(request.env, [str(hours) for hours in values['dayuse_hours']], 'or')})
+            **values, 'dayuse_choice': format_list(request.env, [str(hours) for hours in values['dayuse_hours']], 'or'),
+            'fitting': [] if stay.error else self._fitting_experiences(stay)})
 
     @http.route('/restaurant-bar', type='http', auth='public', website=True, sitemap=True)
     def restaurant_bar(self, **kwargs):
         today = Stay(request.env, {}).today.isoformat()
         tonight = Stay(request.env, {'kind': 'day_use', 'date': today, 'start': 16, 'hours': 8})
-        return request.render('hotel_website.restaurant_bar', hotel_values(sky=sky_values(tonight, moments=()), menus=self._menus()))
+        values = hotel_values(sky=sky_values(tonight, moments=()), menus=self._menus())
+        if table := values['restaurant_table']:  # a table is reserved on this page
+            values.update(booking_choice(table, kwargs.get('day'), kwargs.get('people')))
+        return request.render('hotel_website.restaurant_bar', values)
 
     @http.route('/contact', type='http', auth='public', website=True, sitemap=True)
     def contact(self, **kwargs):

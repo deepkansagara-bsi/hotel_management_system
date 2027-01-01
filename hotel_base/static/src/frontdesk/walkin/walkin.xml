@@ -201,7 +201,7 @@
                         </section>
 
                         <!-- 5. Payment -->
-                        <section class="o_hms_card o_hms_wi_step o_hms_wi_row" t-att-class="{ o_done: !payAmount or state.journalId }">
+                        <section class="o_hms_card o_hms_wi_step o_hms_wi_row" t-att-class="{ o_done: !payAmount or (state.journalId and !shiftMissing) }">
                             <h2 class="o_hms_card_title"><span class="o_hms_wi_num" t-esc="options.services.length ? 5 : 4"/>Payment</h2>
                             <div class="o_hms_wi_step_body o_hms_wi_payment">
                                 <label class="o_hms_wi_field">
@@ -225,6 +225,9 @@
                                         <button class="btn btn-link px-0" t-on-click="() => this.state.amount = 0">Pay later</button>
                                     </div>
                                 </div>
+                                <p t-if="shiftMissing" class="w-100 mb-0">No shift is open for the cash.
+                                    <button class="btn btn-link p-0" t-on-click="() => this.openShift()">Count the drawer and open one</button>
+                                </p>
                             </div>
                         </section>
                     </div>

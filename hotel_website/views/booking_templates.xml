@@ -138,6 +138,7 @@
                     <t t-call="hotel_website.progress" step="1"/>
                     <div t-if="sold" class="hw-note hw-note--bad" role="alert"><t t-call="hotel_website.icon" icon.f="info"/><div><p><strong>That room has just been taken.</strong></p><p>Nothing was charged. These are the rooms still free for your dates.</p></div></div>
                     <div t-if="expired" class="hw-note" role="alert"><t t-call="hotel_website.icon" icon.f="info"/><div><p><strong>We could no longer hold your room.</strong></p><p>Nothing was charged. Choose a room again: your details are still filled in.</p></div></div>
+                    <div t-foreach="code_notes" t-as="note" class="hw-note hw-note--member" role="status"><t t-call="hotel_website.icon" icon.f="fa-gift"/><p t-out="note"/></div>
                     <t t-call="hotel_website.search" show_error="True" search_label.f="Update search"/>
                     <t t-if="not stay.error">
                         <header t-if="offers" class="hw-choose">
@@ -229,7 +230,7 @@
                                 </t>
                             </div>
                             <div class="hw-actions"><button type="submit" class="btn btn-primary hw-go">Continue to your details</button><a class="hw-link" t-att-href="stay.url('/book')">Change room</a></div>
-                            <p t-if="request.env.user._is_public()" class="hw-small hw-muted mt-3 mb-0">Next you sign in or create an account, so that nobody else can book in your name.</p>
+                            <p t-if="request.env.user._is_public()" class="hw-small hw-muted mt-3 mb-0">Next you log in or create an account, so that nobody else can book in your name.</p>
                         </div>
                         <t t-call="hotel_website.summary" total="stay.money(quote['total'], True)" go_label.translate="Continue"><t t-call="hotel_website.summary_body"/></t>
                     </form>
@@ -295,15 +296,17 @@
                                     <textarea id="g_requests" name="requests" rows="3" maxlength="2000" class="form-control" t-out="guest['requests']"/>
                                 </div>
                             </details>
-                            <details t-att-open="'open' if promo_error or stay.code else None">
-                                <summary>I have a promo code</summary>
+                            <details t-att-open="'open' if promo_error or stay.code or code_notes else None">
+                                <summary>I have a code</summary>
                                 <div>
-                                    <label for="g_code">Promo code</label>
+                                    <label for="g_code">Promo code, gift voucher or a friend's code</label>
                                     <div class="d-flex gap-2"><input id="g_code" name="code" t-att-value="stay.code" t-attf-class="form-control {{promo_error and 'is-invalid'}}" autocomplete="off"/><button type="submit" name="apply_code" value="1" class="btn btn-outline-primary">Apply</button></div>
                                     <p t-if="promo_error" class="hw-error" role="alert" t-out="promo_error"/>
-                                    <p t-elif="stay.code" class="mt-2 mb-0" role="status">Code applied: your rate is now <t t-out="stay.rate_info(selection.rate)['name']"/>.</p>
+                                    <p t-if="stay.code and not promo_error" class="mt-2 mb-0" role="status">Code applied: your rate is now <t t-out="stay.rate_info(selection.rate)['name']"/>.</p>
+                                    <p t-foreach="code_notes" t-as="note" class="mt-2 mb-0" role="status" t-out="note"/>
                                 </div>
                             </details>
+                            <t t-call="hotel_website.offers_yes" checked="request.params.get('wants_offers')" guest="not request.env.user._is_public() and request.env.user.partner_id"/>
                             <h2>Cancellation</h2>
                             <p t-out="stay.rate_info(selection.rate)['terms']"/>
                             <div class="hw-check"><input type="checkbox" id="g_terms" name="accept_terms" value="1" aria-describedby="err_accept_terms"/><label for="g_terms">I have read and accept these cancellation terms</label></div>
@@ -331,6 +334,7 @@
                             <div t-if="failed" class="hw-note hw-note--bad" role="alert"><t t-call="hotel_website.icon" icon.f="info"/><div><p><strong>The payment did not go through.</strong></p><p>Nothing was charged and your details are saved. Try again, or use another payment method.</p></div></div>
                             <p t-if="minutes_left" class="hw-hold" t-att-data-minutes="minutes_left"><t t-call="hotel_website.icon" icon.f="hourglass"/><span>We are holding this room for you for the next <strong t-out="minutes_left"/> minutes. When it is paid, your lantern lights.</span></p>
                             <div class="hw-note hw-hold__over" hidden="hidden" role="alert"><t t-call="hotel_website.icon" icon.f="info"/><div><p><strong>We could not hold the room any longer.</strong></p><p class="mb-3">Nothing was charged, and everything you chose is saved.</p><a class="btn btn-primary" t-attf-href="/book/{{booking.id}}/pay?access_token={{access_token}}">Take it again if it is still free</a></div></div>
+                            <t t-call="hotel_website.reward_form" back.f="pay" says="reward_says"/>
                             <t t-if="len(options) > 1">
                                 <h2 class="h3 mb-3">How much do you want to pay now?</h2>
                                 <div class="hw-choice mb-5">

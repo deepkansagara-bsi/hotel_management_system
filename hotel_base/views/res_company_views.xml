@@ -15,6 +15,7 @@
                     </div>
                     <group string="Stay Rules">
                         <group>
+                            <field name="hotel_tz" required="1"/>
                             <field name="hotel_checkin_time" widget="float_time"/>
                             <field name="hotel_checkout_time" widget="float_time"/>
                             <field name="hotel_weekend_days"/>
@@ -38,6 +39,8 @@
                             <field name="hotel_msg_welcome"/>
                             <field name="hotel_msg_thankyou"/>
                             <field name="hotel_msg_cancellation"/>
+                            <field name="hotel_msg_reservation"/>
+                            <field name="hotel_msg_reservation_reminder"/>
                             <field name="hotel_msg_unfinished"/>
                             <field name="hotel_unfinished_hours" invisible="not hotel_msg_unfinished"/>
                             <field name="hotel_waitlist_hours"/>

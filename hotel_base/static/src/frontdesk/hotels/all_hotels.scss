@@ -1,0 +1,61 @@
+// All Hotels: the total on top, one card for each hotel below
+.o_hms_total {
+    padding-bottom: 20px;
+    .o_hms_figures { padding: 4px 20px 0; }
+    small { display: block; color: var(--hms-text-muted); }
+    .o_hms_card_title { display: block; padding: 18px 20px 8px; border: 0; font-family: var(--hms-font-head); font-size: 1.12rem; }
+}
+.o_hms_total, .o_hms_add {
+    .o_hms_card_text { margin: 0; padding: 0 20px 12px; color: var(--hms-text-muted); }
+}
+.o_hms_warn { display: flex; gap: 8px; margin: 0 20px 12px; padding: 10px 12px; border-radius: var(--hms-radius-sm); background: var(--hms-surface-muted); color: var(--hms-ink); .fa { margin-top: 3px; color: var(--hms-no-show); } }
+.o_hms_add {
+    padding-bottom: 16px;
+    .o_hms_card_title { display: block; padding: 18px 20px 8px; border: 0; font-family: var(--hms-font-head); font-size: 1.12rem; }
+    > .btn { margin-inline-start: 20px; }
+}
+
+.o_hms_hotel_list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(#{"min(340px, 100%)"}, 1fr));
+    gap: 16px;
+}
+.o_hms_hotel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 20px;
+
+    > header { display: block; padding: 0; border: 0; }
+    h2 { margin: 0; font-family: var(--hms-font-head); font-size: 1.3rem; letter-spacing: -.02em; }
+    > header small { color: var(--hms-text-muted); }
+    dl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0; }
+    dt { color: var(--hms-text-muted); font-size: .8rem; font-weight: 400; }
+    dd { margin: 0; font-family: var(--hms-font-head); font-size: 1.15rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .o_hms_trend { display: block; font-family: var(--bs-body-font-family); font-size: .76rem; font-weight: 600; > span { font-weight: 400; color: var(--hms-text-muted); } }
+    > .btn { margin-top: auto; }
+}
+.o_hms_hotel_occupancy {
+    > strong { display: block; font-family: var(--hms-font-head); font-size: 2.4rem; font-weight: 600; line-height: 1; color: var(--hms-primary); }
+    > span { color: var(--hms-text-muted); font-size: .86rem; }
+}
+.o_hms_hotel_meter {
+    height: 8px;
+    margin-top: 8px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--hms-primary-soft);
+    i { display: block; height: 100%; border-radius: inherit; background: var(--hms-primary); }
+}
+.o_hms_hotel_problems {
+    display: flex;
+    gap: 8px;
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: var(--hms-radius-sm);
+    background: var(--hms-surface-muted);
+    .fa { margin-top: 3px; color: var(--hms-text-muted); }
+    b { white-space: nowrap; }
+    &[data-tone=danger] .fa { color: var(--hms-no-show); }
+    &[data-tone=warning] .fa { color: var(--hms-brass); }
+}

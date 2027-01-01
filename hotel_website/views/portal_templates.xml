@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <template id="portal_my_home" inherit_id="portal.portal_my_home" name="Hotel: bookings on the account page">
+    <template id="portal_my_home" inherit_id="portal.portal_my_home" name="Hotel: bookings and groups on the account page">
         <xpath expr="//div[@id='portal_alert_category']" position="before">
             <div class="o_portal_category row g-2 mt-3">
                 <t t-call="portal.portal_docs_entry">
@@ -9,6 +9,20 @@
                     <t t-set="url" t-value="'/my/bookings'"/>
                     <t t-set="icon" t-value="'/hotel_website/static/src/img/portal-bookings.svg'"/>
                     <t t-set="placeholder_count" t-value="'hotel_booking_count'"/>
+                </t>
+                <t t-call="portal.portal_docs_entry">
+                    <t t-set="title">Your groups</t>
+                    <t t-set="text">Weddings, tours and their guest lists</t>
+                    <t t-set="url" t-value="'/my/groups'"/>
+                    <t t-set="icon" t-value="'/hotel_website/static/src/img/portal-groups.svg'"/>
+                    <t t-set="placeholder_count" t-value="'hotel_group_count'"/>
+                </t>
+                <t t-call="portal.portal_docs_entry">
+                    <t t-set="title">Tables, spa and transport</t>
+                    <t t-set="text">See or cancel your tables, treatments, trips and cars</t>
+                    <t t-set="url" t-value="'/my/experiences'"/>
+                    <t t-set="icon" t-value="'/hotel_website/static/src/img/portal-tables.svg'"/>
+                    <t t-set="placeholder_count" t-value="'hotel_reservation_count'"/>
                 </t>
             </div>
         </xpath>
@@ -57,7 +71,7 @@
                             <div class="hw-field"><label for="f_ref">Booking reference</label><input id="f_ref" class="form-control" name="reference" required="required" autocomplete="off" t-att-value="reference"/></div>
                             <div class="hw-field"><label for="f_email">Email used for the booking</label><input id="f_email" type="email" class="form-control" name="email" required="required" autocomplete="email" t-att-value="email"/></div>
                         </div>
-                        <div class="hw-actions mt-2"><button type="submit" class="btn btn-primary">Find booking</button><a t-if="request.env.user._is_public()" class="hw-link" href="/web/login?redirect=/my/bookings">Sign in to see all my bookings</a></div>
+                        <div class="hw-actions mt-2"><button type="submit" class="btn btn-primary">Find booking</button><a t-if="request.env.user._is_public()" class="hw-link" href="/web/login?redirect=/my/bookings">Log in to see all my bookings</a></div>
                     </form>
                 </div>
             </div>

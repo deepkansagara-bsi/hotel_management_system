@@ -1,11 +1,11 @@
 {
     'name': 'Hotel Management',
-    'version': '19.0.1.1.0',
+    'version': '19.0.1.3.0',
     'category': 'Services/Hotel',
     'summary': 'Rooms, rates, reservations, front desk, folio and night audit',
     'author': 'Botspot Infoware Pvt. Ltd.',
     'license': 'LGPL-3',
-    'depends': ['sale_management', 'account', 'mail', 'portal', 'spreadsheet_dashboard', 'web_tour', 'base_setup', 'iap'],
+    'depends': ['sale_management', 'account', 'mail', 'portal', 'spreadsheet_dashboard', 'web_tour', 'base_setup', 'base_import', 'iap', 'loyalty', 'sale_loyalty'],
     'data': [
         # core (skeleton)
         'security/hotel_security.xml',
@@ -28,8 +28,15 @@
         'data/hotel_owner_report_data.xml',
         'wizard/hotel_booking_wizard_views.xml',
         'views/hotel_booking_views.xml',
+        'report/hotel_group_templates.xml',
+        'views/hotel_group_views.xml',
         # front desk UI & analysis
         'views/hotel_frontdesk_views.xml',
+        'views/hotel_shift_views.xml',
+        'data/hotel_points_data.xml',
+        'views/hotel_points_views.xml',
+        'views/hotel_offer_views.xml',
+        'data/hotel_offer_data.xml',
         'report/hotel_analysis_views.xml',
         # channel manager (booking sites)
         'data/hotel_channel_data.xml',
@@ -41,6 +48,10 @@
         'views/hotel_guest_request_templates.xml',
         'views/hotel_lost_item_views.xml',
         'views/hotel_foreign_guest_views.xml',
+        'views/hotel_question_views.xml',
+        # tables, spa, activities, transport
+        'data/hotel_places_data.xml',
+        'views/hotel_activity_views.xml',
     ],
     'demo': [
         'data/hotel_demo.xml',

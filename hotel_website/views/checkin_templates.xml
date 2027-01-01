@@ -109,6 +109,12 @@
                         <t t-call="hotel_website.field_error" name.f="birthdate"/>
                         <t t-call="hotel_website.on_file_hint" field.f="hotel_birthdate"/>
                     </div>
+                    <div class="hw-field">
+                        <label for="c_anniversary">Wedding anniversary <span class="hw-muted fw-normal">(optional)</span></label>
+                        <input id="c_anniversary" type="date" name="anniversary" t-att-value="form.get('anniversary')" t-attf-class="form-control {{errors.get('anniversary') and 'is-invalid'}}" aria-describedby="err_anniversary hint_hotel_anniversary"/>
+                        <t t-call="hotel_website.field_error" name.f="anniversary"/>
+                        <t t-call="hotel_website.on_file_hint" field.f="hotel_anniversary"/>
+                    </div>
                 </div>
 
                 <h2>Your ID</h2>
@@ -168,6 +174,8 @@
                     <label for="c_requests">Requests <span class="hw-muted fw-normal">(optional)</span></label>
                     <textarea id="c_requests" name="requests" rows="3" class="form-control" placeholder="A cot, a quiet room, a birthday surprise…" t-out="form['requests']"/>
                 </div>
+
+                <t t-call="hotel_website.offers_yes" checked="form.get('wants_offers')" guest="booking.partner_id"/>
 
                 <h2><t t-if="hotel_company.hotel_house_rules">House rules</t><t t-else="">Your confirmation</t></h2>
                 <div t-if="hotel_company.hotel_house_rules" class="hw-checkin__rules" t-out="hotel_company.hotel_house_rules"/>

@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- On the payment page and the stay page: what the guest has, and the code of a voucher. ``back``: 'pay' or 'stay' -->
+    <template id="reward_form">
+        <t t-set="mine" t-value="not request.env.user._is_public() and request.env.user.partner_id == booking.partner_id"/>
+        <t t-set="balance" t-value="booking.partner_id.sudo().with_company(booking.company_id)._hotel_points() if mine else None"/>
+        <div class="hw-rewards">
+            <p t-if="says" t-attf-class="hw-note {{'hw-note--bad' if says['bad'] else 'hw-note--ok'}}" role="status"><t t-call="hotel_website.icon" icon="'info' if says['bad'] else 'check'"/><span t-out="says['text']"/></p>
+            <p t-if="booking.hotel_rewards_amount"><strong class="hw-num" t-out="booking._hotel_money(booking.hotel_rewards_amount)"/> of points and vouchers on this booking.</p>
+            <form t-if="balance and balance['points']" method="post" t-attf-action="/book/{{booking.id}}/rewards" class="hw-rewards__points">
+                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                <input type="hidden" name="access_token" t-att-value="booking._portal_ensure_token()"/>
+                <input type="hidden" name="back" t-att-value="back"/>
+                <p class="mb-0">You have <strong class="hw-num" t-out="balance['points']"/> points, worth <strong class="hw-num" t-out="booking._hotel_money(balance['worth'])"/>.</p>
+                <button type="submit" name="points" value="1" class="btn btn-outline-primary">Use my points</button>
+            </form>
+            <form method="post" t-attf-action="/book/{{booking.id}}/rewards">
+                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                <input type="hidden" name="access_token" t-att-value="booking._portal_ensure_token()"/>
+                <input type="hidden" name="back" t-att-value="back"/>
+                <label t-attf-for="v_code_{{back}}">Gift voucher code</label>
+                <div class="hw-rewards__code"><input t-attf-id="v_code_{{back}}" name="code" class="form-control" maxlength="40" required="required" autocomplete="off"/><button type="submit" class="btn btn-outline-primary">Use</button></div>
+            </form>
+        </div>
+    </template>
+
+    <template id="vouchers" name="Hotel: gift vouchers">
+        <t t-call="website.layout">
+            <t t-set="additional_title">Gift vouchers</t>
+            <t t-set="website_meta_description">Give a night at <t t-out="hotel_company.name"/>: a gift voucher by email, with its own code, valid for one year.</t>
+            <div id="wrap" class="hw hw--book">
+                <div class="hw-wrap--narrow">
+                    <header class="hw-page-head"><h1>Give a night by the bay</h1><p>A gift voucher arrives by email as a card with its own code. It is valid for one year and can be used in parts.</p></header>
+                    <div t-if="not sold" class="hw-sheet"><h2>Not on sale at the moment</h2><p class="mb-0">Please ask at the front desk, or <a class="hw-link" href="/contact">contact us</a>.</p></div>
+                    <form t-else="" class="hw-sheet hw-form" method="post" action="/vouchers">
+                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                        <div t-if="error" class="hw-note hw-note--bad" role="alert"><t t-call="hotel_website.icon" icon.f="info"/><p t-out="error"/></div>
+                        <fieldset class="hw-field">
+                            <legend>How much?</legend>
+                            <div class="hw-amounts">
+                                <label t-foreach="amounts" t-as="amount">
+                                    <input type="radio" name="amount" t-att-value="amount" t-att-checked="(post.get('amount') or '100') == str(amount)"/>
+                                    <span class="hw-num" t-out="money(amount).replace('.00', '')"/>
+                                </label>
+                            </div>
+                        </fieldset>
+                        <div class="hw-field"><label for="v_other">Or another amount <span class="hw-muted fw-normal">(optional)</span></label><input id="v_other" name="other" type="number" class="form-control" t-att-min="low" t-att-max="high" step="0.01" inputmode="decimal" t-att-value="post.get('other')"/></div>
+                        <div class="hw-two">
+                            <div class="hw-field"><label for="v_to">Who is it for?</label><input id="v_to" name="to_name" class="form-control" maxlength="80" required="required" t-att-value="post.get('to_name')"/></div>
+                            <div class="hw-field"><label for="v_email">Their email <span class="hw-muted fw-normal">(empty: we send it to you)</span></label><input id="v_email" name="email" type="email" class="form-control" maxlength="120" t-att-value="post.get('email')"/></div>
+                        </div>
+                        <div class="hw-field"><label for="v_message">A few words <span class="hw-muted fw-normal">(optional)</span></label><textarea id="v_message" name="message" rows="3" maxlength="300" class="form-control" t-esc="post.get('message') or ''"/></div>
+                        <div class="hw-actions">
+                            <button type="submit" class="btn btn-primary hw-go"><t t-if="request.env.user._is_public()">Log in to buy</t><t t-else="">Continue to payment</t></button>
+                            <span class="hw-small hw-muted">The voucher is sent as soon as the payment has arrived.</span>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    <template id="my_points" name="Hotel: my points">
+        <t t-call="website.layout">
+            <t t-set="additional_title">Points and vouchers</t>
+            <div id="wrap" class="hw hw--book">
+                <div class="hw-wrap--narrow">
+                    <header class="hw-page-head"><h1>Points and vouchers</h1></header>
+                    <t t-set="points_on" t-value="website.hotel_program_on('points')"/>
+                    <section t-if="points_on" class="hw-member hw-points" aria-label="Your points">
+                        <div class="hw-member__tier"><span class="hw-member__eyebrow">Stay points</span><strong class="hw-num" t-out="balance['points']"/></div>
+                        <dl class="hw-member__figures"><div><dt>Worth</dt><dd class="hw-num" t-out="money(balance['worth'])"/></div></dl>
+                        <p class="hw-member__next"><t t-call="hotel_website.points_rule"/> Use them when you pay, or on your stay page.</p>
+                    </section>
+                    <section t-if="points_on" class="hw-sheet mb-4" aria-labelledby="p_friends">
+                        <h2 id="p_friends">Bring a friend</h2>
+                        <p>Your friend books with your code. After their first stay you both get <strong class="hw-num" t-out="company.hotel_referral_points"/> points.</p>
+                        <dl class="hw-dl mt-0 mb-3"><dt>Your code</dt><dd><strong class="hw-num" t-out="member.hotel_referral_code"/></dd><dt>Your link</dt><dd><a t-att-href="share" t-out="share"/></dd></dl>
+                        <button type="button" class="btn btn-outline-primary hw-share" t-att-data-share="share">Copy the link</button>
+                    </section>
+                    <section class="hw-sheet mb-4" aria-labelledby="p_vouchers">
+                        <h2 id="p_vouchers">My vouchers</h2>
+                        <p t-if="not vouchers">You have no voucher yet. <a t-if="website.hotel_program_on('gift')" class="hw-link" href="/vouchers">Give one to somebody</a></p>
+                        <ul t-else="" class="hw-ledger">
+                            <li t-foreach="vouchers" t-as="card">
+                                <span><strong class="hw-num" t-out="card.code"/><small><t t-if="card.hotel_to_name">For <t t-out="card.hotel_to_name"/></t><t t-else="" t-out="card.hotel_reason"/><t t-if="card.expiration_date">, valid until <t t-out="day(card.expiration_date)"/></t></small></span>
+                                <strong class="hw-num" t-out="card.hotel_value_label"/>
+                            </li>
+                        </ul>
+                        <a t-if="vouchers and website.hotel_program_on('gift')" class="btn btn-outline-primary" href="/vouchers">Buy a gift voucher</a>
+                    </section>
+                    <section class="hw-sheet mb-4" aria-labelledby="p_offers">
+                        <h2 id="p_offers">Offers by email</h2>
+                        <p t-if="member.hotel_wants_offers">You get a present from us now and then, for a birthday or when we have not seen you for a while.</p>
+                        <p t-else="">We can send you a present now and then, for a birthday or when we have not seen you for a while. We send none unless you say yes.</p>
+                        <form action="/my/offers" method="post">
+                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                            <button t-if="member.hotel_wants_offers" type="submit" class="btn btn-outline-primary">No more offers</button>
+                            <button t-else="" type="submit" name="yes" value="1" class="btn btn-outline-primary">Yes, send me offers</button>
+                        </form>
+                    </section>
+                    <section t-if="points_on or history" class="hw-sheet" aria-labelledby="p_history">
+                        <h2 id="p_history">History</h2>
+                        <p t-if="not history" class="mb-0">Nothing yet. Your first points arrive when you check out. <a class="hw-link" href="/book">Plan a stay</a></p>
+                        <ul t-else="" class="hw-ledger">
+                            <li t-foreach="history" t-as="line">
+                                <span><t t-out="line.description"/><small t-out="day(line.create_date)"/></span>
+                                <strong class="hw-num" t-out="'%+d' % (line.issued - line.used)"/>
+                            </li>
+                        </ul>
+                    </section>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    <!-- The yes to offers, where a guest gives their details: unticked, and not asked again once said -->
+    <template id="offers_yes">
+        <div t-if="not (guest and guest.sudo().hotel_wants_offers)" class="hw-check mt-3">
+            <input type="checkbox" id="g_offers" name="wants_offers" value="1" t-att-checked="checked"/>
+            <label for="g_offers">Send me offers by email now and then. I can stop them any time.</label>
+        </div>
+    </template>
+
+    <template id="portal_my_home_points" inherit_id="hotel_website.portal_my_home" name="Hotel: points on the account page">
+        <xpath expr="//t[@t-call='portal.portal_docs_entry']" position="after">
+            <t t-if="website.hotel_program_on('points') or website.hotel_program_on('gift')" t-call="portal.portal_docs_entry">
+                <t t-set="title">Points and vouchers</t>
+                <t t-set="text">Points, gift vouchers, friend code and offers by email</t>
+                <t t-set="url" t-value="'/my/points'"/>
+                <t t-set="icon" t-value="'/hotel_website/static/src/img/portal-points.svg'"/>
+                <t t-set="config_card" t-value="True"/>
+            </t>
+        </xpath>
+    </template>
+
+    <!-- Odoo's own list of cards says the same as "Points and vouchers", without the friend code and the offers -->
+    <template id="portal_no_double_cards" inherit_id="loyalty.loyalty_buttons" name="Hotel: points in one place">
+        <xpath expr="//div[hasclass('o_loyalty_container')]" position="attributes">
+            <attribute name="t-if">not (website.hotel_program_on('points') or website.hotel_program_on('gift'))</attribute>
+        </xpath>
+    </template>
+</odoo>

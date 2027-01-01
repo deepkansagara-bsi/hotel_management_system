@@ -165,7 +165,7 @@ class HotelLostItem(models.Model):
     def _hotel_attention(self):
         if not self.has_access('read'):
             return []
-        today = fields.Date.context_today(self)
+        today = self.env.company._hotel_today()
         items = self.search(['|', ('state', '=', 'reported'), '&', ('state', 'in', ('found', 'told')),
                              ('keep_until', '<=', today)], order='state desc, id')
         result = []
@@ -185,7 +185,8 @@ class HotelLostItem(models.Model):
     @api.model
     def _cron_keep_reminder(self):
         """Once a day: tell the desk about the items that were kept long enough."""
-        items = self.search([('state', 'in', ('found', 'told')), ('keep_until', '<=', fields.Date.context_today(self))])
+        items = self.search([('state', 'in', ('found', 'told'))]).filtered(
+            lambda item: item.keep_until and item.keep_until <= item.company_id._hotel_today())
         for company, late in items.grouped('company_id').items():
             self.env['hotel.frontdesk']._hotel_live(
                 'lost', self.env._("Lost and found"),

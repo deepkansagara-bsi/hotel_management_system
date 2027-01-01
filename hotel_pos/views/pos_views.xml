@@ -62,4 +62,6 @@
             <attribute name="type">image/svg+xml</attribute>
         </xpath>
     </template>
+    <!-- Stay points count at the tills, the hotel's vouchers do not: said again now that the tills know loyalty programs -->
+    <function model="loyalty.program" name="_hotel_setup_points"/>
 </odoo>

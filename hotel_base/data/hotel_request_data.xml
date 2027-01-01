@@ -47,17 +47,6 @@
         <field name="ask_time" eval="True"/>
         <field name="rings" eval="True"/>
     </record>
-    <record id="request_type_taxi" model="hotel.request.type">
-        <field name="name">Taxi</field>
-        <field name="description">Waiting at the entrance</field>
-        <field name="icon">fa-taxi</field>
-        <field name="sequence">60</field>
-        <field name="team">front_desk</field>
-        <field name="target_minutes">30</field>
-        <field name="ask_time" eval="True"/>
-        <field name="ask_note" eval="True"/>
-        <field name="note_hint">Where would you like to go?</field>
-    </record>
     <record id="request_type_luggage" model="hotel.request.type">
         <field name="name">Help with luggage</field>
         <field name="description">We carry it for you</field>

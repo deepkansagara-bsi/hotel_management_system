@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="hotel_base.AskSystray">
+        <button t-if="state.shown" type="button" class="o_hms_ask_systray o_nav_entry" title="Ask the hotel" aria-label="Ask the hotel" t-on-click="() => ask.open()">
+            <i class="fa fa-question-circle" aria-hidden="true"/>
+        </button>
+    </t>
+
+    <t t-name="hotel_base.AskDialog">
+        <Dialog title="title" size="'md'" footer="false" contentClass="'o_hms_ask_dialog'">
+            <form class="o_hms_ask_form" t-on-submit.prevent="() => this.ask(state.text)">
+                <input t-ref="autofocus" type="text" class="o_input" maxlength="200" autocomplete="off" t-model="state.text"
+                       placeholder="e.g. Who owes money?" aria-label="Your question"/>
+                <button type="submit" class="btn btn-primary" t-att-disabled="state.busy">Ask</button>
+            </form>
+            <div class="o_hms_ask_ready" role="group" aria-label="Ready questions">
+                <button t-foreach="ready" t-as="question" t-key="question" type="button" class="btn btn-secondary btn-sm" t-on-click="() => this.ask(question)" t-esc="question"/>
+                <button type="button" class="btn btn-link btn-sm" t-att-aria-expanded="state.all ? 'true' : 'false'" t-on-click="() => state.all = !state.all">
+                    <t t-if="state.all">Fewer</t><t t-else="">More questions</t>
+                </button>
+            </div>
+            <p class="o_hms_ask_limits">English, one question at a time.</p>
+            <div class="o_hms_ask_history" aria-live="polite">
+                <article t-foreach="history" t-as="card" t-key="card.id" class="o_hms_ask_card">
+                    <p class="o_hms_ask_question" t-esc="card.question"/>
+                    <h3 t-esc="card.title"/>
+                    <p class="o_hms_ask_text" t-esc="card.text"/>
+                    <dl t-if="card.figures.length">
+                        <div t-foreach="card.figures" t-as="figure" t-key="figure_index"><dt t-esc="figure.label"/><dd t-esc="figure.value"/></div>
+                    </dl>
+                    <button t-if="card.action" type="button" class="btn btn-link p-0" t-on-click="() => this.open(card)">
+                        <i class="fa fa-arrow-right me-1" aria-hidden="true"/>Open the records
+                    </button>
+                    <div t-if="card_index === 0 and !card.action" class="o_hms_ask_ready" role="group" aria-label="You could also ask">
+                        <button t-foreach="card.suggestions" t-as="next" t-key="next" type="button" class="btn btn-secondary btn-sm" t-on-click="() => this.ask(next)" t-esc="next"/>
+                    </div>
+                </article>
+            </div>
+        </Dialog>
+    </t>
+</templates>

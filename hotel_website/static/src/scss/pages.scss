@@ -88,6 +88,8 @@
         display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem;
         button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .45rem; min-height: 5.6rem; padding: .5rem .3rem; border: 1px solid var(--hw-line); border-radius: 1.1rem; background: rgba(14, 16, 64, .55); color: inherit; font-size: .8125rem; font-weight: 500; line-height: 1.2; transition: transform .4s $hw-ease, border-color .3s, background-color .3s; i { font-size: 1.35rem; color: var(--hw-accent); } &:hover { border-color: var(--hw-accent); } &:active { transform: scale(.95); } &[aria-pressed=true] { background: rgba(255, 194, 122, .2); border-color: var(--hw-accent); } }
     }
+    &--book &__tiles { grid-template-columns: repeat(2, 1fr); button { min-height: 4.6rem; } }
+    &--voucher &__tiles { grid-template-columns: repeat(4, 1fr); button { min-height: 48px; font-size: .9375rem; &[aria-pressed=true] { font-weight: 600; } } }
     &__track { display: flex; align-items: center; gap: 1rem; padding: .8rem 1rem; border-radius: 1.1rem; background: rgba(14, 16, 64, .7); border: 1px solid var(--hw-line); strong { display: block; font-weight: 600; } }
 }
 .hw-tick { display: grid; place-items: center; flex: none; width: 2.1rem; height: 2.1rem; border-radius: 50%; background: rgba(159, 227, 189, .18); color: var(--hw-ok); }
@@ -177,7 +179,7 @@
     // The words
     // The stage lies under the chapters: what is between the words lets a press through to the phone and the line
     &__chapters { padding-bottom: 6rem; pointer-events: none; .hw-ys__chapter > * { pointer-events: auto; } }
-    &__chapter { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-height: 100svh; padding-block: 6rem; scroll-margin-top: 0; h3 { font-size: clamp(2.1rem, 4vw, 3.5rem); line-height: 1.05; margin-bottom: 1.1rem; } .hw-lead { color: var(--hw-ink); } }
+    &__chapter { position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-height: 100svh; padding-block: 6rem; scroll-margin-top: 0; h3 { font-size: clamp(2.1rem, 4vw, 3.5rem); line-height: 1.05; margin-bottom: 1.1rem; } .hw-lead { color: var(--hw-ink); } }
     &__part { height: 0; margin: 0; translate: 0 7rem; font-size: 1.5rem !important; color: var(--hw-accent) !important; }
     &__hero { justify-content: flex-start; padding-top: #{"max(7.5rem, 17svh)"}; padding-bottom: 2rem; h1 { max-width: 14ch; margin-bottom: 0; font-size: clamp(2.7rem, 5vw, 4.9rem); } }
     &__name {
@@ -204,6 +206,8 @@
 }
 .hw-lines { white-space: pre-line; }
 .hw-hours { font-weight: 500; line-height: 1.9; }
+.hw-earn { margin-top: 1.5rem; font-weight: 600; }
+.hw-reserve { scroll-margin-top: 6rem; }
 
 // 404: the lantern in the middle
 .hw-404__code img { width: auto; height: .98em !important; margin: 0 .08em 0 .12em; vertical-align: -.16em; @include hw-swing(3deg, 4s); display: inline-block; }

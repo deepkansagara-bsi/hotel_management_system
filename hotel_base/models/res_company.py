@@ -1,11 +1,15 @@
+import pytz
+
 from odoo import api, fields, models
 from odoo.exceptions import ValidationError
-from odoo.tools import email_normalize, email_split
+from odoo.tools import email_normalize, email_split, format_amount
 
 
 class ResCompany(models.Model):
     _inherit = 'res.company'
 
+    hotel_tz = fields.Selection(related='partner_id.tz', readonly=False, string="Time Zone",
+                                help="The day and the hour of the hotel: arrivals, night audit, opening hours, emails.")
     hotel_checkin_time = fields.Float(string="Check-in Time", default=14.0)
     hotel_checkout_time = fields.Float(string="Check-out Time", default=12.0)
     hotel_weekend_days = fields.Selection([
@@ -75,6 +79,40 @@ class ResCompany(models.Model):
                 and self.env.user.has_group('hotel_base.group_hotel_manager'):
             self = self.sudo()
         return super().write(vals)
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        companies = super().create(vals_list)
+        companies._hotel_fill_tz()
+        return companies
+
+    def _hotel_tz_name(self):
+        """The time zone of the hotel, whoever asks."""
+        return self.sudo().partner_id.tz or 'UTC'
+
+    def _hotel_money(self, amount):
+        """Amount as guests read it everywhere: $17.83, no space."""
+        return format_amount(self.env, amount, self.sudo().currency_id).replace('\N{NO-BREAK SPACE}', '')
+
+    def _hotel_today(self):
+        return fields.Date.context_today(self.with_context(tz=self._hotel_tz_name()))
+
+    def _hotel_clock(self, moment):
+        """A naive UTC moment as the hotel's clock shows it."""
+        return fields.Datetime.context_timestamp(self.with_context(tz=self._hotel_tz_name()), moment)
+
+    def _hotel_fill_tz(self):
+        """A hotel without a time zone gets the one of its country, else of who sets it up. One that has one keeps it."""
+        admin = self.env.ref('base.user_admin', raise_if_not_found=False)
+        for partner, company in ((company.sudo().partner_id, company) for company in self):
+            if not partner.tz:
+                zones = pytz.country_timezones.get(company.country_id.code or '', [])
+                partner.tz = (len(zones) == 1 and zones[0]) or self.env.user.tz or (admin and admin.sudo().tz) \
+                    or (zones[:1] or ['UTC'])[0]
+
+    @api.model
+    def _hotel_setup_tz(self):
+        self.sudo().search([])._hotel_fill_tz()
 
     @api.model
     def action_hotel_settings(self):

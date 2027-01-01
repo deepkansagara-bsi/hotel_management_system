@@ -2,8 +2,9 @@ import { _t } from "@web/core/l10n/translation";
 
 /**
  * "Ask the hotel" in the 3D tour (motion.js): what a visitor types or says becomes a walk, a look, a dish on the table or an
- * answer. Everything is matched with what is on the page and with the hotel's own answers (/your-stay): no outside service, and
- * nothing is ever made up. Names work in the language of the site, the words around them are English.
+ * answer. Places, rooms and dishes are matched here with what is on the page; questions about the hotel and the guest's own stay
+ * go to the server (/hotel/ask, hotel.assistant). No outside service, and nothing is ever made up. Names work in the language of
+ * the site, the words around them are English.
  */
 const PLAIN = /[\u0300-\u036f]/g;
 const FILLERS = new Set("a an the is are am was be do does did can could would will i im me my we us you your it its of to at on in for and or please show see want like need give have has there this that some any what which how when where who with take go let bring make tell about much many long one".split(" "));
@@ -44,35 +45,19 @@ export function readHotel(tour) {
         return price ? [{ ...places[i + 1], words: places[i + 1].words.filter((word) => !["room", "suite"].includes(word)), price: [...price.childNodes].map(({ textContent: part }) => part.trim()).join(" ").trim(), size: Number(card.dataset.size), sleeps: people.reduce((sum, n) => sum + Number(n), 0), url: card.querySelector(".hw-go").href }] : [];
     });
     const dishes = [...tour.querySelectorAll("[data-dish]")].map((button) => ({ button, name: button.dataset.dish, price: button.querySelector("b").textContent, stop: Number(button.closest(".hw-menu").dataset.stop), words: meaning(button.dataset.dish) }));
-    return { cards, places, rooms, dishes, answers: [], phone: document.querySelector("footer a[href^='tel:']") };
-}
-/** The questions and answers of the hotel, from the page that shows them. */
-export async function readAnswers() {
-    const page = new DOMParser().parseFromString(await (await fetch("/your-stay")).text(), "text/html");
-    return [...page.querySelectorAll(".hw-answers details")].map((item) => {
-        const link = item.querySelector("p a");
-        const more = link && { url: link.getAttribute("href"), label: link.textContent };
-        link?.remove();
-        const [question, answer] = [item.querySelector("summary"), item.querySelector("p")].map((el) => el.textContent.trim().replace(/\s+/g, " "));
-        return { question, answer, more, words: meaning(question), rest: meaning(answer) };
-    });
+    return { cards, places, rooms, dishes, phone: document.querySelector("footer a[href^='tel:']") };
 }
 const CALLED = { coke: "cola", coffee: "espresso", juice: "maid", soda: "fanta", spaghetti: "pasta", noodle: "pasta", mushroom: "funghi", sushi: "maki", vegan: "vegetarian", veggie: "vegetarian", veg: "vegetarian", fish: "salmon", hamburger: "burger", spritz: "aperol" };
-const MEANT = { open: "restaurant bar", hour: "restaurant bar", breakfast: "restaurant", arrive: "check in", late: "check", early: "check", refund: "cancel", airport: "hotel direction", reach: "direction", address: "direction", smoke: "rule", pet: "rule", dog: "rule", lost: "left", forgot: "left", key: "check" };
-function answer(asked, answers) {
-    const all = asked.flatMap((word) => [word, ...(MEANT[word]?.split(" ") || [])]);
-    const [best] = answers.map((item) => ({ item, score: asked.length && (hits(all, item.words) + hits(asked, item.rest) * 0.4) / Math.max(asked.length, 1.5) })).sort((a, b) => b.score - a.score);
-    return best?.score >= 0.5 ? best.item : null;
-}
-
 const VIEWS = [ // the word somebody says, the closer look of the tour
     [/\b(balcon\w*|terrace|sea ?view|view)\b/, "balcony"], [/\b(bath\w*|shower|tub)\b/, "bath"], [/\bmirror\b/, "mirror"], [/\b(bed|beds|sleep)\b/, "bed"], [/\b(sofa|lounge|work)\b/, "lounge"],
     [/\bpiano\b/, "piano"], [/\bpool\b/, "pool"], [/\bwait\w*\b/, "waiting"], [/\b(front desk|desk)\b/, "desk"], [/\btable\b/, "table"],
 ];
 
 /**
- * What to do about ``text``: { say, stop, view, dish, use, tool, sky, menu, close, more }. ``at``: the stop the visitor is at.
- * ``say`` is the answer in words, ``more`` a link { url, label }.
+ * What to do about ``text``: { say, stop, view, dish, use, tool, sky, menu, close, more, ask, unknown }. ``at``: the stop the
+ * visitor is at. ``say`` is the answer in words, ``more`` a link { url, label }. ``ask``: it is a question, so an answer of the
+ * server goes before this one; ``link``: only its booking link with the days and people said is taken over;
+ * ``unknown``: the page knows nothing to do.
  */
 export function understand(text, hotel, at) {
     const said = ` ${words(text).join(" ")} `;
@@ -82,9 +67,10 @@ export function understand(text, hotel, at) {
     const price = has(/\b(price|cost|much|rate|expensive)\b/);
     const question = text.includes("?") || has(/^ (when|how|what|can|is|are|do|does|who|why|until)\b/);
     const room = named(asked, hotel.rooms)[0];
-    const goTo = ({ stop, name }) => ({ stop, say: _t("%s. This way, please.", name) });
     const booking = (of) => ({ url: of?.url || "/book", label: of ? _t("Book the %s", of.name) : _t("Choose your dates") });
     const show = (of, say) => ({ stop: of.stop, say, more: booking(of) });
+    // somebody who wants to book: the server's link with the days and people said is taken over
+    const wish = has(/\b(book|reserve|reservation|available|availability)\b/) && !has(/\b(cancel|change|table)\b/) && { ask: true, link: true };
 
     if (has(/\b(leave|exit|quit|goodbye|bye|close)\b/) && !has(/\b(bar|restaurant|left)\b/)) {
         return { close: true };
@@ -119,6 +105,11 @@ export function understand(text, hotel, at) {
         return { stop: hotel.rooms.some(({ stop }) => stop === at) ? at : (room || hotel.rooms[0])?.stop, lights: !off, say: off ? _t("Lights out. Look at the window.") : _t("Lights on.") };
     }
 
+    // what the hotel books by the hour, its points, vouchers, groups and app: the server knows them
+    if (has(/\b(spa|massage|treatment|trip|excursion|taxi|cab|transfer|voucher|points?|wedding|group|app|iphone|android|offers?)\b/) || (has(/\btable\b/) && has(/\b(book|reserve|reservation|cancel|change|for|today|tonight|tomorrow)\b/))) {
+        return { ...otherwise(said, hotel, at, room, asked), ask: true };
+    }
+
     const ordered = asked.flatMap((word) => [word, CALLED[word] || word]); // everyday names of what is on the menu
     const dishes = named(ordered, hotel.dishes);
     const dish = dishes.find(({ stop }) => stop === at) || dishes[0];
@@ -135,7 +126,7 @@ export function understand(text, hotel, at) {
     const people = Number(said.match(/\b(\d+) (people|person|guest|adult|of us)/)?.[1] || said.match(/\bfor (\d)\b(?! night)/)?.[1] || (has(/\b(family|kid|child|children)\b/) && 4));
     if (rooms.length && !question && people > 1 && !room) {
         const fits = rooms.find(({ sleeps }) => sleeps >= people);
-        return fits ? show(fits, _t("%(room)s has space for %(people)s: %(price)s.", { room: fits.name, people, price: fits.price })) : { say: _t("For %s people, take two rooms side by side.", people), more: booking() };
+        return { ...(fits ? show(fits, _t("%(room)s has space for %(people)s: %(price)s.", { room: fits.name, people, price: fits.price })) : { say: _t("For %s people, take two rooms side by side.", people), more: booking() }), ...wish };
     }
     if (rooms.length && has(/\b(cheap\w*|lowest|budget|affordable)\b/)) {
         return show(rooms[0], _t("Our best price is the %(room)s: %(price)s.", { room: rooms[0].name, price: rooms[0].price })); // the cards are sorted by price
@@ -150,16 +141,21 @@ export function understand(text, hotel, at) {
     if (price && has(/\broom|night|stay\b/) && rooms.length) {
         return { say: rooms.map(({ name, price: cost }) => `${name}: ${cost.replace(/ .*/, "")}`).join(". ") + ". " + _t("A night, plus tax."), more: booking() };
     }
-    if (has(/\b(book|reserve|reservation|available|availability)\b/) && !has(/\b(cancel|change|table)\b/)) {
-        return { ...(room && { stop: room.stop }), say: _t("Choose your dates. You see the full price before you pay."), more: booking(room) };
+    if (wish) {
+        return { ...(room && { stop: room.stop }), say: _t("Choose your dates. You see the full price before you pay."), more: booking(room), ...wish };
     }
 
-    const known = answer(asked, hotel.answers);
-    const place = named(asked, hotel.places.filter(({ stop }) => !hotel.rooms.some((other) => other.stop === stop)))[0];
-    const answered = known && { say: known.answer, more: known.more };
-    if (answered && question && !has(/^ (where|can i see)\b/)) {
-        return answered;
-    }
+    const about = has(/\bmy\b/) || (question && !has(/^ (where|can i see)\b/));
+    const rest = otherwise(said, hotel, at, room, asked);
+    return about ? { ...rest, ask: true } : rest;
+}
+
+/** The place, the closer look or the menu that was asked for, when nothing above fits. */
+function otherwise(said, hotel, at, room, asked) {
+    const has = (pattern) => pattern.test(said);
+    const { rooms } = hotel;
+    const show = (of, say) => ({ stop: of.stop, say, more: { url: of.url, label: _t("Book the %s", of.name) } });
+    const place = named(asked, hotel.places.filter(({ stop }) => !rooms.some((other) => other.stop === stop)))[0];
     const [, view] = VIEWS.find(([pattern]) => has(pattern)) || [];
     if (view) {
         const offers = (stop) => hotel.cards[stop - 1]?.querySelector(`[data-view="${view}"]`);
@@ -175,16 +171,14 @@ export function understand(text, hotel, at) {
         return { stop: 4, menu: true, say: _t("What may I pour you?") };
     }
     if (room || place) {
-        return room ? show(room, _t("%(room)s: %(price)s.", { room: room.name, price: room.price })) : goTo(place);
+        return room ? show(room, _t("%(room)s: %(price)s.", { room: room.name, price: room.price })) : { stop: place.stop, say: _t("%s. This way, please.", place.name) };
     }
     if (has(/\b(room|upstairs|suite)\b/) && rooms.length) {
         return show(rooms[0], _t("%(room)s: %(price)s.", { room: rooms[0].name, price: rooms[0].price }));
     }
-    if (answered) {
-        return answered;
-    }
     const call = hotel.phone && { url: hotel.phone.href, label: _t("Call %s", hotel.phone.textContent.trim()) };
-    return { say: has(/\b(phone|call|contact|email|talk|speak|human)\b/) ? _t("The front desk is there day and night.") : _t("That I do not know. The front desk does."), more: call };
+    const human = has(/\b(phone|call|contact|email|talk|speak|human)\b/);
+    return { say: human ? _t("The front desk is there day and night.") : _t("That I do not know. The front desk does."), more: call, ask: true, unknown: !human };
 }
 
 /** Three things worth asking at this stop, under this sky. */

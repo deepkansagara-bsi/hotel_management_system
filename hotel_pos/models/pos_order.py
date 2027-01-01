@@ -39,6 +39,11 @@ class PosOrder(models.Model):
             if self.partner_id != booking.partner_id:
                 raise ValidationError(self.env._(
                     "A room charge must be billed to the booking guest, %(guest)s.", guest=booking.partner_id.name))
+            group = booking.sudo().group_id  # sudo: a waiter has no rights on groups
+            if self.to_invoice and group.billing == 'organiser':
+                raise ValidationError(self.env._(
+                    "The organiser of %(group)s pays for this room: charge it without an invoice.",
+                    group=group.name))
         return super().action_pos_order_paid()
 
     # ------------------------------------------------------------------
@@ -166,7 +171,7 @@ class PosOrder(models.Model):
             result.append({
                 'id': order.id,
                 'outlet': order.config_id.name,
-                'time': format_datetime(self.env, order.date_order, tz=order.user_id.tz, dt_format='HH:mm'),
+                'time': format_datetime(self.env, order.date_order, tz=order.company_id._hotel_tz_name(), dt_format='HH:mm'),
                 'items': [f"{line.qty:g} × {line.product_id.name}" for line in order.lines],
                 'total': hotel_money(self.env, order.amount_total, order.currency_id),
                 'status': status,

@@ -21,7 +21,14 @@ class HotelPortal(CustomerPortal):
     def _prepare_home_portal_values(self, counters):
         values = super()._prepare_home_portal_values(counters)
         if 'hotel_booking_count' in counters:
-            values['hotel_booking_count'] = request.env['hotel.booking'].search_count([('state', '!=', 'draft')])
+            values['hotel_booking_count'] = request.env['hotel.booking'].search_count(
+                [('state', '!=', 'draft'), '|', ('group_id', '=', False), ('group_guest_name', '!=', False)])
+        if 'hotel_group_count' in counters:
+            values['hotel_group_count'] = request.env['hotel.group'].sudo().search_count(
+                [('partner_id', '=', request.env.user.partner_id.id)])
+        if 'hotel_reservation_count' in counters:
+            values['hotel_reservation_count'] = len(request.env.user.partner_id._hotel_reservations().filtered(
+                lambda reservation: reservation.state == 'confirmed'))
         return values
 
     def _hotel_booking(self, booking_id, access_token):
@@ -34,7 +41,9 @@ class HotelPortal(CustomerPortal):
     def my_bookings(self, **kwargs):
         bookings = request.env['hotel.booking'].search([
             ('partner_id', 'child_of', request.env.user.partner_id.commercial_partner_id.id)]).sudo()
-        bookings = bookings.filtered(lambda booking: booking.folio_id or booking.state == 'draft')
+        # rooms of a group without a guest of their own are on the organiser's group page
+        bookings = bookings.filtered(lambda booking: (booking.group_guest_name or not booking.group_id)
+                                     and (booking.folio_id or booking.state == 'draft' and not booking.group_id))
         upcoming = bookings.filtered(lambda booking: booking.state in ('draft', 'confirmed', 'checked_in')).sorted('check_in')
         return request.render('hotel_website.my_bookings', hotel_values(
             upcoming=upcoming, past=bookings - upcoming, page_name='hotel_bookings'))

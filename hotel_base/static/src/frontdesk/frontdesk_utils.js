@@ -91,6 +91,9 @@ export function deskSteps({ orm, action, dialog: dialogs, notification }, reload
         request: (booking) => dialogs.add(NewRequestDialog, { roomId: booking.lines[0].room_id }, { onClose: reload }),
         editGuest: (booking) => action.doAction("hotel_base.action_hotel_guest_id", { props: { resId: booking.partner_id }, onClose: reload }),
         walkIn: (room) => action.doAction("hotel_base.action_hotel_walkin", { additionalContext: { room_id: room?.id } }),
+        /** The cash of the desk: the open shift, or the count that opens one. */
+        shift: (shift) =>
+            shift ? openRecord(action, "hotel.shift", shift.id) : dialog("hotel_base.action_hotel_shift_wizard", { default_step: "open" }),
         openBooking: (booking) => openRecord(action, "hotel.booking", booking.id),
         openRoom: (room) => openRecord(action, "hotel.room", room.id),
         openList: (name, resModel, ids) =>

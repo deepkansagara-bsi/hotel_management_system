@@ -1,0 +1,33 @@
+// Tables, spa, trips and cars (experience_templates.xml)
+.hw-places {
+    display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fill, minmax(#{"min(100%, 20rem)"}, 1fr));
+    a.hw-places__card:not(.btn) { color: var(--hw-ink); }  // the whole card is a link: its text is text
+    &__card { display: flex; flex-direction: column; overflow: hidden; background: var(--hw-paper); border: 1px solid var(--hw-line); border-radius: 1.75rem; box-shadow: var(--hw-shade); text-decoration: none;
+        .hw-photo { width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; }
+        &:hover { strong { text-decoration: underline; } }
+        &:focus-visible { outline: 3px solid var(--hw-accent); outline-offset: 3px; }
+        h2, h3 { font-size: 1.5rem; margin: 0; }
+    }
+    &__body { display: flex; flex: 1; flex-direction: column; gap: .5rem; padding: 1.25rem 1.5rem 1.5rem; strong { margin-top: auto; color: var(--hw-accent); } }
+    &__facts { font-weight: 600; }
+    &--four { grid-template-columns: repeat(auto-fit, minmax(#{"min(100%, 16rem)"}, 1fr)); }
+    &--two { @include media-breakpoint-up(md) { grid-template-columns: 1fr 1fr; } }
+    &__choose { display: grid; gap: 0 1.25rem; align-items: end; margin-bottom: 1rem; @include media-breakpoint-up(md) { grid-template-columns: 1fr 9rem auto; }
+        > .btn { min-height: 54px; margin-bottom: 1.25rem; }
+    }
+    &__confirm { margin-top: 2rem; padding-top: 1.75rem; border-top: 1px solid var(--hw-line); scroll-margin-top: 7rem; }
+    &__list { list-style: none; margin: 0; padding: 0;
+        > li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem 1.5rem; padding-block: 1rem; scroll-margin-top: 7rem; }
+        > li + li { border-top: 1px solid var(--hw-line); }
+        > li > div:first-child { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+    }
+    &__do { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; form { margin: 0; } }
+}
+.hw-places__day.h4 { font-size: 1.35rem; }
+.hw-times { display: flex; flex-wrap: wrap; gap: .6rem; list-style: none; padding: 0; margin: 1rem 0 0;
+    a { display: grid; place-items: center; min-width: 5.5rem; min-height: 48px; border: 1px solid var(--hw-line); border-radius: 10rem; color: var(--hw-ink); font-weight: 600; text-decoration: none;
+        &:hover { border-color: var(--hw-accent); color: var(--hw-ink); }
+        &:focus-visible { outline: 3px solid var(--hw-accent); outline-offset: 2px; }
+        &[aria-current] { background: var(--hw-accent); border-color: var(--hw-accent); color: var(--hw-paper); }
+    }
+}

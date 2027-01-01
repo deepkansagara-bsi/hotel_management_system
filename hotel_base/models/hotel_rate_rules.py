@@ -4,6 +4,8 @@ from odoo import api, fields, models
 from odoo.exceptions import ValidationError
 from odoo.tools import format_date
 
+from .hotel_frontdesk import one_hotel
+
 GUEST_DATE = 'EEE d MMM y'  # how guests see a date: Sun 10 Jan 2027
 STEP_KINDS = [('occupancy', 'Occupancy'), ('last_minute', 'Last minute'), ('early_bird', 'Early booking')]
 
@@ -95,6 +97,7 @@ class HotelStayRule(models.Model):
     # Rate calendar (client action hotel_rate_calendar)
     # ------------------------------------------------------------------
     @api.model
+    @one_hotel
     def get_rate_calendar(self, start_date, days=14, pricelist_id=False):
         """Per room type and night: the price of a one-night stay arriving that night, how full it is and its rules."""
         start = fields.Date.to_date(start_date)
@@ -127,7 +130,7 @@ class HotelStayRule(models.Model):
         return {
             'dates': [fields.Date.to_string(day) for day in dates],
             'house': [round(house[day]) for day in dates],
-            'today': fields.Date.to_string(fields.Date.context_today(self)),
+            'today': fields.Date.to_string(self.env.company._hotel_today()),
             'pricelists': [{'id': plan.id, 'name': plan.name} for plan in pricelists],
             'pricelist_id': pricelist.id,
             'steps': [{'id': step.id, 'name': step.display_name, 'kind': step.kind}

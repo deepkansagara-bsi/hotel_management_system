@@ -40,6 +40,11 @@
         <field name="model_id" ref="model_hotel_floor"/>
         <field name="domain_force">[('company_id', 'in', company_ids)]</field>
     </record>
+    <record id="hotel_offer_company_rule" model="ir.rule">
+        <field name="name">Hotel offer: multi-company</field>
+        <field name="model_id" ref="model_hotel_offer"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
     <record id="hotel_room_company_rule" model="ir.rule">
         <field name="name">Hotel room: multi-company</field>
         <field name="model_id" ref="model_hotel_room"/>
@@ -109,5 +114,42 @@
         <field name="name">Lost and found: multi-company</field>
         <field name="model_id" ref="model_hotel_lost_item"/>
         <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="hotel_question_company_rule" model="ir.rule">
+        <field name="name">Question to the hotel: multi-company</field>
+        <field name="model_id" ref="model_hotel_question"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="hotel_group_company_rule" model="ir.rule">
+        <field name="name">Group booking: multi-company</field>
+        <field name="model_id" ref="model_hotel_group"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="hotel_activity_company_rule" model="ir.rule">
+        <field name="name">Bookable activity: multi-company</field>
+        <field name="model_id" ref="model_hotel_activity"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="hotel_reservation_company_rule" model="ir.rule">
+        <field name="name">Table, spa and transport booking: multi-company</field>
+        <field name="model_id" ref="model_hotel_reservation"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="hotel_shift_company_rule" model="ir.rule">
+        <field name="name">Cashier shift: multi-company</field>
+        <field name="model_id" ref="model_hotel_shift"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="hotel_shift_receptionist_rule" model="ir.rule">
+        <field name="name">Cashier shift: receptionists see the open one and their own</field>
+        <field name="model_id" ref="model_hotel_shift"/>
+        <field name="groups" eval="[Command.link(ref('group_hotel_receptionist'))]"/>
+        <field name="domain_force">['|', '|', ('state', '=', 'open'), ('user_id', '=', user.id), ('closed_by', '=', user.id)]</field>
+    </record>
+    <record id="hotel_shift_manager_rule" model="ir.rule">
+        <field name="name">Cashier shift: managers see all</field>
+        <field name="model_id" ref="model_hotel_shift"/>
+        <field name="groups" eval="[Command.link(ref('group_hotel_manager'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
     </record>
 </odoo>

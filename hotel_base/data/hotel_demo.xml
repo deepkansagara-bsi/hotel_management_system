@@ -212,18 +212,6 @@
         <field name="hotel_icon">fa-car</field>
         <field name="list_price">40</field>
     </record>
-    <record id="request_type_airport_car" model="hotel.request.type">
-        <field name="name">Hotel car to the airport</field>
-        <field name="description">Our own driver, with your luggage</field>
-        <field name="icon">fa-plane</field>
-        <field name="sequence">65</field>
-        <field name="team">front_desk</field>
-        <field name="target_minutes">30</field>
-        <field name="ask_time" eval="True"/>
-        <field name="ask_note" eval="True"/>
-        <field name="note_hint">Which flight, and how many are you?</field>
-        <field name="product_id" ref="product_airport_pickup"/>
-    </record>
     <record id="product_early_checkin" model="product.product">
         <field name="name">Early Check-in</field>
         <field name="type">service</field>

@@ -92,6 +92,7 @@ $pk-ease: cubic-bezier(.22, .8, .2, 1);
         &.is-hover, &:focus-visible { background: color-mix(in srgb, var(--hw-accent) 16%, transparent); border-color: var(--hw-accent); transform: translateX(4px); }
         &.is-open { background: color-mix(in srgb, var(--hw-accent) 16%, transparent); border-color: var(--hw-accent); box-shadow: inset 3px 0 0 var(--hw-accent); }
         &.is-dim { opacity: .45; }
+        @include media-breakpoint-down(sm) { grid-template-columns: 1fr auto; row-gap: .35rem; .hw-pick__floor-main { grid-column: 1 / -1; } }
     }
     &__floor.is-public { padding: .55rem 1rem; color: var(--hw-muted); display: flex; }
     &__floor-main { display: grid; min-width: 0; strong { font-weight: 600; } small { color: var(--hw-muted); line-height: 1.35; } }

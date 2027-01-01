@@ -5,4 +5,7 @@ from . import hotel_booking
 from . import maintenance_request
 from . import res_users
 from . import hotel_room_sale
+from . import hotel_stock
+from . import hotel_room_supply
 from . import hotel_request
+from . import hotel_assistant

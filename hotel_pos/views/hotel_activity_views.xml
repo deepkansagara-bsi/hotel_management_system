@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="hotel_activity_view_form_inherit_hotel_pos" model="ir.ui.view">
+        <field name="name">hotel.activity.form.hotel.pos</field>
+        <field name="model">hotel.activity</field>
+        <field name="inherit_id" ref="hotel_base.hotel_activity_view_form"/>
+        <field name="arch" type="xml">
+            <field name="max_people" position="after">
+                <field name="floor_ids" widget="many2many_tags" invisible="kind != 'table'" options="{'no_create': True}"
+                       groups="point_of_sale.group_pos_user"/> <!-- only who knows the tills sees their floors -->
+            </field>
+        </field>
+    </record>
+</odoo>

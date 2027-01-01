@@ -162,7 +162,7 @@ class HotelRoomType(models.Model):
                 total += extra_hours * price(extra_hour, start)
             return {'total': total, 'nights': [(start.date(), total)]}
         days = [start.date() + timedelta(days=offset) for offset in range((end.date() - start.date()).days)]
-        lead_days = (fields.Datetime.context_timestamp(self, start).date() - fields.Date.context_today(self)).days
+        lead_days = (self.env.company._hotel_clock(start).date() - self.env.company._hotel_today()).days
         occupancy = {}
 
         def booked(room_type, day):

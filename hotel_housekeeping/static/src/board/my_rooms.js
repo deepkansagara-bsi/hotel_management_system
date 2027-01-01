@@ -9,8 +9,10 @@ import { TeamRequests } from "@hotel_base/requests/team_requests";
 import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 import { useHotelLive } from "@hotel_base/live/hotel_live";
 import { FoundSheet, ROOM_SALE_KINDS, RoomSaleSheet, shrinkPhoto } from "./room_sheets";
+import { LINEN_STEPS, LinenSheet, RefillSheet } from "./stock_sheets";
 
 const TASK_MODEL = "hotel.housekeeping.task";
+const SUPPLY_MODEL = "hotel.room.supply";
 const CHECKLIST_MODEL = "hotel.housekeeping.checklist.item";
 const REFRESH_MS = 60000;
 const RETRY_MS = 8000;
@@ -25,13 +27,16 @@ const ISSUE_PRESETS = [
     _t("Not working"), _t("Leak or damp"), _t("Broken or damaged"), _t("Stain or smell"), _t("Missing item"),
 ];
 
+/** One tap, sent twice by a phone with a weak signal, counts once; Undo names it. */
+const newToken = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
 /**
  * "My rooms today": the housekeeper's home screen, made for a phone. Every change is applied on the screen at once and
  * sent through a queue that waits and retries while the connection is down, so nothing is lost in a dead corridor.
  */
 export class MyRooms extends Component {
     static template = "hotel_housekeeping.MyRooms";
-    static components = { FoundSheet, RoomSaleSheet, TeamRequests };
+    static components = { FoundSheet, LinenSheet, RefillSheet, RoomSaleSheet, TeamRequests };
     static props = ["*"];
 
     setup() {
@@ -42,7 +47,7 @@ export class MyRooms extends Component {
         this.presets = ISSUE_PRESETS;
         this.queue = [];
         this.state = useState({
-            data: { name: "", open: [], finished: [], inspect: [], is_supervisor: false, today: "", catalog: {}, currency_id: 0 },
+            data: { name: "", open: [], finished: [], inspect: [], is_supervisor: false, today: "", catalog: {}, currency_id: 0, stock: { floors: [], take: [], linen: [] } },
             tab: "mine",
             expanded: {},
             pending: 0,
@@ -51,6 +56,7 @@ export class MyRooms extends Component {
             issue: null,
             sale: null, // { card, kind }
             found: null, // { card }, card false for a find outside the rooms
+            stockSheet: "", // "refill" or "linen"
             receipt: null, // what was just sent, with Undo
         });
         useHotkey("escape", () => this.closeIssue());
@@ -238,19 +244,59 @@ export class MyRooms extends Component {
     // ------------------------------------------------------------------
     sendSale(items, total) {
         const { card, kind } = this.state.sale;
-        const token = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+        const token = newToken();
         this.state.sale = null;
         const label = _t("%(kind)s of room %(room)s", { kind: ROOM_SALE_KINDS[kind].title, room: card.room });
         this.send(label, TASK_MODEL, "action_room_sale", [[card.id], items, token]);
         const text = card.in_house ? _t("%(label)s added: %(total)s", { label, total })
             : _t("%(label)s noted, %(total)s: not on a bill, the front desk is told.", { label, total });
-        this.showReceipt({ text, card, token });
+        this.showReceipt({ text, undo: [_t("Undo in room %s", card.room), TASK_MODEL, "action_room_sale_undo", [[card.id], token]] });
     }
 
-    undoSale() {
-        const { card, token } = this.state.receipt;
+    /** Take back what the receipt on screen says. */
+    undo() {
+        const { undo } = this.state.receipt;
         this.state.receipt = null;
-        this.send(_t("Undo in room %s", card.room), TASK_MODEL, "action_room_sale_undo", [[card.id], token]);
+        this.send(...undo);
+    }
+
+    // ------------------------------------------------------------------
+    // Minibar refills and linen
+    // ------------------------------------------------------------------
+    get refillRooms() {
+        return this.state.data.stock.floors.reduce((sum, floor) => sum + floor.rooms.length, 0);
+    }
+
+    get linenAway() {
+        return this.state.data.stock.linen.reduce((sum, item) => sum + item.laundry, 0);
+    }
+
+    refilled(rooms) {
+        const stock = this.state.data.stock;
+        for (const floor of stock.floors) {
+            floor.rooms = floor.rooms.filter((room) => !rooms.includes(room));
+        }
+        stock.floors = stock.floors.filter((floor) => floor.rooms.length);
+        for (const item of rooms.flatMap((room) => room.items)) {
+            const total = stock.take.find((entry) => entry.name === item.name);
+            total.quantity -= item.quantity;
+        }
+        stock.take = stock.take.filter((entry) => entry.quantity > 0);
+        const names = rooms.map((room) => room.name).join(", ");
+        const token = newToken();
+        this.send(_t("Refill of room %s", names), SUPPLY_MODEL, "action_hotel_refilled", [rooms.flatMap((room) => room.sale_ids), token]);
+        this.showReceipt({
+            text: _t("Room %s refilled.", names),
+            undo: [_t("Undo of the refill of room %s", names), SUPPLY_MODEL, "action_hotel_refill_undo", [token]],
+        });
+    }
+
+    sendLinen(step, items) {
+        const token = newToken();
+        this.state.stockSheet = "";
+        this.send(LINEN_STEPS[step].title, SUPPLY_MODEL, "action_hotel_linen", [step, items, token]);
+        const pieces = items.reduce((sum, [, quantity]) => sum + quantity, 0);
+        this.showReceipt({ text: _t("%(step)s: %(pieces)s piece(s) noted.", { step: LINEN_STEPS[step].title, pieces }) });
     }
 
     saveFind(values) {

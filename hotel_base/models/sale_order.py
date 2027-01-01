@@ -19,6 +19,7 @@ class SaleOrder(models.Model):
             partner = self.env['res.partner'].browse(partner_id)
             vals.update(
                 partner_id=partner.id,
+                partner_shipping_id=partner.id,  # one invoice over several folios: the same on each
                 fiscal_position_id=self.env['account.fiscal.position']._get_fiscal_position(partner).id,
             )
         return vals

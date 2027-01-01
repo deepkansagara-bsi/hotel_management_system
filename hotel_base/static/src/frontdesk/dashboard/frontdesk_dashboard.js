@@ -26,6 +26,7 @@ export class FrontDeskDashboard extends Component {
         this.orm = useService("orm");
         this.action = useService("action");
         this.command = useService("command");
+        this.ask = useService("hotel_ask");
         this.main = useRef("main");
         this.desk = useDesk(() => this.load());
         this.state = useState({
@@ -185,7 +186,7 @@ export class FrontDeskDashboard extends Component {
             this.showBooking(booking);
         } else if (item.res_model === "hotel.room") {
             this.openRoom(item.room_id);
-        } else {
+        } else if (item.res_model) {
             this.desk.openItem(item);
         }
     }

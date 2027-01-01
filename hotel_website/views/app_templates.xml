@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- The website as an app on the guest's phone (controllers/app.py, static/src/js/app.js) -->
+    <template id="app_layout" inherit_id="website.layout" name="Hotel: guest app">
+        <xpath expr="//head" position="inside">
+            <link rel="manifest" href="/app/manifest.webmanifest"/>
+            <link rel="apple-touch-icon" sizes="192x192" href="/hotel_base/static/img/app-icon-192.png"/>
+            <meta name="theme-color" content="#0e1440"/>
+            <meta name="apple-mobile-web-app-capable" content="yes"/>
+            <meta name="apple-mobile-web-app-title" t-att-content="res_company.name"/>
+        </xpath>
+        <!-- Who the phone is: the app forgets what it saved when this is nobody, or somebody else -->
+        <xpath expr="//div[@id='wrapwrap']" position="attributes">
+            <attribute name="t-att-data-hotel-guest">'' if request.env.user._is_public() else request.env.uid</attribute>
+        </xpath>
+    </template>
+
+    <!-- "Add to phone" and messages; each part shows only where the phone can do it (app.js). On the app and the stay page -->
+    <template id="app_card">
+        <div class="hw-app-card">
+            <div class="hw-app-add" hidden="hidden">
+                <p><strong>Keep <t t-out="hotel_company.name"/> on your phone</strong></p>
+                <p class="hw-app-add__prompt" hidden="hidden">Your room, Wi-Fi and requests, one tap from your home screen.</p>
+                <ol class="hw-app-add__ios" hidden="hidden">
+                    <li>Tap the Share button <i class="fa fa-share-square-o" aria-hidden="true"/> of Safari.</li>
+                    <li>Choose "Add to Home Screen".</li>
+                </ol>
+                <div class="hw-actions">
+                    <button type="button" class="btn btn-outline-primary hw-app-add__go" hidden="hidden">Add to phone</button>
+                    <button type="button" class="hw-link hw-app-add__no">No, thank you</button>
+                </div>
+            </div>
+            <div t-if="not request.env.user._is_public()" class="hw-app-msg" hidden="hidden">
+                <p class="hw-app-msg__off">Get a message when your room is ready, a request is on its way, a reservation changes and your bill is ready.</p>
+                <p class="hw-app-msg__on" hidden="hidden"><i class="fa fa-check" aria-hidden="true"/> Messages are on for this phone.</p>
+                <p class="hw-app-msg__says" role="status"/>
+                <div class="hw-actions">
+                    <button type="button" class="btn btn-outline-primary hw-app-msg__off hw-app-msg__yes">Send me messages</button>
+                    <button type="button" class="hw-link hw-app-msg__on hw-app-msg__stop" hidden="hidden">Turn messages off</button>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <template id="app_page" name="Hotel: guest app front page">
+        <t t-call="website.layout">
+            <t t-set="additional_title" t-translation="off"><t t-out="company.name"/></t>
+            <t t-set="website_meta_description">Your stay at <t t-out="company.name"/> on your phone: room, Wi-Fi, requests and bill. Add it from your browser, no app store.</t>
+            <div id="wrap" class="hw hw--book hw-app" t-att-data-hotel-save="guest and booking._hotel_app_saved(request.env.user.partner_id) or 'null'">
+                <div class="hw-wrap hw-wrap--narrow">
+                    <t t-if="not guest">
+                        <header class="hw-page-head">
+                            <h1>Welcome to <t t-out="company.name"/></h1>
+                            <p>Your stay on your phone: room, Wi-Fi, requests and bill.</p>
+                        </header>
+                        <div class="hw-actions">
+                            <a class="btn btn-primary hw-go" href="/web/login?redirect=/app">Log in</a>
+                            <a class="btn btn-outline-primary" href="/book">Book a room</a>
+                        </div>
+                    </t>
+                    <t t-elif="booking">
+                        <header class="hw-app__head">
+                            <span class="hw-app__lantern" aria-hidden="true" t-out="lantern_svg"/>
+                            <div>
+                                <p class="hw-muted"><t t-out="company.name"/></p>
+                                <h1>Hello, <t t-out="first_name"/></h1>
+                            </div>
+                        </header>
+                        <section class="hw-panel hw-app__now" aria-label="Your stay">
+                            <p class="hw-app__days" t-out="now['days']"/>
+                            <p t-if="now['room']" class="hw-app__room">Room <strong class="hw-num" t-out="now['room']"/></p>
+                            <p class="hw-app__step" t-out="now['step']"/>
+                        </section>
+                    </t>
+                    <t t-else="">
+                        <header class="hw-page-head">
+                            <h1>Hello, <t t-out="first_name"/></h1>
+                            <p>You have no stay ahead. Book a room and it shows here.</p>
+                        </header>
+                        <div class="hw-actions">
+                            <a class="btn btn-primary hw-go" href="/book">Book a room</a>
+                            <a class="btn btn-outline-primary" href="/my/bookings">My bookings</a>
+                        </div>
+                    </t>
+                    <ul t-if="tiles" class="hw-app__tiles">
+                        <li t-foreach="tiles" t-as="tile">
+                            <a t-att-href="tile['url']" t-att-data-tile="tile['key']"><i t-attf-class="fa {{tile['icon']}}" aria-hidden="true"/><span t-out="tile['label']"/></a>
+                        </li>
+                    </ul>
+                    <t t-call="hotel_website.app_card"/>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    <!-- The one page the phone keeps for when there is no internet: nothing private in it, offline.js fills it from the phone -->
+    <template id="app_offline">&lt;!DOCTYPE html&gt;
+        <html t-att-lang="html_lang">
+            <head>
+                <meta charset="utf-8"/>
+                <meta name="viewport" content="width=device-width, initial-scale=1"/>
+                <meta name="theme-color" content="#0e1440"/>
+                <title>No internet - <t t-out="company.name"/></title>
+                <style t-out="style"/>
+            </head>
+            <body>
+                <main>
+                    <h1>No internet just now</h1>
+                    <p><t t-out="company.name"/><t t-if="company.phone">, <t t-out="company.phone"/></t></p>
+                    <section hidden="hidden">
+                        <dl/>
+                        <p>Saved on this phone on <span data-saved-at=""/>. It may have changed since.</p>
+                    </section>
+                    <a hidden="hidden">Call the desk:&#160;<span/></a>
+                    <button type="button">Try again</button>
+                </main>
+                <script t-out="script"/>
+            </body>
+        </html>
+    </template>
+</odoo>

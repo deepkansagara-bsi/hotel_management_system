@@ -1,0 +1,25 @@
+// The guest app (app_templates.xml): /app, made for the thumb, and the card for "Add to phone" and messages
+.hw-app {
+    &__head { display: flex; align-items: center; gap: 1.25rem; margin-bottom: 1.5rem; h1 { margin: 0; font-size: clamp(2rem, 8vw, 3rem); } p { margin: 0 0 .25rem; } }
+    &__lantern svg { display: block; width: 4.5rem; height: auto; overflow: visible; }
+    &__now p { margin: 0; }
+    &__days { color: var(--hw-accent); font-weight: 600; }
+    &__room { font-size: 1.35rem; strong { font: 600 2.6rem/1.2 'Space Grotesk', sans-serif; margin-left: .5rem; overflow-wrap: anywhere; } }
+    &__step { font-size: 1.15rem; margin-top: .5rem !important; }
+    &__tiles {
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .75rem; list-style: none; padding: 0; margin: 1.5rem 0 0;
+        a { display: flex; flex-direction: column; justify-content: space-between; gap: 1rem; height: 100%; min-height: 7rem; padding: 1.1rem; border-radius: 1.25rem; background: var(--hw-raised); border: 1px solid var(--hw-line); box-shadow: var(--hw-shade), var(--hw-rim); font-weight: 600; text-decoration: none; transition: transform .3s, border-color .3s; &:hover { border-color: var(--hw-accent); } &:active { transform: scale(.97); } }
+        a span { color: var(--hw-ink); }
+        i { font-size: 1.6rem; color: var(--hw-accent); }
+    }
+}
+.hw-app-card {
+    > div { margin-top: 1.5rem; padding: 1.25rem; border: 1px solid var(--hw-line); border-radius: 1.25rem; background: var(--hw-tint); }
+    > div[hidden] { display: none; }
+    p { margin: 0 0 .5rem; &:empty { display: none; } }
+    ol { margin: 0; padding-left: 1.25rem; }
+    .hw-actions { margin-top: .75rem; }
+    .btn[hidden], .hw-link[hidden], p[hidden] { display: none; }
+}
+.hw-comp__thread > .hw-app-card { margin-bottom: 2.5rem; padding-left: 2.25rem; max-width: 46rem; &:not(:has(> div:not([hidden]))) { display: none; } }
+@media (prefers-reduced-motion: reduce) { .hw-app__tiles a { transition: none; } }

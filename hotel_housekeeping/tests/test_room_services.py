@@ -49,7 +49,7 @@ class TestRoomServices(TransactionCase):
     def test_guest_left_is_kept_for_the_desk(self):
         self.booking._hotel_register_payment(
             self.booking.amount_to_pay, self.env['account.journal'].search(
-                [('type', '=', 'cash'), ('company_id', '=', self.booking.company_id.id)], limit=1))
+                [('type', '=', 'bank'), ('company_id', '=', self.booking.company_id.id)], limit=1))
         self.booking.action_check_out()
         checkout = self.env['hotel.housekeeping.task'].search(
             [('room_id', '=', self.room.id), ('task_type', '=', 'checkout')])

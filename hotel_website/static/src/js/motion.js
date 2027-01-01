@@ -2,7 +2,8 @@ import { Interaction } from "@web/public/interaction";
 import { _t } from "@web/core/l10n/translation";
 import { browser } from "@web/core/browser/browser";
 import { registry } from "@web/core/registry";
-import { ideas, readAnswers, readHotel, understand } from "./concierge";
+import { rpc } from "@web/core/network/rpc";
+import { ideas, readHotel, understand } from "./concierge";
 
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const clamp = (value, low = 0, high = 1) => Math.min(Math.max(value, low), high);
@@ -79,7 +80,7 @@ export class HotelTour extends Interaction {
         ".hw-tour__ask": { "t-att-aria-expanded": () => String(this.isAsking), "t-on-click": () => this.openAsk(!this.isAsking) },
         ".hw-ask form": { "t-on-submit.prevent": () => this.ask(this.wish.value) },
         ".hw-ask__voice": { "t-att-hidden": () => !Listener, "t-att-aria-pressed": () => String(Boolean(this.ear)), "t-on-click": this.listen },
-        ".hw-ask__answer": { "t-att-hidden": () => !this.reply },
+        ".hw-ask__answer": { "t-att-hidden": () => !this.reply, "t-att-class": () => ({ "is-looking": Boolean(this.reply?.looking) }) },
         ".hw-ask__answer p": { "t-out": () => this.reply?.say || "" },
         ".hw-ask__answer a": { "t-att-hidden": () => !this.reply?.more, "t-att-href": () => this.reply?.more?.url || "#", "t-out": () => this.reply?.more?.label || "" },
         ".hw-ask__ideas button": { "t-out": (el) => ideas(this.hotel, this.state.stop, document.documentElement.dataset.sky)[[...el.parentElement.children].indexOf(el)] || "", "t-on-click": (ev) => this.ask(ev.currentTarget.textContent) },
@@ -199,7 +200,6 @@ export class HotelTour extends Interaction {
                 return;
             }
             this.tour = tour;
-            this.learn();
             if (browser.localStorage.getItem("hotel_sound") && navigator.userActivation?.hasBeenActive !== false) {
                 tour.sound.toggle(true); // browsers allow it only after a click, which opened the tour
             }
@@ -351,21 +351,24 @@ export class HotelTour extends Interaction {
             this.hush();
         }
     }
-    /** The hotel's own answers, fetched once. */
-    learn() {
-        return (this.answers ??= readAnswers().catch(() => {
-            this.answers = null; // tried again with the next question
-            return [];
-        }));
-    }
     /** Answers in words (aloud as well when it was asked ``aloud``) and does what was asked, once the visitor is there. */
     async ask(text, aloud = false) {
         if (!text.trim()) {
             return;
         }
         this.hush();
-        this.hotel.answers = await this.waitFor(this.learn());
-        const todo = understand(text, this.hotel, this.state.stop);
+        let todo = understand(text, this.hotel, this.state.stop);
+        if (todo.ask) {
+            // the hotel's answers and the guest's own stay live on the server
+            this.reply = { say: _t("Looking it up…"), looking: true };
+            this.updateContent();
+            const told = await this.waitFor(rpc("/hotel/ask", { text, quiet: !todo.unknown }).catch(() => null));
+            if (told?.known && !todo.link) {
+                todo = { say: told.text, more: told.more };
+            } else if (told?.more?.url?.startsWith("/book?")) {
+                todo.more = told.more;
+            }
+        }
         if (todo.close) {
             this.close();
             return;

@@ -20,11 +20,39 @@
         </li>
     </template>
     <template id="header_sky" inherit_id="portal.placeholder_user_sign_in" priority="8" name="Hotel: day and night switch">
-        <xpath expr="." position="inside"><t t-if="not is_mobile" t-call="hotel_website.sky_switch"/></xpath>
+        <xpath expr="." position="inside"><t t-if="not is_mobile"><t t-call="hotel_website.ask_button"/><t t-call="hotel_website.sky_switch"/></t></xpath>
     </template>
     <template id="header_sky_mobile" inherit_id="website.template_header_mobile" name="Hotel: day and night switch on phones">
-        <xpath expr="//ul[hasclass('o_header_mobile_buttons_wrap')]" position="inside"><t t-call="hotel_website.sky_switch"/></xpath>
+        <xpath expr="//ul[hasclass('o_header_mobile_buttons_wrap')]" position="inside"><t t-call="hotel_website.ask_button"/><t t-call="hotel_website.sky_switch"/></xpath>
     </template>
+    <!-- "Ask the hotel" on every page: the button in the header and the box it opens (helper.js; the 3D tour has its own) -->
+    <template id="ask_button">
+        <li class="hw-helper-open o_not_editable">
+            <button type="button" aria-haspopup="dialog" title="Ask the hotel" aria-label="Ask the hotel"><i class="hw-orb" aria-hidden="true"/></button>
+        </li>
+    </template>
+    <template id="helper" inherit_id="website.layout" name="Hotel: ask the hotel">
+        <xpath expr="//div[@id='wrapwrap']" position="inside">
+            <dialog class="hw-helper o_not_editable" aria-labelledby="hw-helper-title">
+                <!-- The padding is on this inner box: a press on it is not a press beside the dialog, which closes it -->
+                <div class="hw-helper__box">
+                    <header><h2 id="hw-helper-title">Ask the hotel</h2><button type="button" class="hw-helper__close" aria-label="Close">&#215;</button></header>
+                    <form>
+                        <i class="hw-orb" aria-hidden="true"/>
+                        <input type="text" name="wish" maxlength="200" autocomplete="off" enterkeyhint="go" autofocus="autofocus" placeholder="Your question" aria-label="Your question about the hotel or your stay"/>
+                        <button type="submit" aria-label="Ask">&#8594;</button>
+                    </form>
+                    <div role="status"><div class="hw-helper__answer"><strong/><p/><a href="#"/></div></div>
+                    <div class="hw-helper__ideas" role="group" aria-label="For example">
+                        <button type="button">When can I check in?</button><button type="button">How much is a room?</button>
+                        <button type="button">How do I get to the hotel?</button><button type="button">What is my room number?</button>
+                    </div>
+                    <p class="hw-helper__limits">English, one question at a time.</p>
+                </div>
+            </dialog>
+        </xpath>
+    </template>
+
     <!-- By day the header is light and shows the company logo, the one made for white paper -->
     <template id="header_logo" inherit_id="website.option_header_brand_logo" name="Hotel: logo by day">
         <xpath expr="//a[@data-name='Navbar Logo']" position="inside"><img class="hw-logo-day" t-attf-src="/logo.png?company={{website.company_id.id}}" t-att-alt="website.name" loading="lazy"/></xpath>
@@ -76,6 +104,7 @@
                                 <li>Check-out until <t t-out="res_company.hotel_checkout_time" t-options="{'widget': 'float_time'}"/></li>
                                 <li><a href="/my-booking">Find my booking</a></li>
                                 <li><a href="/your-stay">What your phone can do</a></li>
+                                <li><a href="/app">The app on your phone</a></li>
                                 <li><a href="/your-stay#answers">Good to know</a></li>
                             </ul>
                         </div>
@@ -85,7 +114,11 @@
                                 <li><a href="/rooms">Rooms</a></li>
                                 <li><a href="/day-use">Day use</a></li>
                                 <li><a href="/restaurant-bar">Restaurant and bar</a></li>
+                                <li t-if="website.env['hotel.activity']._hotel_offered(res_company)"><a href="/experiences">Experiences</a></li>
+                                <li><a href="/groups">Weddings and groups</a></li>
                                 <li><a href="/#tour">3D tour</a></li>
+                                <li t-if="website.hotel_program_on('gift')"><a href="/vouchers">Gift vouchers</a></li>
+                                <li t-if="website.hotel_program_on('points')"><a href="/my/points">Points</a></li>
                             </ul>
                         </div>
                     </div>

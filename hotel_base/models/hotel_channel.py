@@ -155,10 +155,10 @@ class HotelChannel(models.Model):
     def _hotel_env(self):
         """The channel as the system sees it, in the hotel's company and timezone (feeds and imports)."""
         return self.sudo().with_company(self.company_id).with_context(
-            tz=self.company_id.partner_id.tz or self.env.user.tz or 'UTC')
+            tz=self.company_id._hotel_tz_name())
 
     def _hotel_nights(self, start=None, days=None):
-        start = to_date(start) if start else fields.Date.context_today(self)
+        start = to_date(start) if start else self.company_id._hotel_today()
         return [start + timedelta(days=offset) for offset in range(min(days or self.horizon_days or 1, MAX_DAYS))]
 
     def _hotel_occupancy(self, nights):

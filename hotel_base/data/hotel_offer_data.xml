@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="ir_cron_hotel_offers" model="ir.cron">
+        <field name="name">Hotel: send offers</field>
+        <field name="model_id" ref="model_hotel_offer"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_send()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+    </record>
+
+    <function model="hotel.offer" name="_hotel_setup_offers"/>
+</odoo>

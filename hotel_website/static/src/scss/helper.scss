@@ -1,0 +1,36 @@
+// "Ask the hotel" outside the 3D tour: a light in the header, and the box it opens under it (a sheet at the foot on phones)
+.hw-helper-open {
+    display: flex; align-items: center;
+    button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; &:focus-visible { outline: 3px solid var(--hw-accent); outline-offset: 0; } }
+    .hw-orb { width: 1.75rem; height: 1.75rem; }
+    button:hover .hw-orb { scale: 1.1; }
+}
+.hw-helper {
+    position: fixed; inset: 6.25rem 1.25rem auto auto; margin: 0; width: #{"min(27rem, 100vw - 2.5rem)"}; max-height: calc(100dvh - 8rem); overflow-y: auto; padding: 0; border: 1px solid var(--hw-line); border-radius: 1.75rem; background: var(--hw-paper); color: var(--hw-ink); box-shadow: var(--hw-shade);
+    &[open] { animation: hw-helper-in .35s $hw-ease; }
+    &::backdrop { background: rgba(8, 8, 40, .35); }
+    &__box { padding: 1.1rem 1.1rem .9rem; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .8rem; h2 { margin: 0; font-size: 1.35rem; } }
+    button { color: inherit; &:focus-visible { outline: 3px solid var(--hw-accent); outline-offset: 1px; } }
+    &__close { flex: none; width: 44px; height: 44px; margin: -.5rem -.4rem -.5rem 0; border: 0; border-radius: 50%; background: none; font-size: 1.4rem; line-height: 1; &:hover { background: var(--hw-tint); } }
+    form { display: flex; align-items: center; gap: .35rem; height: 54px; margin: 0; padding: 0 .35rem 0 .5rem; border: 1px solid var(--hw-edge); border-radius: 10rem; background: var(--hw-field); &:focus-within { border-color: var(--hw-accent); box-shadow: 0 0 0 1px var(--hw-accent); }
+        .hw-orb { width: 2rem; height: 2rem; }
+        input { flex: 1; min-width: 0; height: 100%; padding: 0 .5rem; border: 0; outline: 0; background: none; color: inherit; font-weight: 500; &::placeholder { color: var(--hw-muted); opacity: 1; } }
+        button { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; font-size: 1.15rem; &:hover { background: var(--hw-tint); } } }
+    &__answer { margin-top: .9rem; padding: .9rem 1.1rem 1rem; border-radius: 1.25rem; background: var(--hw-tint); &[hidden] { display: none; }
+        strong { display: block; font-weight: 500; font-size: .875rem; color: var(--hw-muted); } p { margin: .25rem 0 0; font: 500 1.125rem/1.4 $hw-head; white-space: pre-line; text-wrap: pretty; } a { display: inline-block; margin-top: .4rem; padding-block: .3rem; color: var(--hw-accent); font-weight: 600; &[hidden] { display: none; } } }
+    &__ideas { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .8rem; button { min-height: 40px; padding: .3rem 1rem; border: 1px solid var(--hw-line); border-radius: 10rem; background: none; font-weight: 500; font-size: .9375rem; &:hover { border-color: var(--hw-accent); } } }
+    &__limits { margin: .8rem 0 0; font-size: .8125rem; color: var(--hw-muted); }
+    @include media-breakpoint-down(md) { inset: auto .5rem .5rem; width: auto; max-width: none; max-height: 80dvh; }
+}
+// Waiting for the hotel's answer, here and in the 3D tour
+.hw-helper__answer.is-looking p, .hw-ask__answer.is-looking p { color: var(--hw-muted); animation: hw-looking 1.2s ease-in-out infinite alternate; @media (prefers-reduced-motion: reduce) { animation: none; } }
+@keyframes hw-looking { to { opacity: .55; } }
+@keyframes hw-helper-in { from { opacity: 0; transform: translateY(-.5rem); } }
+// A narrow phone: logo, the light, day and night and the menu stay on one row
+@include media-breakpoint-down(sm) {
+    header .o_header_mobile {
+        .hw-helper-open button { width: 36px; }
+        .navbar-brand img, .navbar-brand [role=img] { max-width: 8.5rem; }
+    }
+}

@@ -24,7 +24,7 @@ SIGNATURE_MIN_SIZE = (40, 20)  # pixels; a signature box is far bigger
 SIGNATURE_MIN_INK = 12  # strokes: pixels that are neither transparent nor white, on a picture shrunk to 300 px
 # Identity data the front desk keeps: the online check-in form never shows it back, it only says it is on file.
 ON_FILE = ('hotel_id_number', 'hotel_passport_number', 'hotel_visa_number', 'hotel_visa_expiry', 'hotel_birthdate',
-           'hotel_id_document')
+           'hotel_anniversary', 'hotel_id_document')
 # Online check-in of a guest from abroad, one person at a time: (heading, fields of hotel.foreign.guest).
 TRAVELLER_PARTS = (
     ("Passport", ('passport_number', 'passport_place', 'passport_issued', 'passport_expiry', 'id_document')),
@@ -208,7 +208,7 @@ class HotelBooking(models.Model):
         now, week = fields.Datetime.now(), timedelta(days=7)
         for company in self.env['res.company'].search([('hotel_msg_unfinished', '=', True)]):
             due = now - timedelta(hours=max(company.hotel_unfinished_hours, 1))
-            for booking in self.search([
+            for booking in self.with_company(company).search([
                 ('company_id', '=', company.id), ('source', '=', 'website'), ('state', 'in', ('draft', 'cancelled')), ('folio_id', '=', False),
                 ('reminder_state', '=', False), ('create_date', '<=', due), ('create_date', '>', due - timedelta(days=1)),
                 ('check_in', '>', now), ('partner_id.email_normalized', '!=', False),
@@ -261,7 +261,7 @@ class HotelBooking(models.Model):
         return {
             'charge': charge,
             'refund': max(self.amount_paid - charge, 0.0),
-            'due': max(charge - self.amount_paid, 0.0),
+            'due': max(charge - self.amount_paid - self.hotel_rewards_amount, 0.0),  # they stay on it as far as needed
         }
 
     def _website_stay_params(self):
@@ -317,14 +317,20 @@ class HotelBooking(models.Model):
         self.ensure_one()
         _ = self.env._
         rows = [(line.name, line.price_total) for line in self.folio_id.order_line if line.price_total]
-        return rows + self._website_open_rows() if self.state in ('draft', 'confirmed', 'checked_in') else rows
+        return rows + self._website_open_rows() + self._website_held_rows() \
+            if self.state in ('draft', 'confirmed', 'checked_in') else rows
+
+    def _website_held_rows(self):
+        """[(label, amount)] of points and vouchers reserved for a booking that is not confirmed yet."""
+        return [(self.env['loyalty.card'].sudo().browse(held['card']).program_id.reward_ids[:1].discount_line_product_id.name,
+                 -held['amount']) for held in self.hotel_rewards_held or []]
 
     def _website_open_rows(self):
         """[(label, amount)] of what is agreed but not on the folio yet: the rooms, then the extras."""
         self.ensure_one()
         _ = self.env._
         extras = [(product.name, self._hotel_taxed(product, price, qty)) for product, qty, price in self._website_addon_lines()]
-        room = self._hotel_unposted_total() - sum(amount for _name, amount in extras)
+        room = self._hotel_unposted_total() + self._hotel_held_amount() - sum(amount for _name, amount in extras)
         if self.currency_id.is_zero(room):
             return extras
         names = ", ".join(self.line_ids.room_type_id.mapped('name'))
@@ -392,8 +398,8 @@ class HotelBooking(models.Model):
         _ = self.env._
         guest, on_file = self.partner_id, self._website_on_file()
         value = {key: (post.get(key) or '').strip() for key in (
-            'name', 'phone', 'street', 'city', 'zip', 'country_id', 'nationality_id', 'birthdate', 'id_type',
-            'id_number', 'arrival_time', 'requests')}
+            'name', 'phone', 'street', 'city', 'zip', 'country_id', 'nationality_id', 'birthdate', 'anniversary',
+            'id_type', 'id_number', 'arrival_time', 'requests')}
         errors = {key: _("Please fill this in.") for key in (
             'name', 'phone', 'street', 'city', 'country_id', 'nationality_id', 'id_type') if not value[key]}
         Country = self.env['res.country']
@@ -416,10 +422,16 @@ class HotelBooking(models.Model):
             errors['id_document'] = _("Add a photo or scan of your ID.")
         birthdate = None
         if value['birthdate']:
-            today = fields.Date.context_today(self)
+            today = self.company_id._hotel_today()
             birthdate, error = self._website_date(value['birthdate'], lambda day: day < today, _("Enter a date in the past."))
             if error:
                 errors['birthdate'] = error
+        anniversary = None
+        if value['anniversary']:
+            today = self.company_id._hotel_today()
+            anniversary, error = self._website_date(value['anniversary'], lambda day: day <= today, _("Enter a date in the past."))
+            if error:
+                errors['anniversary'] = error
         others = [((post.get(f'guest_{index}') or '').strip()[:120], country_of(post.get(f'nationality_{index}') or ''))
                   for index in range(1, self.adults)]
         if not all(name and their for name, their in others):
@@ -435,6 +447,8 @@ class HotelBooking(models.Model):
             **({'hotel_id_number': value['id_number']} if value['id_number'] else {}),
             **({'hotel_passport_number': value['id_number']} if value['id_number'] and value['id_type'] == 'passport' else {}),
             **({'hotel_birthdate': birthdate} if birthdate else {}),
+            **({'hotel_anniversary': anniversary} if anniversary else {}),
+            **({'hotel_wants_offers': True} if post.get('wants_offers') else {}),
             **({'hotel_id_document': base64.b64encode(document)} if document else {}),
         })
         # A companion keeps the contact this booking already has for that name; nothing is looked up in other stays.
@@ -501,7 +515,7 @@ class HotelBooking(models.Model):
         page = self._website_traveller(number)
         record, previous = page['record'], page['previous'] if post.get('together') else None
         items = {item['name']: item for _heading, part in page['parts'] for item in part}
-        today = fields.Date.context_today(self)
+        today = self.company_id._hotel_today()
         arrival = fields.Datetime.context_timestamp(self._hotel_tz(), self.check_in).date()
         checks = {
             'birthdate': (lambda day: day <= today, _("Enter a date in the past.")),
@@ -618,7 +632,8 @@ class HotelBooking(models.Model):
         def add(day, label, amount, is_open=False, room_charge=False):
             if not booking.currency_id.is_zero(amount):
                 rows.append({'day': day, 'label': label, 'amount': amount, 'open': is_open,
-                             'company': bool(room_charge and booking.bill_to_partner_id)})
+                             'company': bool(booking.bill_to_partner_id
+                                             and (room_charge or booking.group_billing == 'organiser'))})
 
         def label(product, line):
             if product == penalty:
@@ -654,6 +669,8 @@ class HotelBooking(models.Model):
             for index, (name, amount) in enumerate(open_rows):
                 add(None, name, amount, is_open=True, room_charge=index < rooms)
             due = booking._hotel_amount_to_pay()
+            for name, amount in booking._website_held_rows():
+                add(None, name, amount, is_open=True)
         days = defaultdict(list)
         for row in sorted(rows, key=lambda row: (row['day'] or booking.check_in.date(), row['open'])):
             days[row['day']].append(row)
@@ -683,6 +700,8 @@ class HotelBooking(models.Model):
             return 'look', _("Your stay ended earlier. Add the nights since then or talk to the front desk.")
         if self._hotel_open_outlets():
             return 'look', _("An order is still open. Your bill is complete as soon as it is closed.")
+        if self._hotel_unbilled():
+            return 'look', _("Something you booked is not on your bill yet. Please call the front desk before you check out.")
         bill = self._website_bill(leaving_at)
         if bill['waiting']:
             return 'look', _("Your payment is still on its way. You can check out as soon as it arrives.")
@@ -707,7 +726,8 @@ class HotelBooking(models.Model):
         and what taking it needs}. Only what is really free now, at the hotel's settings."""
         self.ensure_one()
         booking, company = self._hotel_tz(), self.company_id
-        if booking.state not in ('confirmed', 'checked_in') or booking.has_day_use or not booking.line_ids:
+        if booking.state not in ('confirmed', 'checked_in') or booking.has_day_use or not booking.line_ids \
+                or booking.group_billing == 'organiser':  # the guest may not put anything on the organiser's bill
             return []
         offers = []
         if company.hotel_offer_upgrade and booking.state == 'confirmed' \
@@ -757,7 +777,7 @@ class HotelBooking(models.Model):
         if not product or product in self._website_sold() or (early and self.state != 'confirmed') or len(set(lines.mapped(name))) > 1:
             return None
         moment, limit = lines[:1][name], company[f'hotel_offer_{key}_hour']
-        local = fields.Datetime.context_timestamp(self, moment)
+        local = self.company_id._hotel_clock(moment)
         hour = local.hour + local.minute / 60
         while limit < hour if early else limit > hour:
             new = lines._hotel_datetime(local.date(), limit)
@@ -766,7 +786,7 @@ class HotelBooking(models.Model):
                 rooms = self._website_rooms({line: (
                     line.room_type_id, new if early else line.check_in, line.check_out if early else new) for line in lines})
                 if rooms is not None and (early or all(rooms[line] == line.room_id for line in lines)):
-                    old_time, new_time = f"{local:%H:%M}", f"{fields.Datetime.context_timestamp(self, new):%H:%M}"
+                    old_time, new_time = f"{local:%H:%M}", f"{self.company_id._hotel_clock(new):%H:%M}"
                     price = self._hotel_service_price(product)
                     return {
                         'key': key, 'kind': 'hours', 'product': product, 'quantity': len(lines), 'price': price, 'hour': hour,

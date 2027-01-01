@@ -9,8 +9,12 @@
                 <HotelHero house="data.house" view="'desk'" handover="data.handover" updatedAt="state.updatedAt" onRefresh="() => this.load()">
                     <t t-set-slot="actions">
                         <button class="o_hms_ask" t-on-click="() => command.openMainPalette()"><i class="fa fa-search"/>Find or do anything<kbd>Ctrl K</kbd></button>
+                        <button class="btn btn-secondary" data-hotkey="q" t-on-click="() => ask.open()"><i class="fa fa-question-circle"/>Ask the hotel</button>
                         <button class="btn btn-primary" data-hotkey="w" t-on-click="() => desk.walkIn()"><i class="fa fa-user-plus"/>Walk-in</button>
                         <button class="btn btn-secondary" t-on-click="() => this.openAction('hotel_base.action_hotel_tape_chart')"><i class="fa fa-th"/>Tape chart</button>
+                        <button class="btn btn-secondary" title="Cash of the front desk" t-on-click="() => desk.shift(data.shift)"><i class="fa fa-calculator"/>
+                            <t t-if="data.shift"><t t-esc="data.shift.cashier"/> · <t t-esc="money(data.shift.cash)"/></t><t t-else="">Open shift</t>
+                        </button>
                     </t>
                     <t t-set-slot="figures">
                         <section class="o_hms_kpis" aria-label="Today in figures">

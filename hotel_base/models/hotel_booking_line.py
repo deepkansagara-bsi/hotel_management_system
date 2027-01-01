@@ -63,14 +63,13 @@ class HotelBookingLine(models.Model):
     # ------------------------------------------------------------------
     # Dates
     # ------------------------------------------------------------------
-    @api.model
     def _hotel_datetime(self, day, hour):
-        """Naive UTC datetime of ``day`` at ``hour`` (float hours) in the user's timezone."""
+        """Naive UTC datetime of ``day`` at ``hour`` (float hours) in the time zone of the line's hotel, else of the current one."""
         local = datetime.combine(day, time()) + timedelta(hours=hour)
-        return self.env.tz.localize(local).astimezone(pytz.utc).replace(tzinfo=None)
+        return pytz.timezone((self[:1].company_id or self.env.company)._hotel_tz_name()).localize(local).astimezone(pytz.utc).replace(tzinfo=None)
 
     def _hotel_local_date(self, value):
-        return fields.Datetime.context_timestamp(self, value).date()
+        return (self[:1].company_id or self.env.company)._hotel_clock(value).date()
 
     @api.model
     def _hotel_room_stay(self, room, cleaning_since=False):
@@ -85,7 +84,7 @@ class HotelBookingLine(models.Model):
 
     @api.model
     def _hotel_default_check_in(self):
-        return self._hotel_datetime(fields.Date.context_today(self), self.env.company.hotel_checkin_time)
+        return self._hotel_datetime(self.env.company._hotel_today(), self.env.company.hotel_checkin_time)
 
     @api.depends('check_in', 'stay_type', 'dayuse_product_id')
     def _compute_check_out(self):
@@ -272,7 +271,7 @@ class HotelBookingLine(models.Model):
 
     def _hotel_company_charge_vals(self, product_field):
         """The company's early check-in / late check-out charge (``product_field``), once per line."""
-        today = fields.Date.context_today(self)
+        today = self.env.company._hotel_today()
         return [
             line._hotel_folio_line_vals(product, today, line.booking_id._hotel_service_price(product))
             for line in self

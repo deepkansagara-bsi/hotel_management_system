@@ -1,0 +1,10 @@
+// Weddings and groups: the rooms of a request and the organiser's guest list, a card per room.
+.hw-group-rooms, .hw-guest {
+    display: grid; gap: 0 1.25rem; min-width: 0;
+    legend { float: left; width: 100%; font-size: 1.05rem; font-weight: 600; margin-bottom: .75rem; }
+    @include media-breakpoint-up(md) { grid-template-columns: 1fr 1fr; legend { grid-column: 1 / -1; } }
+}
+.hw-guest { border-top: 1px solid var(--hw-line); padding-top: 1.1rem; margin-top: 1.1rem;
+    &__others, &__error { grid-column: 1 / -1; }
+    &__error { color: var(--hw-error); margin: 0 0 .5rem; }
+}

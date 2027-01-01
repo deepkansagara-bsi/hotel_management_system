@@ -1,5 +1,6 @@
 import json
 from datetime import datetime, time, timedelta
+from functools import wraps
 
 from odoo import Command, api, fields, models
 from odoo.addons.bus.models.bus import channel_with_db, json_dump
@@ -18,6 +19,14 @@ TONES = ('danger', 'warning', 'info')  # of what waits for the staff, most urgen
 GUEST_WAITS = ('request', 'room', 'clean', 'late')
 
 
+def one_hotel(method):
+    """A work screen shows one hotel, the current one, also when the company switcher has several active."""
+    @wraps(method)
+    def wrapper(self, *args, **kwargs):
+        return method(self.with_context(allowed_company_ids=self.env.company.ids), *args, **kwargs)
+    return wrapper
+
+
 class HotelFrontdesk(models.AbstractModel):
     """JSON API behind the front-desk client actions (dashboard, tape chart, walk-in, manager dashboard)."""
     _name = 'hotel.frontdesk'
@@ -28,7 +37,7 @@ class HotelFrontdesk(models.AbstractModel):
     # ------------------------------------------------------------------
     def _today_bounds(self):
         """Today, and its first and last instant in the user's timezone."""
-        today = fields.Date.context_today(self)
+        today = self.env.company._hotel_today()
         midnight = self.env['hotel.booking.line']._hotel_datetime
         return today, midnight(today, 0), midnight(today + timedelta(days=1), 0)
 
@@ -44,15 +53,18 @@ class HotelFrontdesk(models.AbstractModel):
         return self.env[model]._fields[field]._description_selection(self.env)
 
     def _rate_plans(self):
-        Pricelist = self.env['product.pricelist']
-        return Pricelist.search([('hotel_is_rate_plan', '=', True)]) or Pricelist.search([])
+        Pricelist, company = self.env['product.pricelist'], self.env.company
+        # a plan shared by all companies in another currency belongs to a hotel elsewhere
+        ours = ['|', ('company_id', '=', company.id), ('currency_id', '=', company.currency_id.id)]
+        return Pricelist.search(ours + [('hotel_is_rate_plan', '=', True)]) or Pricelist.search(ours)
 
     @api.model
     def _hotel_live(self, kind, title, text='', record=None, room=None, booking=None, tone='info', group='hotel_base.group_hotel_receptionist',
                     quiet=False):
         """Tell the screens of the staff in ``group`` what just happened (static/src/live/hotel_live.js shows it at once).
         ``tone``: info, success, warning or danger. ``quiet``: a colleague did it, so the screens move but show no message."""
-        company = (booking or record or room).company_id or self.env.company
+        source = booking or record or room
+        company = source and source.company_id or self.env.company
         self.env.ref(group).sudo()._bus_send('hotel.live', {
             'kind': kind, 'title': title, 'text': text, 'tone': tone, 'quiet': quiet, 'company_id': company.id,
             'res_model': record._name if record else False, 'res_id': record.id if record else False,
@@ -64,16 +76,19 @@ class HotelFrontdesk(models.AbstractModel):
     # D1 Front-desk dashboard
     # ------------------------------------------------------------------
     @api.model
+    @one_hotel
     def get_dashboard_data(self):
         """The house right now: every room with its guests, today's work lists and the headline figures."""
         today, start, end = self._today_bounds()
         Booking = self.env['hotel.booking']
+        hotel = [('company_id', 'in', self.env.companies.ids)]
         arrivals = Booking.search(
-            [('state', '=', 'confirmed'), ('check_in', '<', end), ('check_out', '>', start)], order='check_in, id')
-        in_house = Booking.search([('state', '=', 'checked_in')], order='check_out, id')
+            hotel + [('state', '=', 'confirmed'), ('check_in', '<', end), ('check_out', '>', start)], order='check_in, id')
+        in_house = Booking.search(hotel + [('state', '=', 'checked_in')], order='check_out, id')
         departures = in_house.filtered(lambda booking: booking.check_out < end)
-        rooms = self.env['hotel.room'].search([])
+        rooms = self.env['hotel.room'].search(hotel)
         movements = self._movements(today)
+        shift = self.env['hotel.shift']._hotel_current()
         return {
             'house': self._house_figures(),
             'kpis': self._dashboard_kpis(arrivals, departures, in_house, rooms, movements),
@@ -84,7 +99,8 @@ class HotelFrontdesk(models.AbstractModel):
             'hours': movements[today],
             'attention': self._attention(),
             'events': self._events_today(),
-            'handover': self._handover(arrivals, departures, rooms),
+            'handover': " ".join(filter(None, [self._handover(arrivals, departures, rooms), self.env['hotel.shift']._hotel_note()])),
+            'shift': {'id': shift.id, 'cashier': shift.user_id.name, 'cash': shift.expected_cash} if shift else False,
             'labels': {
                 'occupancy': self._selection('hotel.room', 'occupancy_state'),
                 'housekeeping': self._selection('hotel.room', 'housekeeping_state'),
@@ -131,7 +147,7 @@ class HotelFrontdesk(models.AbstractModel):
         _ = self.env._
         groups = {
             'request': _("Guests are asking"), 'room': _("Rooms for arrivals"), 'clean': _("Rooms for arrivals"),
-            'late': _("Should have left"), 'foreign_guest': self.env.company.hotel_register_name,
+            'late': _("Should have left"), 'voucher': _("Gift vouchers"), 'foreign_guest': self.env.company.hotel_register_name,
         }
         items = []
         for name, model in self.env.registry.items():
@@ -174,7 +190,7 @@ class HotelFrontdesk(models.AbstractModel):
                      departures=count(leaving, _("1 departure"), _("%s departures", leaving)))
         dirty = rooms.filtered(lambda room: room.housekeeping_state == 'dirty')
         needed = len(dirty.filtered(lambda room: room.occupancy_state == 'arriving'))
-        if fields.Datetime.context_timestamp(self, fields.Datetime.now()).hour < 17:
+        if self.env.company._hotel_clock(fields.Datetime.now()).hour < 17:
             return " ".join(filter(None, [
                 _("Still to come today: %s.", movements(len(arrivals), len(departures))),
                 dirty and count(len(dirty), _("1 room to clean."), _("%s rooms to clean.", len(dirty))),
@@ -189,6 +205,7 @@ class HotelFrontdesk(models.AbstractModel):
             _("Tomorrow: %s.", movements(coming, leaving))])
 
     @api.model
+    @one_hotel
     def find_stays(self, text):
         """Stays and rooms for the command bar (Ctrl+K), by room number, guest, phone or booking reference: guests in the
         house first, then the next to arrive, then the last who left."""
@@ -278,7 +295,7 @@ class HotelFrontdesk(models.AbstractModel):
         line = self.env['hotel.booking.line']
         now = fields.Datetime.now()
         tomorrow = line._hotel_datetime(
-            fields.Date.context_today(self) + timedelta(days=1), self.env.company.hotel_checkout_time)
+            self.env.company._hotel_today() + timedelta(days=1), self.env.company.hotel_checkout_time)
         room_types = self.env['hotel.room.type'].search([])
         free = room_types._get_availability(now, tomorrow)
         rate_plan = self._rate_plans()[:1]
@@ -304,9 +321,10 @@ class HotelFrontdesk(models.AbstractModel):
                   for day in (yesterday, today)}
         for key, field, states in (('arrivals', 'check_in', SOLD_STATES),
                                    ('departures', 'check_out', ('checked_in', 'checked_out'))):
-            for booking in self.env['hotel.booking'].search(
-                    [('state', 'in', states), (field, '>=', start), (field, '<', end)]):
-                moment = fields.Datetime.context_timestamp(self, booking[field])
+            for booking in self.env['hotel.booking'].search([
+                    ('company_id', 'in', self.env.companies.ids), ('state', 'in', states),
+                    (field, '>=', start), (field, '<', end)]):
+                moment = self.env.company._hotel_clock(booking[field])
                 result[moment.date()][moment.hour][key].append(booking.id)
         return result
 
@@ -380,9 +398,10 @@ class HotelFrontdesk(models.AbstractModel):
                 'value': round(tonight['occupancy'] - last_night['occupancy'], 1), 'label': _("vs last night")},
             'sold': tonight['nights'],
             'available': nights[today][2],
-            'arrivals': Booking.search_count(
-                [('state', '=', 'confirmed'), ('check_in', '<', end), ('check_out', '>', start)]),
-            'departures': Booking.search_count([('state', '=', 'checked_in'), ('check_out', '<', end)]),
+            'arrivals': Booking.search_count([
+                ('company_id', '=', company.id), ('state', '=', 'confirmed'), ('check_in', '<', end), ('check_out', '>', start)]),
+            'departures': Booking.search_count(
+                [('company_id', '=', company.id), ('state', '=', 'checked_in'), ('check_out', '<', end)]),
         }
         if self.env.user.has_group('hotel_base.group_hotel_manager'):
             figures.update(
@@ -425,6 +444,7 @@ class HotelFrontdesk(models.AbstractModel):
     # C5 Tape chart
     # ------------------------------------------------------------------
     @api.model
+    @one_hotel
     def get_tape_chart_data(self, start_date, days, room_type_ids=None, floor_ids=None):
         """Rooms grouped by type, with the booking lines and blocks around [start_date, start_date + days).
 
@@ -464,7 +484,7 @@ class HotelFrontdesk(models.AbstractModel):
                 'check_in': to_string(line.check_in), 'check_out': to_string(line.check_out),
                 'nights': line.nights, 'hours': line.duration_hours,
                 'adults': line.adults, 'children': line.children, 'price': line.price_total,
-                'source': sources.get(line.booking_id.source, ''),
+                'source': sources.get(line.booking_id.source, ''), 'group': line.booking_id.group_id.name or '',
             } for line in lines],
             'blocks': [{
                 'id': block.id, 'room_id': block.room_id.id, 'reason': reasons[block.reason], 'note': block.note or '',
@@ -518,6 +538,7 @@ class HotelFrontdesk(models.AbstractModel):
                 for value in product.product_template_attribute_value_ids.product_attribute_value_id))[:1]
 
     @api.model
+    @one_hotel
     def get_walkin_options(self, check_in, check_out, stay_type='night', adults=1, children=0,
                            pricelist_id=False, hours=0, partner_id=False):
         """Everything the walk-in screen needs: free rooms per type with a live quote, slabs, add-ons, journals."""
@@ -528,7 +549,7 @@ class HotelFrontdesk(models.AbstractModel):
         pricelists = self._rate_plans()
         tier = partner.hotel_tier_id
         pricelist = pricelists.browse(pricelist_id) if pricelist_id else (tier.pricelist_id & pricelists) or pricelists[:1]
-        arrival, departure = (fields.Datetime.context_timestamp(self, moment).date() for moment in (check_in, check_out))
+        arrival, departure = (self.env.company._hotel_clock(moment).date() for moment in (check_in, check_out))
         Rule = self.env['hotel.stay.rule']
         room_types = self.env['hotel.room.type'].search([])
         free_counts = room_types._get_availability(check_in, check_out)
@@ -583,12 +604,14 @@ class HotelFrontdesk(models.AbstractModel):
             'journals': [{'id': journal.id, 'name': journal.name, 'type': journal.type}
                          for journal in self.env['account.journal'].search(
                              self.env['account.journal']._hotel_front_desk_domain(company))],
+            'shift_open': bool(self.env['hotel.shift']._hotel_current(company)),
             'id_types': self._selection('res.partner', 'hotel_id_type'),
             'checkout_hour': company.hotel_checkout_time,
             'currency_id': company.currency_id.id,
         }
 
     @api.model
+    @one_hotel
     def create_walkin(self, payload):
         """Create guest (if new), booking and line, confirm, add services, take payment and check in.
 
@@ -653,10 +676,11 @@ class HotelFrontdesk(models.AbstractModel):
     # K1 Manager dashboard
     # ------------------------------------------------------------------
     @api.model
+    @one_hotel
     def get_manager_dashboard_data(self, period='14'):
         """Figures of ``period`` (a number of days, or 'month' to date) against the same number of days before,
         and the nights already booked ahead."""
-        today = fields.Date.context_today(self)
+        today = self.env.company._hotel_today()
         start = today.replace(day=1) if period == 'month' else today - timedelta(days=int(period) - 1)
         length = (today - start).days + 1
         stats = self._night_stats(start - timedelta(days=length), today + timedelta(days=FORECAST_DAYS))
@@ -691,6 +715,7 @@ class HotelFrontdesk(models.AbstractModel):
         }
 
     @api.model
+    @one_hotel
     def open_sold_bookings(self, date_from, date_to, room_type_id=False, source=False):
         """The bookings behind a bar of the manager charts."""
         domain = [('state', 'in', SOLD_STATES), ('date', '>=', date_from), ('date', '<=', date_to)]

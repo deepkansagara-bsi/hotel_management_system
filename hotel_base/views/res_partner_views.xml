@@ -49,6 +49,7 @@
                             <field name="hotel_id_document" invisible="not hotel_id_type"/>
                             <field name="hotel_nationality_id" options="{'no_create': True}"/>
                             <field name="hotel_birthdate"/>
+                            <field name="hotel_anniversary"/>
                         </group>
                         <group string="Travel Documents">
                             <field name="hotel_passport_number"/>
@@ -58,6 +59,9 @@
                         <group string="Status">
                             <field name="hotel_is_vip" widget="boolean_toggle"/>
                             <field name="hotel_is_blacklisted" widget="boolean_toggle"/>
+                            <field name="hotel_wants_offers" widget="boolean_toggle"/>
+                            <field name="hotel_offers_date" invisible="not hotel_wants_offers"/>
+                            <field name="hotel_no_show_count" invisible="not hotel_no_show_count"/>
                         </group>
                     </group>
                     <label for="hotel_preferences"/>
@@ -172,6 +176,8 @@
                     <field name="hotel_id_document"/>
                     <field name="hotel_nationality_id" options="{'no_create': True, 'no_open': True}"/>
                     <field name="hotel_birthdate"/>
+                    <field name="hotel_anniversary"/>
+                    <field name="hotel_wants_offers"/>
                 </group>
             </form>
         </field>

@@ -123,6 +123,7 @@
                 <div t-if="preview['refund']" class="hw-bill__due"><dt>We give back</dt><dd t-out="booking._hotel_money(preview['refund'])"/></div>
                 <div t-if="preview['due']" class="hw-bill__due"><dt>You still owe</dt><dd t-out="booking._hotel_money(preview['due'])"/></div>
             </dl>
+            <p t-if="booking.hotel_rewards_amount" class="hw-small hw-muted">Your points and vouchers on this booking come back to you, except what pays the charge.</p>
             <t t-call="hotel_website.stay_form" action.f="cancel"><input type="hidden" name="charge" t-att-value="'%.2f' % preview['charge']"/><button type="submit" class="btn btn-outline-danger">Cancel my booking<t t-if="preview['charge']"> for <t t-out="booking._hotel_money(preview['charge'])"/></t></button></t>
         </details>
     </template>
@@ -133,7 +134,8 @@
         <p t-elif="late and late_price">It is past <t t-out="leaves.strftime('%H:%M')"/>, so your bill has <t t-out="booking._hotel_money(late_price)"/> for the late check-out.</p>
         <p t-elif="late_price and not late">Leave by <t t-out="leaves.strftime('%H:%M')"/>. After that, a late check-out costs <t t-out="booking._hotel_money(late_price)"/>.</p>
         <t t-call="hotel_website.stay_bill"/>
-        <t t-if="hotel_company.hotel_online_checkout and not outlets and not overdue and not bill['waiting']" t-call="hotel_website.stay_form" action.f="checkout" form_class.f="hw-leave">
+        <p t-if="unbilled" class="hw-note"><t t-call="hotel_website.icon" icon.f="info"/><span>Not on your bill yet: <t t-out="', '.join('%s, %s' % (each.activity_id.name, each._hotel_when()) for each in unbilled)"/>. The front desk adds it: please call them before you check out.</span></p>
+        <t t-if="hotel_company.hotel_online_checkout and not outlets and not unbilled and not overdue and not bill['waiting']" t-call="hotel_website.stay_form" action.f="checkout" form_class.f="hw-leave">
             <input type="hidden" name="due" t-att-value="'%.2f' % bill['due']"/>
             <t t-if="bill['due'] > 0"><button type="submit" class="btn btn-primary">Pay <t t-out="booking._hotel_money(bill['due'])"/> and check out</button><p class="hw-small hw-muted">After paying you come back here for the last step.</p><noscript><p class="hw-note"><span>Paying online needs JavaScript. Without it, please pay and check out at the front desk.</span></p></noscript></t>
             <t t-else=""><button type="submit" class="btn btn-primary hw-press"><span>Check out now</span><span class="hw-press__wait">Closing your bill…</span></button><p class="hw-small hw-muted">Press and hold when you have your bags. Leave the key in the room: housekeeping comes as soon as you go.<t t-if="bill['due'] &lt; 0"> We send <t t-out="booking._hotel_money(-bill['due'])"/> back to you.</t></p></t>
@@ -235,6 +237,11 @@
                         <p t-if="hotel_company.hotel_dining_hours" class="hw-lines" t-out="hotel_company.hotel_dining_hours"/>
                         <div t-if="links.get('room_service')" class="hw-actions"><a t-foreach="links['room_service'].items()" t-as="menu" class="btn btn-outline-primary" t-att-href="menu[1]">Order to room <t t-out="menu[0]"/></a></div>
                     </t>
+                    <t t-if="stage in ('ahead', 'house', 'leaving') and booking._hotel_places_url()" t-call="hotel_website.stay_knot" anchor.f="places" title.translate="Tables, spa and transport">
+                        <t t-set="places" t-value="booking.sudo().reservation_ids.filtered(lambda each: each.state == 'confirmed').sorted('start')"/>
+                        <t t-if="places" t-call="hotel_website.experience_rows" rows="places" back="'/my/bookings/%s#places' % booking.id"/>
+                        <div class="hw-actions"><a class="btn btn-outline-primary" href="/experiences">Book a table, the spa or a car</a><a class="hw-link" href="/my/experiences">All my tables and trips</a></div>
+                    </t>
                     <t t-if="offers or kept" t-call="hotel_website.stay_knot" anchor.f="offers" title.translate="Make it yours" lead.translate="Only what is really free for your dates.">
                         <t t-call="hotel_website.stay_offers"/>
                     </t>
@@ -246,6 +253,9 @@
                             <a t-if="stage == 'after'" class="hw-link" t-attf-href="/my/bookings/{{booking.id}}/bill.pdf{{query}}">Download bill</a>
                             <a t-foreach="invoices" t-as="invoice" class="hw-link" t-attf-href="/my/bookings/{{booking.id}}/invoice.pdf{{query}}&amp;invoice_id={{invoice.id}}">Download invoice <t t-out="invoice.name"/></a>
                         </div>
+                    </t>
+                    <t t-if="stage in ('held', 'ahead', 'house', 'leaving')" t-call="hotel_website.stay_knot" anchor.f="points" title.translate="Points and vouchers">
+                        <t t-call="hotel_website.reward_form" back.f="stay" says="{}"/>
                     </t>
                     <t t-if="stage in ('ahead', 'house', 'leaving')" t-call="hotel_website.stay_knot" anchor.f="dates" title="dates_title">
                         <t t-call="hotel_website.stay_dates"/>
@@ -273,6 +283,10 @@
                     </t>
                     <t t-if="stage == 'after'" t-call="hotel_website.stay_knot" anchor.f="again" title.translate="Come back to us">
                         <div class="hw-actions"><a class="btn btn-outline-primary" href="/book">Book another stay</a></div>
+                    </t>
+                    <t t-if="stage in ('ahead', 'house', 'leaving') and not request.env.user._is_public()">
+                        <span hidden="hidden" t-att-data-hotel-save="booking._hotel_app_saved(request.env.user.partner_id)"/>
+                        <t t-call="hotel_website.app_card"/>
                     </t>
                     <footer class="hw-comp__end">
                         <p class="hw-small hw-muted">Booking <strong t-out="booking.name"/> for <t t-out="booking.partner_id.name"/>. <t t-call="hotel_website.status_tag"/></p>

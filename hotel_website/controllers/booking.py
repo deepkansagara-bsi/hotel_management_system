@@ -4,7 +4,7 @@ from markupsafe import Markup
 from werkzeug.exceptions import NotFound
 
 from odoo import fields, http
-from odoo.exceptions import AccessError, MissingError, ValidationError
+from odoo.exceptions import AccessDenied, AccessError, MissingError, ValidationError
 from odoo.http import request
 from odoo.tools import consteq, email_normalize, format_date
 
@@ -12,6 +12,7 @@ from odoo.addons.hotel_base.tools import lantern
 from odoo.addons.payment.controllers.portal import PaymentPortal
 
 from .main import hotel_values
+from .rewards import code_notes, take_code, use_codes
 from .stay import Selection, Stay
 
 WAITLIST_MAX = 5  # stays one guest can wait for
@@ -25,6 +26,8 @@ class HotelBooking(PaymentPortal):
     # ------------------------------------------------------------------
     @http.route('/book', type='http', auth='public', website=True, sitemap=False)
     def results(self, **kwargs):
+        if friend := request.params.get('friend'):  # a friend's link: /book?friend=CODE
+            take_code(friend)
         stay = Stay(request.env, request.params)
         offers = stay.offers(partner=self._tax_partner(self._default_guest()))
         sellable = [offer for offer in offers if offer['sellable'] and offer['rates']]
@@ -32,7 +35,7 @@ class HotelBooking(PaymentPortal):
         return request.render('hotel_website.results', hotel_values(
             stay=stay, full=full, wait=request.params.get('wait'), guest=self._default_guest(), errors={}, offers=[offer for offer in offers if stay.bookable(offer) or (offer['rule'] and offer['fits'] and offer['free'])],
             closed=not sellable, too_many=not any(offer['fits'] for offer in sellable),
-            sold=request.params.get('sold'), expired=request.params.get('expired'), story=stay.story()))
+            sold=request.params.get('sold'), expired=request.params.get('expired'), story=stay.story(), code_notes=code_notes()))
 
     @http.route('/book/sky', type='jsonrpc', auth='public', website=True, readonly=True)
     def stay_sky(self, params):
@@ -62,37 +65,46 @@ class HotelBooking(PaymentPortal):
 
     @http.route('/book/details', type='http', auth='public', website=True, sitemap=False, methods=['GET', 'POST'])
     def details(self, **post):
-        """The step that makes the booking, for signed-in guests only. Not ``auth='user'``: that would empty the session, and with
+        """The step that makes the booking, for signed-in guests with a confirmed email only. Not ``auth='user'``: that would empty the session, and with
         it the room held and the details given so far."""
         if request.env.user._is_public():
             return request.redirect_query('/web/login', {'redirect': request.httprequest.full_path})
-        stay, selection = self._selection()
+        if request.env.user._hotel_must_confirm_email():
+            return request.redirect_query('/my/confirm-email', {'redirect': request.httprequest.full_path})
+        # One field takes a rate code, a voucher or a friend's code. The last two are kept aside: the address keeps the rate code.
+        typed = (post.get('code') or '').strip()[:40] if request.httprequest.method == 'POST' else ''
+        Rate = request.env['product.pricelist'].sudo()
+        other = bool(typed) and not Rate._hotel_promo_rate(typed)
+        params = {**request.params, 'code': request.httprequest.args.get('code', '')} if other else request.params
+        stay, selection = self._selection(params)
         if not selection.valid or not selection.available():
             return request.redirect(stay.url('/book', sold=int(selection.valid)))
-        promo_error = None
-        if 'apply_code' in post:
-            promo = stay.env['product.pricelist']._hotel_promo_rate(stay.code)
-            if promo:
-                selection = Selection(stay, {**request.params, 'rate': promo.id})
-            else:
-                promo_error, stay.code = request.env._("We don't recognise this code. Check it and try again."), ''
+        # typed again after going back: the voucher is already held for this guest, so it is not checked a second time
+        promo_error = take_code(typed) if other and typed.upper() != request.session.get('hotel_voucher') else None
+        if 'apply_code' in post and not other:
+            if promo := Rate._hotel_promo_rate(typed):
+                selection = Selection(stay, {**params, 'rate': promo.id})
         guest, errors = self._default_guest(), {}
         if request.httprequest.method == 'POST':
             guest = {key: (post.get(key) or '').strip()[:2000 if key == 'requests' else 120] for key in GUEST_FIELDS} | self._account()
             request.session['hotel_guest'] = guest  # kept if the guest comes back or the payment fails
             errors = {} if 'apply_code' in post else self._check_guest(guest, post)
+            if promo_error and 'apply_code' not in post:
+                errors['code'] = promo_error  # not booked with a code that does nothing
             if not errors and 'apply_code' not in post and not selection.taken:  # a room taken meanwhile: show the guest first
                 try:
                     with request.env.cr.savepoint():
                         booking = self._hold(selection, guest)
+                        if post.get('wants_offers'):
+                            booking.partner_id.sudo().hotel_wants_offers = True
                     request.session['hotel_booking_id'] = booking.id
                     return request.redirect(f'/book/{booking.id}/pay?access_token={booking._portal_ensure_token()}')
                 except ValidationError:
-                    chosen = Selection(stay, request.params)
+                    chosen = Selection(stay, params)
                     return request.redirect(chosen.url('/book/details') if chosen.taken and chosen.available() else stay.url('/book', sold=1))
         return request.render('hotel_website.details', hotel_values(
             stay=stay, selection=selection, quote=selection.quote(self._tax_partner(guest)), step=3, guest=guest, account=self._account(),
-            story=stay.story(selection.moments(guest['arrival_time'])), expired=request.params.get('expired'), errors=errors, promo_error=promo_error, countries=request.env['res.country'].sudo().search([])))
+            story=stay.story(selection.moments(guest['arrival_time'])), expired=request.params.get('expired'), errors=errors, promo_error=promo_error, countries=request.env['res.country'].sudo().search([]), code_notes=code_notes()))
 
     @http.route('/book/quote', type='jsonrpc', auth='public', website=True, readonly=True)
     def quote(self, params, country_id=None, arrival_time=None):
@@ -163,6 +175,25 @@ class HotelBooking(PaymentPortal):
             rooms[offer['room_type'].id] = {'ok': stay.bookable(offer), 'label': label}
         return {'error': stay.error, 'rooms': rooms}
 
+    @http.route('/my/confirm-email', type='http', auth='user', website=True, sitemap=False, methods=['GET', 'POST'])
+    def confirm_email(self, redirect='/my/bookings', code='', **post):
+        """The guest types the code we emailed them, once. The first visit sends it; the page then sends a new one when asked."""
+        _, user, error = request.env._, request.env.user, None
+        again, typed = 'again' in post, request.httprequest.method == 'POST' and 'again' not in post
+        try:
+            if not user._hotel_must_confirm_email() or typed and user._hotel_confirm_email(code):
+                return request.redirect(redirect)
+            if typed:
+                error = _("That is not the code. Take it from the newest email, or ask for a new one.")
+            elif again or request.session.get('hotel_code_sent') != user.email:
+                if user._hotel_send_email_code():
+                    request.session['hotel_code_sent'] = user.email
+                else:
+                    error = _("We could not send the email just now. Try again in a few minutes, or call us and we book for you.")
+        except AccessDenied as refusal:  # too many codes asked for or tried
+            error = str(refusal)
+        return request.render('hotel_website.confirm_email', hotel_values(redirect=redirect, error=error, again=again))
+
     def _account(self):
         """Name and email of the guest's account: their booking is always made in this name."""
         partner = request.env.user.partner_id.sudo()
@@ -217,7 +248,9 @@ class HotelBooking(PaymentPortal):
         partner = request.env.user.partner_id.sudo()
         vals = {'email': guest['email'], 'phone': guest['phone'], 'country_id': int(guest['country_id'])}
         partner.write({key: value for key, value in vals.items() if not partner[key]})
-        return selection.create_booking(partner, guest)
+        booking = selection.create_booking(partner, guest)
+        use_codes(booking)
+        return booking
 
     # ------------------------------------------------------------------
     # 4. Payment  5. Confirmation
@@ -246,6 +279,9 @@ class HotelBooking(PaymentPortal):
         if booking.state == 'cancelled' and not booking.folio_id:
             return request.redirect(self._resume_url(booking, expired=1))
         options = dict(self._payment_options(booking))
+        if booking.state == 'draft' and not options['full'] and booking.hotel_rewards_held:  # points and vouchers pay it all
+            booking.action_confirm()
+            return request.redirect(f'/book/{booking.id}/confirmed?access_token={booking._portal_ensure_token()}')
         if booking.state not in ('draft', 'confirmed', 'checked_in') or not options['full']:
             return request.redirect(portal_url)
         option = option if option in options else 'full'
@@ -257,8 +293,11 @@ class HotelBooking(PaymentPortal):
         last_tx = booking.payment_transaction_ids.sorted('id')[-1:]
         minutes_left = max(int((booking.hold_expiry - fields.Datetime.now()).total_seconds() // 60), 1) \
             if booking.state == 'draft' and booking.hold_expiry else 0
+        says = request.session.get('hotel_reward_says') or {}
+        if says.get('booking') == booking.id:
+            del request.session['hotel_reward_says']
         return request.render('hotel_website.pay', hotel_values(
-            booking=booking, options=options, option=option, step=3, minutes_left=minutes_left, story=booking._hotel_sky_story(),
+            reward_says=says if says.get('booking') == booking.id else {}, booking=booking, options=options, option=option, step=3, minutes_left=minutes_left, story=booking._hotel_sky_story(),
             failed=last_tx.state in ('cancel', 'error'),
             back_url=f"/book/details?{urlencode(booking._website_stay_params())}" if booking.state == 'draft' else portal_url,
             # values of the standard payment form
@@ -294,7 +333,8 @@ class HotelBooking(PaymentPortal):
             return request.redirect(f'/book/{booking.id}/pay?{urlencode({"access_token": booking.access_token, "option": option})}')
         if tx.state == 'done' and not tx.is_post_processed:
             tx._post_process()
-        request.session.pop('hotel_booking_id', None)
+        for key in ('hotel_booking_id', 'hotel_voucher', 'hotel_friend'):
+            request.session.pop(key, None)
         if tx and booking.folio_id and booking.folio_id.create_date < tx.create_date:  # paid later: back to the stay, not to the confirmation
             return request.redirect(f'/my/bookings/{booking.id}?access_token={booking.access_token}#{"leave" if booking._website_stage() == "leaving" else "bill"}')
         story, opens = booking._hotel_sky_story(), booking._website_checkin_opens()
@@ -347,7 +387,7 @@ class HotelBooking(PaymentPortal):
         if errors:
             return request.render('hotel_website.results', hotel_values(
                 stay=stay, full=[offer['room_type'] for offer in offers], wait=wanted or 'any', guest=guest, errors=errors, offers=[], closed=False,
-                too_many=False, story=stay.story()))
+                too_many=False, story=stay.story(), code_notes=code_notes()))
         if not entry:
             entry = Waitlist.create({**vals, 'name': guest['name'], 'email': guest['email'], 'phone': guest['phone'],
                                      'company_id': request.env.company.id, 'lang': request.env.lang})

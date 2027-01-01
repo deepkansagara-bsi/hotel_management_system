@@ -44,6 +44,14 @@
             <main class="o_hkp_main">
                 <t t-if="state.tab === 'mine'">
                     <TeamRequests team="'housekeeping'"/>
+                    <div t-if="refillRooms or state.data.stock.linen.length" class="o_hkp_stores">
+                        <button t-if="refillRooms" type="button" t-on-click="() => this.state.stockSheet = 'refill'">
+                            <i class="fa fa-glass"/><span>Refill minibars</span><small><t t-esc="refillRooms"/> room(s) waiting</small>
+                        </button>
+                        <button t-if="state.data.stock.linen.length" type="button" t-on-click="() => this.state.stockSheet = 'linen'">
+                            <i class="fa fa-bed"/><span>Linen</span><small><t t-esc="linenAway"/> in the laundry</small>
+                        </button>
+                    </div>
                     <section t-foreach="sections" t-as="section" t-key="section.key" t-attf-class="o_hkp_section o_hkp_g_{{ section.key }}">
                         <h2>
                             <i t-attf-class="fa {{ section.icon }}"/>
@@ -99,11 +107,15 @@
             <div t-if="state.receipt" class="o_hkp_receipt" role="status">
                 <i class="fa fa-check-circle"/>
                 <span><t t-esc="state.receipt.text"/><t t-if="state.offline"> No signal yet: it is sent later.</t></span>
-                <button t-if="state.receipt.token" type="button" t-on-click="undoSale">Undo</button>
+                <button t-if="state.receipt.undo" type="button" t-on-click="undo">Undo</button>
             </div>
 
             <RoomSaleSheet t-if="state.sale" card="state.sale.card" kind="state.sale.kind" items="state.data.catalog[state.sale.kind]"
                            currencyId="state.data.currency_id" close="() => this.state.sale = null" send.bind="sendSale"/>
+            <RefillSheet t-if="state.stockSheet === 'refill'" floors="state.data.stock.floors" take="state.data.stock.take"
+                         refilled.bind="refilled" close="() => this.state.stockSheet = ''"/>
+            <LinenSheet t-if="state.stockSheet === 'linen'" items="state.data.stock.linen" send.bind="sendLinen"
+                        close="() => this.state.stockSheet = ''"/>
             <FoundSheet t-if="state.found" card="state.found.card || undefined" close="() => this.state.found = null" save.bind="saveFind"/>
 
             <div t-if="state.issue" class="o_hkp_sheet_backdrop" t-on-click.self="closeIssue">

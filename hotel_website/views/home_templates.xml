@@ -47,7 +47,7 @@
                                 <button type="button" class="hw-ask__voice" title="Say it. Your browser turns your voice into text; some browsers use their maker's online service for that."><svg class="hw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.8a2.6 2.6 0 0 0-2.6 2.6v5.2a2.6 2.6 0 0 0 5.2 0V6.4A2.6 2.6 0 0 0 12 3.8zM6.6 11.2a5.4 5.4 0 0 0 10.8 0M12 16.6v3.6"/></svg><span class="visually-hidden">Say it</span></button>
                                 <button type="submit" class="hw-ask__send" aria-label="Ask">&#8594;</button>
                             </form>
-                            <div class="hw-ask__answer"><p role="status"/><a href="#"/></div>
+                            <div role="status"><div class="hw-ask__answer"><p/><a href="#"/></div></div>
                             <div class="hw-ask__ideas" role="group" aria-label="For example"><button type="button"/><button type="button"/><button type="button"/></div>
                         </section>
                         <section id="hw-tour-map" class="hw-map" aria-labelledby="hw-map-title">
@@ -83,7 +83,7 @@
                                     <h2>Restaurant</h2>
                                     <p>Round tables under the vault, with the doors open to the bay. Put dinner on your room and pay when you leave.</p>
                                     <div class="hw-stop__views" role="group" aria-label="Look closer"><button type="button" data-view="table">At the table</button><button t-if="menus" type="button" class="hw-stop__menu">Menu</button></div>
-                                    <div class="hw-actions"><a class="btn btn-primary hw-go" href="/restaurant-bar">See the restaurant</a></div>
+                                    <div class="hw-actions"><a t-if="restaurant_table" class="btn btn-primary hw-go" t-att-href="restaurant_table.website_url">Book a table</a><a t-att-class="'hw-link' if restaurant_table else 'btn btn-primary hw-go'" href="/restaurant-bar">See the restaurant</a></div>
                                 </div>
                             </article>
                             <article class="hw-stop">
@@ -92,7 +92,7 @@
                                     <h2>Bar</h2>
                                     <p>A glass at the onyx counter before dinner, or after. It goes on your room as well.</p>
                                     <div t-if="menus" class="hw-stop__views"><button type="button" class="hw-stop__menu">Menu</button></div>
-                                    <div class="hw-actions"><a class="btn btn-primary hw-go" href="/restaurant-bar">See the bar</a></div>
+                                    <div class="hw-actions"><a t-if="bar_table" class="btn btn-primary hw-go" t-att-href="bar_table.website_url">Book a seat</a><a t-att-class="'hw-link' if bar_table else 'btn btn-primary hw-go'" href="/restaurant-bar">See the bar</a></div>
                                 </div>
                             </article>
                             <article class="hw-stop">
@@ -186,12 +186,13 @@
                     <div class="hw-wrap">
                         <div class="hw-rise">
                             <h2>Less front desk, more sea</h2>
-                            <p class="hw-lead">Your booking page looks after the whole stay. No app, nothing to install.</p>
+                            <p class="hw-lead">Your booking page looks after the whole stay, right in your browser.</p>
                             <ul class="hw-asks">
                                 <li><a href="/your-stay#check-in"><strong>Check in from the sofa</strong><span>ID and signature on your phone. At the desk you only pick up the key.</span></a></li>
-                                <li t-if="request_types"><a href="/your-stay#requests"><strong>Ask once, watch it come</strong><span>Towels, a taxi, a wake-up call: see who is on the way.</span></a></li>
+                                <li t-if="request_types"><a href="/your-stay#requests"><strong>Ask once, watch it come</strong><span>Towels, a pillow, a wake-up call: see who is on the way.</span></a></li>
                                 <li t-if="'change-dates' not in switched_off"><a href="/your-stay#change-dates"><strong>Change your dates</strong><span>The new price is there before you decide.</span></a></li>
                                 <li t-if="'check-out' not in switched_off"><a href="/your-stay#check-out"><strong>Leave without the queue</strong><span>One bill for everything. Pay it and check out from the beach.</span></a></li>
+                                <li><a href="/app"><strong>The hotel on your home screen</strong><span>Put it there from your browser, like an app. Nothing to get from a store.</span></a></li>
                             </ul>
                             <div class="hw-actions"><a class="btn btn-primary hw-go" href="/your-stay">See your lantern</a></div>
                         </div>
@@ -230,9 +231,45 @@
                         <div class="hw-rise">
                             <h2>Dinner is downstairs</h2>
                             <p class="hw-lead">White linen, candles and the last light over the bay. The restaurant and the bar are open to guests and to the neighbourhood. Put it on your room and pay once, when you leave.</p>
-                            <div class="hw-actions"><a class="btn btn-primary hw-go" href="/restaurant-bar">See the restaurant and bar</a></div>
+                            <div class="hw-actions">
+                                <a t-if="restaurant_table" class="btn btn-primary hw-go" href="/restaurant-bar#table">Reserve a table</a>
+                                <a t-att-class="'hw-link' if restaurant_table else 'btn btn-primary hw-go'" href="/restaurant-bar">See the restaurant and bar</a>
+                            </div>
                         </div>
                         <div class="hw-frame hw-rise"><img class="hw-photo" t-att-src="website.hotel_picture('bar-1')" alt="The bar: blue velvet stools along a glowing onyx counter, with bottles on lit shelves and the sea at the end" loading="lazy" width="1920" height="1200"/></div>
+                    </div>
+                </section>
+                <section t-if="experiences" class="hw-section" data-name="More than a room">
+                    <div class="hw-wrap">
+                        <div class="row align-items-end mb-5 hw-rise">
+                            <div class="col-lg-7"><h2>More than a room</h2></div>
+                            <div class="col-lg-5"><p class="hw-lead mb-0">Book it before you come, or from your room. <a href="/experiences">See everything you can book</a></p></div>
+                        </div>
+                        <div class="hw-places hw-places--four hw-rise">
+                            <t t-foreach="experiences" t-as="found" t-call="hotel_website.experience_card" activity="found[0]" when="found[1]" link="found[2]" below_title="True"/>
+                        </div>
+                    </div>
+                </section>
+                <section class="hw-section pt-0" data-name="Groups and gift vouchers">
+                    <div class="hw-wrap">
+                        <div class="hw-places hw-places--two hw-rise">
+                            <a class="hw-places__card" href="/groups">
+                                <img class="hw-photo" t-att-src="website.hotel_picture('lobby')" alt="" loading="lazy" width="1920" height="1276"/>
+                                <span class="hw-places__body">
+                                    <h2>Weddings and groups</h2>
+                                    <span>Several rooms under one name, one price and one guest list that you keep.</span>
+                                    <strong>Ask for your dates</strong>
+                                </span>
+                            </a>
+                            <a t-if="website.hotel_program_on('gift')" class="hw-places__card" href="/vouchers">
+                                <img class="hw-photo" t-att-src="website.hotel_picture('hotel-dusk')" alt="" loading="lazy" width="1920" height="1276"/>
+                                <span class="hw-places__body">
+                                    <h2>Give a night by the bay</h2>
+                                    <span>A gift voucher by email, with its own code. Valid for one year.</span>
+                                    <strong>Choose an amount</strong>
+                                </span>
+                            </a>
+                        </div>
                     </div>
                 </section>
                 <div class="oe_structure" id="oe_structure_hotel_home_2"/>

@@ -89,8 +89,8 @@ class HotelStayChangeWizard(models.TransientModel):
         line.booking_id.message_post(body=self.env._(
             "Stay of %(room)s changed: check-out %(old)s → %(new)s.",
             room=line.room_id.name or line.room_type_id.name,
-            old=fields.Datetime.context_timestamp(self, old).strftime('%d %b %H:%M'),
-            new=fields.Datetime.context_timestamp(self, self.check_out).strftime('%d %b %H:%M')))
+            old=line.company_id._hotel_clock(old).strftime('%d %b %H:%M'),
+            new=line.company_id._hotel_clock(self.check_out).strftime('%d %b %H:%M')))
 
 
 class HotelBookingCancelWizard(models.TransientModel):
@@ -130,7 +130,7 @@ class HotelAddServiceWizard(models.TransientModel):
         domain="[('sale_ok', '=', True), ('hotel_product_type', '=', 'service')]")
     quantity = fields.Float(compute='_compute_quantity', store=True, readonly=False, digits='Product Unit')
     price_unit = fields.Monetary(string="Unit Price", compute='_compute_price_unit', store=True, readonly=False)
-    service_date = fields.Date(required=True, default=fields.Date.context_today)
+    service_date = fields.Date(required=True, default=lambda self: self.env.company._hotel_today())
 
     @api.depends('product_id')
     def _compute_quantity(self):
@@ -157,26 +157,31 @@ class HotelPaymentWizard(models.TransientModel):
     booking_id = fields.Many2one('hotel.booking', required=True, readonly=True, ondelete='cascade')
     company_id = fields.Many2one(related='booking_id.company_id')
     currency_id = fields.Many2one(related='booking_id.currency_id')
-    amount_to_pay = fields.Monetary(related='booking_id.amount_to_pay')
+    group_id = fields.Many2one('hotel.group', readonly=True, ondelete='cascade')
+    amount_to_pay = fields.Monetary(compute='_compute_amount_to_pay')
     amount = fields.Monetary(required=True, compute='_compute_amount', store=True, readonly=False, precompute=True)
     journal_id = fields.Many2one(
         'account.journal', string="Payment Method", required=True,
         compute='_compute_journal_id', store=True, readonly=False, precompute=True,
         domain="[('id', 'in', allowed_journal_ids)]")
     allowed_journal_ids = fields.Many2many('account.journal', compute='_compute_allowed_journal_ids')
+    shift_missing = fields.Boolean(compute='_compute_shift_missing', store=True, readonly=False, compute_sudo=False)  # as shown
+    opening_cash = fields.Monetary(
+        string="Cash in the Drawer", compute='_compute_opening_cash', store=True, readonly=False,
+        compute_sudo=False, help="Count it before you add this payment.")
     memo = fields.Char()
     checkout = fields.Boolean(help="Check the guest out once the payment is registered.")
 
-    @api.depends('booking_id')
+    @api.depends('booking_id', 'group_id')
+    def _compute_amount_to_pay(self):
+        for wizard in self:
+            wizard.amount_to_pay = wizard.group_id.amount_due if wizard.group_id else wizard.booking_id.amount_to_pay
+
+    @api.depends('booking_id', 'group_id')
     def _compute_amount(self):
         for wizard in self:
-            wizard.amount = wizard.booking_id._hotel_amount_to_pay()
-
-    @api.depends('company_id')
-    def _compute_journal_id(self):
-        Journal = self.env['account.journal']
-        for wizard in self:
-            wizard.journal_id = Journal.search(Journal._hotel_front_desk_domain(wizard.company_id), limit=1)
+            wizard.amount = wizard.group_id.amount_due if wizard.group_id \
+                else wizard.booking_id._hotel_amount_to_pay()
 
     @api.depends('company_id')
     def _compute_allowed_journal_ids(self):
@@ -184,9 +189,96 @@ class HotelPaymentWizard(models.TransientModel):
         for wizard in self:
             wizard.allowed_journal_ids = Journal.search(Journal._hotel_front_desk_domain(wizard.company_id))
 
+    @api.depends('allowed_journal_ids', 'booking_id', 'group_id')
+    def _compute_journal_id(self):
+        """Money goes back the way it came."""
+        for wizard in self:
+            journals = wizard.allowed_journal_ids._origin
+            if wizard.amount < 0:
+                payments = (wizard.group_id.payment_ids or wizard.booking_id.deposit_payment_ids).filtered(
+                    lambda payment: payment.payment_type == 'inbound' and payment.state in ('in_process', 'paid'))
+                journals = payments._origin.sorted('id', reverse=True).journal_id & journals or journals
+            wizard.journal_id = journals[:1]
+
+    def _needs_shift(self):
+        return self.journal_id.type == 'cash' and not self.env['hotel.shift']._hotel_current(self.company_id)
+
+    @api.depends('journal_id')
+    def _compute_shift_missing(self):
+        for wizard in self:
+            wizard.shift_missing = wizard._needs_shift()
+
+    @api.depends('company_id')
+    def _compute_opening_cash(self):
+        for wizard in self:
+            wizard.opening_cash = self.env['hotel.shift']._hotel_last(wizard.company_id).counted_cash
+
     def action_register(self):
         if not self.currency_id.compare_amounts(self.amount, 0):
             raise UserError(self.env._("Enter the amount received."))
-        self.booking_id._hotel_register_payment(self.amount, self.journal_id, self.memo)
+        if self._needs_shift():
+            if not self.shift_missing:
+                raise UserError(self.env._("The shift was closed in the meantime. Close this window and start again."))
+            self.env['hotel.shift']._hotel_open(self.opening_cash, self.company_id)
+        self.booking_id._hotel_register_payment(self.amount, self.journal_id, self.memo, group=self.group_id)
         if self.checkout:
             return self.booking_id.action_check_out()
+
+
+class HotelShiftWizard(models.TransientModel):
+    """The dialogs of a shift: open, cash in, cash out, count and close."""
+    _name = 'hotel.shift.wizard'
+    _description = 'Cashier Shift Step'
+
+    step = fields.Selection([('open', 'Open'), ('in', 'Cash In'), ('out', 'Cash Out'), ('close', 'Close')], required=True)
+    company_id = fields.Many2one('res.company', required=True, default=lambda self: self.env.company)
+    currency_id = fields.Many2one(related='company_id.currency_id')
+    known_cash = fields.Monetary(compute='_compute_known_cash', store=True, readonly=False, compute_sudo=False)  # as the cashier saw it
+    is_first = fields.Boolean(compute='_compute_is_first')
+    amount = fields.Monetary(compute='_compute_amount', store=True, readonly=False, compute_sudo=False)
+    difference = fields.Monetary(compute='_compute_difference')
+    note = fields.Text()
+
+    def _cash_now(self):
+        """What must be in the drawer: the last count, or what the open shift expects."""
+        Shift = self.env['hotel.shift']
+        return Shift._hotel_last(self.company_id).counted_cash if self.step == 'open' else (
+            Shift._hotel_current(self.company_id).expected_cash)
+
+    @api.depends('step', 'company_id')
+    def _compute_known_cash(self):
+        for wizard in self:
+            wizard.known_cash = wizard._cash_now()
+
+    @api.depends('step', 'company_id')
+    def _compute_is_first(self):
+        for wizard in self:
+            wizard.is_first = wizard.step == 'open' and not self.env['hotel.shift']._hotel_last(wizard.company_id)
+
+    @api.depends('step', 'known_cash')
+    def _compute_amount(self):
+        for wizard in self:
+            wizard.amount = wizard.known_cash if wizard.step == 'open' else 0.0
+
+    @api.depends('amount', 'known_cash', 'is_first')
+    def _compute_difference(self):
+        for wizard in self:
+            wizard.difference = 0.0 if wizard.is_first else wizard.currency_id.round(wizard.amount - wizard.known_cash)
+
+    def action_confirm(self):
+        Shift = self.env['hotel.shift']
+        if self.step in ('open', 'close') and self.currency_id.compare_amounts(self.known_cash, self._cash_now()):
+            raise UserError(self.env._(
+                "Cash came in or went out while you were counting. Close this window and start the count again."))
+        if self.step == 'open':
+            Shift._hotel_open(self.amount, self.company_id)
+            return
+        shift = Shift._hotel_current(self.company_id)
+        if not shift:
+            raise UserError(self.env._("No shift is open."))
+        if self.step == 'close':
+            shift._hotel_close(self.amount, self.note)
+        elif self.amount < 0:
+            raise UserError(self.env._("Enter an amount above zero."))
+        else:
+            shift._hotel_move_cash(self.amount if self.step == 'in' else -self.amount, self.note)

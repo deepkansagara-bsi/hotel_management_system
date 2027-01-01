@@ -25,6 +25,7 @@
                 </dd>
                 <dt>Price</dt><dd t-esc="price"/>
                 <dt>Source</dt><dd t-esc="props.bar.source"/>
+                <t t-if="props.bar.group"><dt>Group</dt><dd t-esc="props.bar.group"/></t>
                 <t t-if="props.bar.phone"><dt>Phone</dt><dd t-esc="props.bar.phone"/></t>
             </dl>
             <footer t-if="props.bar.movable" class="o_hms_muted">

@@ -1,4 +1,5 @@
 from odoo import api, fields, models
+from odoo.addons.hotel_base.models.hotel_frontdesk import one_hotel
 from odoo.exceptions import UserError
 
 
@@ -27,7 +28,7 @@ class HotelBooking(models.Model):
         return self.sudo().pos_order_ids.filtered(lambda order: order.state == 'draft').config_id.mapped('name')
 
     def _hotel_extra_charges(self):
-        return [(fields.Datetime.context_timestamp(self, order.date_order).date(), order.config_id.name, order.hotel_room_charge)
+        return [(self.company_id._hotel_clock(order.date_order).date(), order.config_id.name, order.hotel_room_charge)
                 for order in self._hotel_pos_charge_orders()]
 
     def action_check_out(self):
@@ -66,6 +67,7 @@ class HotelBooking(models.Model):
         return action
 
     @api.model
+    @one_hotel
     def get_pos_in_house_rooms(self):
         """Rooms of checked-in bookings, for the POS 'Charge to Room' picker."""
         lines = self.env['hotel.booking.line'].search(
@@ -91,3 +93,27 @@ class HotelBooking(models.Model):
     @api.model
     def _load_pos_data_fields(self, config):
         return ['id', 'name', 'partner_id']
+
+
+class HotelGroup(models.Model):
+    _inherit = 'hotel.group'
+
+    def _billing_is_fixed(self, billing):
+        # A closed till has booked its room charges to the guest or to the organiser (see pos.session).
+        return super()._billing_is_fixed(billing) or 'organiser' in (self.billing, billing) and any(
+            order.session_id.state == 'closed' or order.account_move
+            for booking in self.booking_ids for order in booking._hotel_pos_charge_orders())
+
+    def _reconcile(self):
+        """The organiser's payments also close the room charges a till has booked to them."""
+        super()._reconcile()
+        for group in self.sudo().filtered(lambda group: group.billing == 'organiser'):
+            payer = self.env['res.partner']._find_accounting_partner(group.partner_id)
+            charges = group.booking_ids.pos_order_ids.session_id.move_id.line_ids.filtered(
+                lambda line: line.partner_id == payer and line.debit and not line.reconciled)
+            for charge in charges:
+                credits = group.payment_ids.move_id.line_ids.filtered(
+                    lambda line: line.account_id == charge.account_id and line.parent_state == 'posted'
+                    and not line.reconciled)
+                if credits:
+                    (charge + credits).reconcile()

@@ -8,7 +8,7 @@ const ICONS = [
     ["ready", "fa-check"], ["check_in", "fa-sign-in"], ["checkin", "fa-sign-in"], ["check_out", "fa-sign-out"], ["checkout", "fa-sign-out"],
     ["pay", "fa-money"], ["wake", "fa-clock-o"], ["lost", "fa-suitcase"], ["found", "fa-suitcase"], ["date", "fa-calendar"],
     ["offer", "fa-gift"], ["upsell", "fa-gift"], ["minibar", "fa-glass"], ["laundry", "fa-shopping-basket"], ["wait", "fa-hourglass-half"],
-    ["foreign", "fa-globe"], ["book", "fa-calendar-plus-o"], ["cancel", "fa-times"],
+    ["foreign", "fa-globe"], ["shift", "fa-calculator"], ["book", "fa-calendar-plus-o"], ["cancel", "fa-times"],
 ];
 export const eventIcon = (event) => ICONS.find(([word]) => event.kind.includes(word))?.[1] || "fa-bell-o";
 

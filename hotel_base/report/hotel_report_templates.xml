@@ -316,9 +316,9 @@
                     </tr>
                     <tr>
                         <th>Arrival</th>
-                        <td><span t-field="doc.check_in" t-options="{'widget': 'datetime', 'format': 'EEE d MMM y, HH:mm'}"/></td>
+                        <td><span t-field="doc.check_in" t-options="{'widget': 'datetime', 'format': 'EEE d MMM y, HH:mm', 'tz_name': doc.company_id._hotel_tz_name()}"/></td>
                         <th>Departure</th>
-                        <td><span t-field="doc.check_out" t-options="{'widget': 'datetime', 'format': 'EEE d MMM y, HH:mm'}"/></td>
+                        <td><span t-field="doc.check_out" t-options="{'widget': 'datetime', 'format': 'EEE d MMM y, HH:mm', 'tz_name': doc.company_id._hotel_tz_name()}"/></td>
                     </tr>
                     <tr>
                         <th>Room(s)</th>
@@ -362,7 +362,7 @@
                                  style="max-height: 90px; max-width: 100%;"/>
                         </div>
                         <div class="border-top pt-1">Guest Signature<t t-if="doc.guest_signed_by">: <t t-out="doc.guest_signed_by"/></t></div>
-                        <div t-if="doc.online_checkin_date" class="small text-muted">Signed online on <span t-field="doc.online_checkin_date" t-options="{'widget': 'datetime', 'format': 'EEE d MMM y, HH:mm'}"/></div>
+                        <div t-if="doc.online_checkin_date" class="small text-muted">Signed online on <span t-field="doc.online_checkin_date" t-options="{'widget': 'datetime', 'format': 'EEE d MMM y, HH:mm', 'tz_name': doc.company_id._hotel_tz_name()}"/></div>
                     </div>
                     <div class="col-6">
                         <div style="height: 90px;"/>
@@ -514,14 +514,14 @@
                     <h5>Payments received</h5>
                     <table class="table table-sm o_main_table">
                         <thead>
-                            <tr><th>Booking</th><th>Guest</th><th>Method</th><th class="text-end">Amount</th></tr>
+                            <tr><th>For</th><th>Guest</th><th>Method</th><th class="text-end">Amount</th></tr>
                         </thead>
                         <tbody>
                             <tr t-foreach="payments" t-as="payment">
-                                <td t-out="payment.hotel_booking_id.name"/>
+                                <td t-out="payment._hotel_for()"/>
                                 <td t-out="payment.partner_id.name"/>
                                 <td t-out="payment.journal_id.name"/>
-                                <td class="text-end"><span t-field="payment.amount"/></td>
+                                <td class="text-end"><span t-out="payment.amount if payment.payment_type == 'inbound' else -payment.amount" t-options='{"widget": "monetary", "display_currency": currency}'/></td>
                             </tr>
                             <tr class="fw-bold">
                                 <td colspan="3">Total</td>
@@ -529,6 +529,36 @@
                             </tr>
                         </tbody>
                     </table>
+
+                    <t t-if="shifts">
+                        <h5>Cashier shifts</h5>
+                        <p t-if="shifts.filtered(lambda shift: shift.state == 'open')" class="fw-bold text-danger">
+                            A shift is still open: count the drawer and close it.
+                        </p>
+                        <table class="table table-sm o_main_table">
+                            <thead>
+                                <tr><th>Cashier</th><th>Opened</th><th>Closed</th><th class="text-end">Expected</th><th class="text-end">Counted</th><th class="text-end">Difference</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr t-foreach="shifts" t-as="shift">
+                                    <td t-out="shift.user_id.name"/>
+                                    <td><span t-field="shift.opened_on" t-options="{'widget': 'datetime', 'format': 'EEE d MMM, HH:mm', 'tz_name': shift.company_id._hotel_tz_name()}"/></td>
+                                    <t t-if="shift.state == 'closed'">
+                                        <td><span t-field="shift.closed_on" t-options="{'widget': 'datetime', 'format': 'EEE d MMM, HH:mm', 'tz_name': shift.company_id._hotel_tz_name()}"/></td>
+                                        <td class="text-end"><span t-field="shift.expected_cash"/></td>
+                                        <td class="text-end"><span t-field="shift.counted_cash"/></td>
+                                        <td class="text-end"><span t-field="shift.difference"/></td>
+                                    </t>
+                                    <t t-else="">
+                                        <td class="fw-bold">Still open</td>
+                                        <td class="text-end"><span t-field="shift.expected_cash"/></td>
+                                        <td/>
+                                        <td/>
+                                    </t>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </t>
 
                     <h5>Guests in house</h5>
                     <table class="table table-sm o_main_table">
@@ -540,7 +570,7 @@
                                 <td t-out="booking.name"/>
                                 <td t-out="booking.partner_id.name"/>
                                 <td t-out="', '.join(booking.line_ids.room_id.mapped('name'))"/>
-                                <td><span t-field="booking.check_out" t-options="{'widget': 'datetime', 'format': 'EEE d MMM y, HH:mm'}"/></td>
+                                <td><span t-field="booking.check_out" t-options="{'widget': 'datetime', 'format': 'EEE d MMM y, HH:mm', 'tz_name': booking.company_id._hotel_tz_name()}"/></td>
                                 <td class="text-end"><span t-field="booking.amount_guest_due"/></td>
                             </tr>
                         </tbody>
@@ -554,13 +584,89 @@
                                 <tr t-foreach="no_shows" t-as="booking">
                                     <td t-out="booking.name"/>
                                     <td t-out="booking.partner_id.name"/>
-                                    <td><span t-field="booking.check_in" t-options="{'widget': 'datetime', 'format': 'EEE d MMM y, HH:mm'}"/></td>
+                                    <td><span t-field="booking.check_in" t-options="{'widget': 'datetime', 'format': 'EEE d MMM y, HH:mm', 'tz_name': booking.company_id._hotel_tz_name()}"/></td>
                                     <td class="text-end"><span t-field="booking.amount_due"/></td>
                                 </tr>
                             </tbody>
                         </table>
                     </t>
                 </div>
+            </t>
+        </t>
+    </template>
+
+    <!-- Cashier shift: the drawer from count to count -->
+    <template id="report_hotel_shift">
+        <t t-call="web.html_container">
+            <t t-set="hms_internal" t-value="True"/>
+            <!-- Whoever may read the shift sees its cash lines too; sudo comes after that check -->
+            <t t-set="allowed" t-value="docs.check_access('read')"/>
+            <t t-foreach="docs.sudo()" t-as="doc">
+                <t t-set="company" t-value="doc.company_id"/>
+                <t t-set="counted" t-value="('in_process', 'paid')"/>
+                <t t-set="payments" t-value="doc.payment_ids.filtered(lambda payment: payment.state != 'draft').sorted('id')"/>
+                <t t-call="web.external_layout">
+                    <div class="page">
+                        <h2>Cashier Shift</h2>
+                        <div class="row mb-4" id="informations">
+                            <div class="col"><strong>Cashier</strong><div t-field="doc.user_id"/></div>
+                            <div class="col"><strong>Opened</strong><div t-field="doc.opened_on" t-options="{'widget': 'datetime', 'format': 'EEE d MMM y, HH:mm', 'tz_name': doc.company_id._hotel_tz_name()}"/></div>
+                            <div class="col"><strong>Closed</strong>
+                                <div t-if="doc.closed_on" t-field="doc.closed_on" t-options="{'widget': 'datetime', 'format': 'EEE d MMM y, HH:mm', 'tz_name': doc.company_id._hotel_tz_name()}"/>
+                                <div t-else="">Still open</div>
+                            </div>
+                            <div class="col" t-if="doc.closed_by and doc.closed_by != doc.user_id"><strong>Closed by</strong><div t-field="doc.closed_by"/></div>
+                        </div>
+
+                        <h5>Cash in the drawer</h5>
+                        <table class="table table-sm o_main_table">
+                            <tbody>
+                                <tr><td>Counted at the opening</td><td class="text-end"><span t-field="doc.opening_cash"/></td></tr>
+                                <tr t-if="doc.opening_difference"><td class="ps-4">Difference with the last shift (in the line above)</td><td class="text-end"><span t-field="doc.opening_difference"/></td></tr>
+                                <tr><td>Cash from guests</td><td class="text-end"><span t-field="doc.cash_taken"/></td></tr>
+                                <tr t-foreach="doc.cash_line_ids.sorted('id')" t-as="line">
+                                    <td><t t-if="line.amount &gt; 0">Cash in: </t><t t-else="">Cash out: </t><t t-out="line.payment_ref"/></td>
+                                    <td class="text-end"><span t-field="line.amount"/></td>
+                                </tr>
+                                <tr class="fw-bold"><td>Should be in the drawer</td><td class="text-end"><span t-field="doc.expected_cash"/></td></tr>
+                                <t t-if="doc.state == 'closed'">
+                                    <tr><td>Counted at the end</td><td class="text-end"><span t-field="doc.counted_cash"/></td></tr>
+                                    <tr class="fw-bold"><td>Difference</td><td class="text-end"><span t-field="doc.difference"/></td></tr>
+                                </t>
+                            </tbody>
+                        </table>
+
+                        <h5>Payments of guests</h5>
+                        <table class="table table-sm o_main_table">
+                            <thead>
+                                <tr><th>For</th><th>Guest</th><th class="text-end">Amount</th></tr>
+                            </thead>
+                            <tbody>
+                                <t t-foreach="payments.grouped('journal_id').items()" t-as="method">
+                                    <tr t-foreach="method[1]" t-as="payment">
+                                        <td t-out="payment._hotel_for()"/>
+                                        <td><t t-out="payment.partner_id.name"/><t t-if="payment.state not in counted"> (not counted: cancelled)</t></td>
+                                        <td class="text-end"><span t-field="payment.amount_company_currency_signed"/></td>
+                                    </tr>
+                                    <tr class="fw-bold">
+                                        <td colspan="2" t-out="method[0].name"/>
+                                        <td class="text-end"><span t-out="sum(method[1].filtered(lambda payment: payment.state in counted).mapped('amount_company_currency_signed'))" t-options='{"widget": "monetary", "display_currency": doc.currency_id}'/></td>
+                                    </tr>
+                                </t>
+                                <tr t-if="not payments"><td colspan="3">None</td></tr>
+                            </tbody>
+                        </table>
+
+                        <t t-if="doc.handover_note">
+                            <h5>For the next cashier</h5>
+                            <p t-field="doc.handover_note"/>
+                        </t>
+                        <div class="row mt-5">
+                            <div class="col-5"><div class="border-top pt-1">Cashier</div></div>
+                            <div class="col-5 offset-2"><div class="border-top pt-1">Manager</div></div>
+                        </div>
+                    </div>
+                </t>
             </t>
         </t>
     </template>
@@ -575,8 +681,8 @@
                     <div class="page">
                         <h2><t t-out="company.hotel_register_name"/> <small class="text-muted" t-out="doc.booking_id.name"/></h2>
                         <p class="text-muted">Registration of a foreign guest.
-                            <t t-if="doc.submitted_on">Typed into the government portal on <span t-field="doc.submitted_on" t-options="{'widget': 'datetime', 'format': 'd MMM y, HH:mm'}"/>, reference <strong t-out="doc.submitted_ref"/>.</t>
-                            <t t-elif="doc.due">To be typed into the government portal by <span t-field="doc.due" t-options="{'widget': 'datetime', 'format': 'd MMM y, HH:mm'}"/>.</t>
+                            <t t-if="doc.submitted_on">Typed into the government portal on <span t-field="doc.submitted_on" t-options="{'widget': 'datetime', 'format': 'd MMM y, HH:mm', 'tz_name': doc.company_id._hotel_tz_name()}"/>, reference <strong t-out="doc.submitted_ref"/>.</t>
+                            <t t-elif="doc.due">To be typed into the government portal by <span t-field="doc.due" t-options="{'widget': 'datetime', 'format': 'd MMM y, HH:mm', 'tz_name': doc.company_id._hotel_tz_name()}"/>.</t>
                         </p>
                         <table class="table table-sm table-bordered mb-0" style="font-size: 12px;">
                             <t t-foreach="doc.sheet" t-as="group">

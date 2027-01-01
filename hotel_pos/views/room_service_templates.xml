@@ -71,6 +71,7 @@
                     </div>
                     <main id="hrs-ask" t-att-role="'tabpanel' if outlets else None" t-att-aria-labelledby="'hrs-tab-ask' if outlets else None">
                         <t t-call="hotel_base.guest_requests"/>
+                        <a t-if="places_url" class="o_hrs_call" t-att-href="places_url"><span>Book a table, a treatment or a car</span></a>
                         <section class="o_hrs_stay" aria-labelledby="hrs-stay-title">
                             <h2 id="hrs-stay-title">Your stay</h2>
                             <div class="o_hrs_ribbon"/>

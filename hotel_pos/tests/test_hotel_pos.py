@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from odoo import Command, fields
 from odoo.exceptions import UserError, ValidationError
-from odoo.tests import tagged
+from odoo.tests import new_test_user, tagged
 
 from odoo.addons.point_of_sale.tests.common import TestPoSCommon
 from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
@@ -273,3 +273,116 @@ class TestHotelPosTour(TestPointOfSaleHttpCommon, HotelPosCommon):
         self.assertEqual(self.booking.pos_charge_amount, 10.2)
         result = self.make_jsonrpc_request(f'/room-service/{token}/orders')
         self.assertEqual(result['orders'][0]['status'], 'served')
+
+
+@tagged('post_install', '-at_install')
+class TestHotelPosPoints(TestPoSCommon, HotelPosCommon):
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.config = cls.basic_config
+        cls._setup_hotel()
+        cls.sandwich = cls.create_product('Club Sandwich', cls.categ_basic, 20.0)
+
+    def test_a_restaurant_bill_charged_to_the_room_gives_points_once(self):
+        """The till gives them; check-out gives none for the same bill."""
+        Program = self.env['loyalty.program']
+        Program._hotel_setup_points()
+        program = Program._hotel_program('points', self.config.company_id)
+        self.assertIn(program, self.config._get_program_ids())
+        self.assertNotIn(Program._hotel_program('gift', self.config.company_id), self.config._get_program_ids())
+        self.booking.folio_id = self.env['sale.order'].create({
+            'partner_id': self.guest.id, 'order_line': [Command.create(
+                {'product_id': self.booking.line_ids.room_type_id.product_id.id, 'price_unit': 100.0, 'tax_ids': False})]})
+        self._start_pos_session(self.cash_pm1 | self.room_pm, 0)
+        order = self._create_orders([{
+            'pos_order_lines_ui_args': [(self.sandwich, 2)], 'payments': [(self.room_pm, 40.0)], 'customer': self.guest,
+            'pos_order_ui_args': {'hotel_booking_id': self.booking.id, 'hotel_room_id': self.room.id},
+        }]).popitem()[1]
+        order.confirm_coupon_programs({-1: {'points': 40, 'program_id': program.id, 'partner_id': self.guest.id}})
+        self.assertEqual(self.guest._hotel_points()['points'], 40)
+        self.booking._hotel_give_stay_points()
+        self.assertEqual(self.guest._hotel_points()['points'], 140, "The room only: the restaurant bill counted at the till")
+
+
+@tagged('post_install', '-at_install')
+class TestHotelPosGroup(TestPoSCommon, HotelPosCommon):
+    """A group whose organiser pays everything: a till order charged to a room is the organiser's debt, once."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.config = cls.basic_config
+        cls._setup_hotel()
+        cls.sandwich = cls.create_product('Club Sandwich', cls.categ_basic, 20.0)
+        cls.company.write({'hotel_cancel_policy_id': False, 'hotel_early_checkin_product_id': False,
+                           'hotel_late_checkout_product_id': False})
+        cls.organiser = cls.env['res.partner'].create({'name': 'Meera Rao', 'hotel_id_number': 'MR-1'})
+        cls.guest.hotel_id_number = 'G-1'
+
+    def _group_stay(self, billing):
+        room_type = self.room.room_type_id
+        room_type.product_id.write({'list_price': 100.0, 'taxes_id': False})
+        room = self.env['hotel.room'].create({'name': '205', 'room_type_id': room_type.id})
+        today = fields.Date.context_today(self.booking)
+        group = self.env['hotel.group'].create({
+            'name': 'Rao Wedding', 'partner_id': self.organiser.id, 'arrival': today,
+            'departure': today + timedelta(days=1), 'billing': billing,
+            'room_plan': [{'type': room_type.id, 'rooms': 1, 'price': 0}]})
+        group.action_block()
+        group.action_confirm()
+        booking = group._active_bookings()
+        booking._hotel_name_room('Hotel Guest')
+        booking.partner_id.hotel_id_number = 'G-1'
+        booking.line_ids.room_id = room
+        booking.action_check_in()
+        return group, booking
+
+    def _charge(self, booking, **extra):
+        return self._create_orders([{
+            'pos_order_lines_ui_args': [(self.sandwich, 2)], 'payments': [(self.room_pm, 40.0)],
+            'customer': booking.partner_id, 'pos_order_ui_args': {
+                'hotel_booking_id': booking.id, 'hotel_room_id': booking.line_ids.room_id.id}, **extra,
+        }]).popitem()[1]
+
+    def _owes(self, partner):
+        lines = self.env['account.move.line'].search([
+            ('partner_id', '=', partner.id), ('parent_state', '=', 'posted'),
+            ('account_id.account_type', '=', 'asset_receivable')])
+        return sum(lines.mapped('balance'))
+
+    def test_a_till_order_is_the_organisers_debt_once(self):
+        group, booking = self._group_stay('organiser')
+        self._start_pos_session(self.cash_pm1 | self.room_pm, 0)
+        self._charge(booking)
+        self.pos_session.action_pos_session_closing_control()
+        self.assertEqual(self.pos_session.state, 'closed')
+        self.assertEqual((self._owes(booking.partner_id), self._owes(self.organiser)), (0, 40))
+        with self.assertRaisesRegex(UserError, "can no longer be changed"):
+            group.billing = 'rooms'
+        booking.action_check_out()
+        self.assertEqual(booking.state, 'checked_out')
+        group.action_invoice_organiser()
+        self.assertEqual((self._owes(booking.partner_id), self._owes(self.organiser)), (0, 140))
+        self.assertEqual(group.amount_due, 140)
+        bank = self.company_data['default_journal_bank']
+        booking._hotel_register_payment(140, bank, group=group)
+        self.assertEqual((group.amount_due, self._owes(self.organiser), self._owes(booking.partner_id)), (0, 0, 0))
+        self.assertFalse(self.env['account.move.line'].search([
+            ('partner_id', '=', self.organiser.id), ('account_id.account_type', '=', 'asset_receivable'),
+            ('parent_state', '=', 'posted'), ('reconciled', '=', False)]), "nothing stays open")
+
+    def test_no_till_invoice_for_the_guest_when_the_organiser_pays(self):
+        _group, booking = self._group_stay('organiser')
+        self._start_pos_session(self.cash_pm1 | self.room_pm, 0)
+        with self.assertRaisesRegex(ValidationError, "without an invoice"):
+            self._charge(booking, is_invoiced=True)
+
+    def test_a_waiter_may_invoice_a_guest_of_a_group(self):
+        _group, booking = self._group_stay('own')
+        waiter = new_test_user(self.env, 'group_waiter', groups='point_of_sale.group_pos_user', company_id=self.company.id)
+        self._start_pos_session(self.cash_pm1 | self.room_pm, 0)
+        order = self._charge(booking)
+        order.to_invoice = True
+        order.with_user(waiter).action_pos_order_paid()

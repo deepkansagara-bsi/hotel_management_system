@@ -159,7 +159,7 @@ class HotelForeignGuest(models.Model):
         if field.type == 'date':
             return value.strftime('%d/%m/%Y')
         if field.type == 'datetime':
-            return format_datetime(self.env, value, tz=self.company_id.partner_id.tz or 'UTC', dt_format='dd/MM/yyyy HH:mm')
+            return format_datetime(self.env, value, tz=self.company_id._hotel_tz_name(), dt_format='dd/MM/yyyy HH:mm')
         if field.type == 'selection':
             return dict(field._description_selection(self.env))[value]
         return value.display_name if field.type == 'many2one' else value
@@ -223,7 +223,7 @@ class HotelForeignGuest(models.Model):
         for record in records:
             row = (record.partner_id.name if name == 'partner_id' else record._hotel_value(name) for name in names)
             writer.writerow(f"'{cell}" if FORMULA.match(cell) else cell for cell in row)
-        filename = f'foreign-guests-{fields.Date.context_today(self)}.csv'
+        filename = f'foreign-guests-{self.env.company._hotel_today()}.csv'
         Attachment = self.env['ir.attachment']
         Attachment.search([('res_model', '=', self._name), ('name', '=', filename), ('create_uid', '=', self.env.uid)]).unlink()
         export = Attachment.create({'name': filename, 'raw': out.getvalue().encode('utf-8-sig'), 'mimetype': 'text/csv',
@@ -235,7 +235,7 @@ class HotelForeignGuest(models.Model):
     # ------------------------------------------------------------------
     def _hotel_due_text(self):
         self.ensure_one()
-        when = format_datetime(self.env, self.due, tz=self.company_id.partner_id.tz or 'UTC', dt_format='EEE d MMM, HH:mm')
+        when = format_datetime(self.env, self.due, tz=self.company_id._hotel_tz_name(), dt_format='EEE d MMM, HH:mm')
         name = self.company_id.hotel_register_name
         if self._hotel_urgency() == '1_overdue':
             return self.env._("%(register)s was due %(when)s", register=name, when=when)
@@ -262,7 +262,7 @@ class HotelForeignGuest(models.Model):
                 user = self.env.ref('hotel_base.group_hotel_receptionist').sudo().all_user_ids.filtered(
                     lambda u: record.company_id in u.company_ids and not u._is_superuser())[:1]
             record.activity_schedule('mail.mail_activity_data_todo', summary=text, user_id=user.id or self.env.uid,
-                                     date_deadline=fields.Date.context_today(record, record.due))
+                                     date_deadline=record.company_id._hotel_clock(record.due).date())
 
     @api.model
     def _hotel_attention(self):

@@ -6,3 +6,6 @@ access_hotel_amenity_portal,hotel.amenity portal,hotel_base.model_hotel_amenity,
 access_hotel_booking_portal,hotel.booking portal,hotel_base.model_hotel_booking,base.group_portal,1,0,0,0
 access_hotel_waitlist_user,hotel.waitlist user,model_hotel_waitlist,hotel_base.group_hotel_receptionist,1,1,1,0
 access_hotel_waitlist_manager,hotel.waitlist manager,model_hotel_waitlist,hotel_base.group_hotel_manager,1,1,1,1
+access_hotel_activity_public,hotel.activity public,hotel_base.model_hotel_activity,base.group_public,1,0,0,0
+access_hotel_activity_portal,hotel.activity portal,hotel_base.model_hotel_activity,base.group_portal,1,0,0,0
+access_hotel_reservation_portal,hotel.reservation portal,hotel_base.model_hotel_reservation,base.group_portal,1,0,0,0

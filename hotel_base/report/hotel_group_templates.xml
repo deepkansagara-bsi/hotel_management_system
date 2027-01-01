@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="report_hotel_rooming_list">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="group">
+                <t t-set="company" t-value="group.company_id"/>
+                <t t-call="web.external_layout">
+                    <t t-set="hms_internal" t-value="True"/>
+                    <div class="page">
+                        <h2>Rooming List</h2>
+                        <p>
+                            <strong t-out="group.name"/> (<span t-out="group.reference"/>) · Organiser: <span t-out="group.partner_id.name"/><t t-if="group.organiser_phone">, <span t-out="group.organiser_phone"/></t><br/>
+                            <span t-field="group.arrival" t-options="{'widget': 'date', 'format': 'EEE d MMM y'}"/> to <span t-field="group.departure" t-options="{'widget': 'date', 'format': 'EEE d MMM y'}"/> · <span t-out="group.room_count"/> rooms
+                        </p>
+                        <table class="table table-sm o_main_table">
+                            <thead><tr><th>Room</th><th>Type</th><th>Guest</th><th>Also in the Room</th><th>Phone</th><th>Arrival</th><th>Departure</th></tr></thead>
+                            <tbody>
+                                <tr t-foreach="group._active_bookings().sorted(lambda b: (b.group_room_id.name or '~', b.group_guest_name or '~'))" t-as="booking">
+                                    <td t-out="booking.group_room_id.name or '-'"/>
+                                    <td t-out="booking.group_room_type_id.name"/>
+                                    <td t-out="booking.group_guest_name or 'Name to come'"/>
+                                    <td t-out="booking.group_companions"/>
+                                    <td t-out="booking.group_phone or ''"/>
+                                    <td><span t-field="booking.check_in" t-options="{'format': 'd MMM, HH:mm', 'tz_name': group.company_id._hotel_tz_name()}"/></td>
+                                    <td><span t-field="booking.check_out" t-options="{'format': 'd MMM, HH:mm', 'tz_name': group.company_id._hotel_tz_name()}"/></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <p t-if="group.note" t-out="group.note" style="white-space: pre-line"/>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+
+    <record id="action_report_hotel_rooming_list" model="ir.actions.report">
+        <field name="name">Rooming List</field>
+        <field name="model">hotel.group</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">hotel_base.report_hotel_rooming_list</field>
+        <field name="report_file">hotel_base.report_hotel_rooming_list</field>
+        <field name="print_report_name">'Rooming List - %s' % object.name</field>
+        <field name="binding_model_id" ref="model_hotel_group"/>
+        <field name="binding_type">report</field>
+    </record>
+</odoo>

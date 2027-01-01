@@ -1,11 +1,11 @@
 {
     'name': 'Hotel POS',
-    'version': '19.0.1.0.0',
+    'version': '19.0.1.1.0',
     'category': 'Services/Hotel',
     'summary': 'Charge restaurant, bar and room-service orders to a guest room; requests and room service by QR code',
     'author': 'Botspot Infoware Pvt. Ltd.',
     'license': 'LGPL-3',
-    'depends': ['hotel_base', 'pos_restaurant', 'pos_self_order'],
+    'depends': ['hotel_base', 'pos_restaurant', 'pos_self_order', 'pos_loyalty'],
     'data': [
         'security/ir.model.access.csv',
         'views/pos_views.xml',
@@ -15,6 +15,7 @@
         'report/hotel_room_qr_templates.xml',
         'views/hotel_room_views.xml',
         'views/room_service_templates.xml',
+        'views/hotel_activity_views.xml',
     ],
     'demo': [
         'data/hotel_pos_demo.xml',

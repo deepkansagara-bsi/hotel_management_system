@@ -126,7 +126,7 @@ class HotelChannelReservation(models.Model):
         check_in, check_out = to_date(payload['check_in']), to_date(payload['check_out'])
         if check_out <= check_in:
             raise ValueError(_("The departure must be after the arrival."))
-        if check_in < fields.Date.context_today(channel) and not self.search_count(
+        if check_in < channel.company_id._hotel_today() and not self.search_count(
                 [('channel_id', '=', channel.id), ('external_ref', '=', ref)]):
             raise ValueError(_("The arrival %s is in the past: new reservations must start today or later.",
                                format_date(self.env, check_in, date_format=GUEST_DATE)))
@@ -178,7 +178,7 @@ class HotelChannelReservation(models.Model):
         overbooked and its responsible gets a to-do; nothing is ever dropped silently."""
         for reservation in self:
             reservation = reservation.sudo().with_company(reservation.company_id).with_context(
-                tz=reservation.company_id.partner_id.tz or self.env.user.tz or 'UTC')
+                tz=reservation.company_id._hotel_tz_name())
             try:
                 with self.env.cr.savepoint():
                     state, message = reservation._hotel_apply_one()

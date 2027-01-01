@@ -72,7 +72,8 @@ class TestDocuments(TransactionCase):
         self.assertIn(self.room.name, self._assert_hotel_document('sale.report_saleorder', order))
         self._assert_hotel_document('sale.report_saleorder_pro_forma', order)
         payment = self.env['account.payment'].create({
-            'partner_id': self.guest.id, 'amount': 50, 'payment_type': 'inbound', 'partner_type': 'customer'})
+            'partner_id': self.guest.id, 'amount': 50, 'payment_type': 'inbound', 'partner_type': 'customer',
+            'journal_id': self.env['account.journal'].search([('type', '=', 'bank'), ('company_id', '=', self.env.company.id)], limit=1).id})
         payment.action_post()
         self._assert_hotel_document('account.report_payment_receipt', payment)
 

@@ -70,6 +70,14 @@ class TestStayPage(HttpCase):
         self.env['sale.order.line'].create(booking.line_ids._hotel_checkout_vals(fields.Datetime.now()))
         self.assertAlmostEqual(booking._hotel_amount_to_pay(), bill['due'], msg="Nothing is asked twice once the nights are posted")
 
+    def test_no_offers_on_the_organisers_bill(self):
+        booking = self._in_house()
+        self.assertTrue(booking._website_offers())
+        booking.group_id = self.env['hotel.group'].create({
+            'name': 'Stay group', 'partner_id': self.env['res.partner'].create({'name': 'Organiser'}).id,
+            'arrival': self.arrival, 'departure': self.arrival + timedelta(days=1), 'billing': 'organiser'})
+        self.assertFalse(booking._website_offers())
+
     def test_upgrade_price_and_undo(self):
         booking = self._booking()
         self.assertEqual(booking._hotel_amount_to_pay(), 345)
@@ -171,6 +179,20 @@ class TestStayPage(HttpCase):
             booking.amount_guest_due, self.env['account.journal'].search([('type', '=', 'bank'), ('company_id', '=', self.company.id)], limit=1))
         self.assertEqual(booking._website_checkout('0.00', now)[0], 'done')
         self.assertEqual((booking.state, booking.line_ids.room_id.housekeeping_state), ('checked_out', 'dirty'))
+
+    def test_checkout_waits_for_what_goes_on_the_room(self):
+        booking = self._in_house()
+        massage = self.env['product.product'].create(
+            {'name': 'Stay massage', 'type': 'service', 'hotel_product_type': 'service', 'list_price': 60})
+        spa = self.env['hotel.activity'].create({'name': 'Stay spa', 'kind': 'spa', 'product_id': massage.id})
+        self.env['hotel.reservation'].create(
+            {'activity_id': spa.id, 'partner_id': self.guest.id, 'start': fields.Datetime.now() - timedelta(hours=1)})
+        now = fields.Datetime.now()
+        next_step, message = booking._website_checkout(f"{booking._website_bill(now)['due']:.2f}", now)
+        self.assertEqual(next_step, 'look')
+        self.assertIn('not on your bill yet', message)
+        page = self.url_open(f'/my/bookings/{booking.id}?access_token={booking._portal_ensure_token()}').text
+        self.assertIn('Not on your bill yet: Stay spa', page)
 
     def test_checkout_not_before_the_last_day(self):
         booking = self._in_house(hours_left=72)

@@ -42,8 +42,8 @@ class TestHousekeeping(TransactionCase):
     def test_checkout_creates_cleaning_tasks(self):
         booking = self._in_house_booking(self.room1 + self.room2)
         booking.action_check_out()  # posts the last charges and asks for payment
-        cash = self.env['account.journal'].search([('type', '=', 'cash'), ('company_id', '=', booking.company_id.id)], limit=1)
-        booking._hotel_register_payment(booking.amount_due, cash)
+        bank = self.env['account.journal'].search([('type', '=', 'bank'), ('company_id', '=', booking.company_id.id)], limit=1)
+        booking._hotel_register_payment(booking.amount_due, bank)
         booking.action_check_out()
         tasks = self.Task.search([('room_id', 'in', (self.room1 + self.room2).ids)])
         self.assertEqual(tasks.room_id, self.room1 + self.room2)
@@ -245,8 +245,8 @@ class TestHousekeeping(TransactionCase):
         booking = self._in_house_booking(self.room1)
         stayover = self.Task.create({'room_id': self.room1.id, 'task_type': 'stayover'})
         booking.action_check_out()
-        cash = self.env['account.journal'].search([('type', '=', 'cash'), ('company_id', '=', booking.company_id.id)], limit=1)
-        booking._hotel_register_payment(booking.amount_due, cash)
+        bank = self.env['account.journal'].search([('type', '=', 'bank'), ('company_id', '=', booking.company_id.id)], limit=1)
+        booking._hotel_register_payment(booking.amount_due, bank)
         booking.action_check_out()
         self.assertFalse(stayover.exists(), "The open stay-over task is closed with the stay")
         self.assertEqual(self.Task.search([('room_id', '=', self.room1.id)]).mapped('task_type'), ['checkout'])

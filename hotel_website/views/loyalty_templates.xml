@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <!-- How points count, from the hotel's settings -->
+    <template id="points_rule">
+        <t t-set="company" t-value="hotel_company.sudo()"/>
+        <t t-if="company.hotel_points_per_amount">You get <t t-out="'%g' % company.hotel_points_per_amount"/> <t t-if="company.hotel_points_per_amount == 1">point</t><t t-else="">points</t> for every <t t-out="stay.money(1)"/> of your stay before tax, at check-out.</t>
+        <t t-out="company.hotel_points_block"/> points take <t t-out="stay.money(company._hotel_points_worth(company.hotel_points_block), True)"/> off a room bill.
+    </template>
+
     <!-- A guest's loyalty tier, stay history, benefits and the way to the next tier -->
     <template id="member_card">
         <t t-set="tier" t-value="member.hotel_tier_id"/>
@@ -17,7 +24,8 @@
             <p t-if="next_tier[0]" class="hw-member__next">
                 <t t-out="next_tier[1]"/> more <t t-if="next_tier[1] == 1">night</t><t t-else="">nights</t> to <t t-out="next_tier[0].name"/>.
             </p>
-            <p t-if="tier.pricelist_id" class="hw-member__next">Signed in, you see your member rate when you book.</p>
+            <p t-if="tier.pricelist_id" class="hw-member__next">Logged in, you see your member rate when you book.</p>
+            <p t-if="member == request.env.user.partner_id and website.hotel_program_on('points')" class="hw-member__next"><strong class="hw-num" t-out="member.with_company(request.env.company)._hotel_points()['points']"/> points. <a href="/my/points">My points and vouchers</a></p>
         </section>
     </template>
 
@@ -25,7 +33,8 @@
     <template id="tier_lights">
         <section t-if="tiers" class="hw-section hw-levels" data-name="Nights that count">
             <div class="hw-wrap">
-                <div class="hw-rise"><h2>Nights that count</h2><p class="hw-lead">Every stay lights the next one. You reach a level by staying, and it comes with you.</p></div>
+                <div class="hw-rise"><h2>Nights that count</h2><p class="hw-lead">Every stay lights the next one. You reach a level by staying, and it comes with you.</p>
+                    <p t-if="website.hotel_program_on('points')"><t t-call="hotel_website.points_rule"/> <a href="/my/points">My points</a></p></div>
                 <ol t-attf-style="--count: {{len(tiers)}}">
                     <li t-foreach="tiers" t-as="tier" t-attf-style="--lit: {{(tier_index + 1) / len(tiers)}}; --i: {{tier_index}}">
                         <img t-attf-src="/hotel/lantern/{{'%016x' % (tier.id * 0x9e3779b97f4a7c15 % 2**64)}}.svg" alt="" loading="lazy" width="240" height="360"/>

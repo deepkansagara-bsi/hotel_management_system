@@ -21,6 +21,12 @@
         <field name="path">hotel-manager</field>
     </record>
 
+    <record id="action_hotel_all_hotels" model="ir.actions.client">
+        <field name="name">All Hotels</field>
+        <field name="tag">hotel_all_hotels</field>
+        <field name="path">all-hotels</field>
+    </record>
+
     <menuitem id="menu_hotel_frontdesk_dashboard" groups="group_hotel_receptionist" name="Dashboard" parent="menu_hotel_frontdesk"
               action="action_hotel_frontdesk_dashboard" sequence="10"/>
     <menuitem id="menu_hotel_tape_chart" groups="group_hotel_receptionist" name="Tape Chart" parent="menu_hotel_frontdesk"
@@ -29,4 +35,6 @@
               action="action_hotel_walkin" sequence="30"/>
     <menuitem id="menu_hotel_manager_dashboard" name="Manager Dashboard" parent="menu_hotel_reporting"
               action="action_hotel_manager_dashboard" sequence="10"/>
+    <menuitem id="menu_hotel_all_hotels" name="All Hotels" parent="menu_hotel_reporting"
+              action="action_hotel_all_hotels" sequence="15"/>
 </odoo>

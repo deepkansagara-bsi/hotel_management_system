@@ -33,7 +33,7 @@ class Stay:
 
     def __init__(self, env, params, own_hold=None):
         env = env(su=True)
-        self.env = env = env(context={**env.context, 'tz': env.company.partner_id.tz or env.user.tz or 'UTC'})
+        self.env = env = env(context={**env.context, 'tz': env.company._hotel_tz_name()})
         self.today = fields.Date.context_today(env['hotel.booking'])
         self.kind = 'day_use' if params.get('kind') == 'day_use' else 'night'
         self.adults = _int(params.get('adults'), 2, 1, 12)

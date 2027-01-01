@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="hotel_base.RoomPlanField">
+        <div class="table-responsive w-100">
+            <table class="table table-sm align-middle mb-1">
+                <thead>
+                    <tr>
+                        <th>Room Type</th><th class="text-end">Free on these Dates</th><th class="text-end">Booked for the Group</th>
+                        <th class="text-end">Rooms Wanted</th><th class="text-end">Group Price per Night</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr t-foreach="state.types" t-as="type" t-key="type.id">
+                        <td t-esc="type.name"/>
+                        <td class="text-end" t-esc="type.free"/>
+                        <td class="text-end" t-esc="type.blocked"/>
+                        <td class="text-end">
+                            <t t-if="props.readonly" t-esc="entry(type).rooms"/>
+                            <input t-else="" type="number" min="0" class="o_input text-end w-auto" style="max-width: 6rem"
+                                   t-att-aria-label="'Rooms of ' + type.name" t-att-value="entry(type).rooms"
+                                   t-on-change="(ev) => this.update(type, 'rooms', ev.target.value)"/>
+                        </td>
+                        <td class="text-end">
+                            <t t-if="props.readonly or priceLocked(type)"><t t-esc="entry(type).price or type.price"/></t>
+                            <input t-else="" type="number" min="0" step="any" class="o_input text-end w-auto" style="max-width: 9rem"
+                                   t-att-aria-label="'Group price of ' + type.name" t-att-value="entry(type).price or ''"
+                                   t-att-placeholder="type.price" t-on-change="(ev) => this.update(type, 'price', ev.target.value)"/>
+                        </td>
+                    </tr>
+                    <tr class="fw-bold"><td colspan="3">Total</td><td class="text-end" t-esc="total"/><td/></tr>
+                </tbody>
+            </table>
+            <div class="text-muted small">Without a group price the rooms cost what the rate plan says.</div>
+        </div>
+    </t>
+</templates>

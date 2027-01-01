@@ -56,7 +56,7 @@ class HotelRoom(models.Model):
 
     def _compute_occupancy_state(self):
         now = fields.Datetime.now()
-        today = fields.Date.context_today(self)
+        today = self.env.company._hotel_today()
         # sudo: housekeepers see the state of a room without access to the bookings behind it
         Line = self.env['hotel.booking.line'].sudo()
         blocked = self.sudo()._search_overlapping_blocks(now, now + timedelta(seconds=1)).room_id
@@ -91,6 +91,9 @@ class HotelRoom(models.Model):
         for room in cleaned:
             self.env['hotel.frontdesk']._hotel_live('room_ready', self.env._("Clean and ready"), room.room_type_id.name, record=room,
                                                     room=room, tone='success', quiet=True)
+        if cleaned:
+            self.env['hotel.booking.line'].sudo().search(
+                [('room_id', 'in', cleaned.ids), ('state', '=', 'confirmed')]).booking_id._hotel_push_room_ready()
         return result
 
     def action_mark_clean(self):

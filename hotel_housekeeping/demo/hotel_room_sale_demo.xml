@@ -4,7 +4,8 @@
     <record id="product_room_water" model="product.product">
         <field name="name">Mineral Water</field>
         <field name="default_code">MB1</field>
-        <field name="type">service</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="True"/>
         <field name="invoice_policy">order</field>
         <field name="hotel_product_type">service</field>
         <field name="hotel_room_sale">minibar</field>
@@ -14,7 +15,8 @@
     <record id="product_room_softdrink" model="product.product">
         <field name="name">Soft Drink</field>
         <field name="default_code">MB2</field>
-        <field name="type">service</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="True"/>
         <field name="invoice_policy">order</field>
         <field name="hotel_product_type">service</field>
         <field name="hotel_room_sale">minibar</field>
@@ -24,7 +26,8 @@
     <record id="product_room_beer" model="product.product">
         <field name="name">Beer</field>
         <field name="default_code">MB3</field>
-        <field name="type">service</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="True"/>
         <field name="invoice_policy">order</field>
         <field name="hotel_product_type">service</field>
         <field name="hotel_room_sale">minibar</field>
@@ -34,7 +37,8 @@
     <record id="product_room_cashews" model="product.product">
         <field name="name">Cashews</field>
         <field name="default_code">MB4</field>
-        <field name="type">service</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="True"/>
         <field name="invoice_policy">order</field>
         <field name="hotel_product_type">service</field>
         <field name="hotel_room_sale">minibar</field>
@@ -44,7 +48,8 @@
     <record id="product_room_chocolate" model="product.product">
         <field name="name">Chocolate</field>
         <field name="default_code">MB5</field>
-        <field name="type">service</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="True"/>
         <field name="invoice_policy">order</field>
         <field name="hotel_product_type">service</field>
         <field name="hotel_room_sale">minibar</field>

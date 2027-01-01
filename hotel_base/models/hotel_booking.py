@@ -41,6 +41,7 @@ GUEST_SERVICES = {
     'hotel.request': ('fa-bell-o', _lt("Requests")),
     'hotel.foreign.guest': ('fa-globe', _lt("Foreign Guests")),
     'hotel.lost.item': ('fa-suitcase', _lt("Lost and Found")),
+    'hotel.reservation': ('fa-calendar-check-o', _lt("Tables and Spa")),
 }
 
 
@@ -250,7 +251,7 @@ class HotelBooking(models.Model):
 
     def _hotel_tz(self):
         """The booking in the hotel's timezone, for dates shown to guests."""
-        return self.with_context(tz=self.company_id.partner_id.tz or self.env.user.tz or 'UTC')
+        return self.with_context(tz=self.company_id._hotel_tz_name())
 
     def _hotel_taxed(self, product, price, quantity=1.0):
         """Total of ``quantity`` of ``product`` at ``price``, taxes included. A confirmed booking keeps the fiscal
@@ -326,7 +327,7 @@ class HotelBooking(models.Model):
             raise UserError(self.env._("Add at least one room to %(booking)s.", booking=empty[0].name))
         # Managers may enter stays that already started (guests in house at go-live).
         if not self.env.su and not self.env.user.has_group('hotel_base.group_hotel_manager'):
-            today = self.env['hotel.booking.line']._hotel_datetime(fields.Date.context_today(self), 0)
+            today = self.env['hotel.booking.line']._hotel_datetime(self.env.company._hotel_today(), 0)
             if past := self.filtered(lambda booking: booking.check_in < today):
                 raise UserError(self.env._(
                     "The arrival date of %(booking)s is in the past. Correct it, or ask a hotel manager to confirm.",
@@ -356,14 +357,14 @@ class HotelBooking(models.Model):
         self.filtered(lambda booking: booking.state == 'draft').action_confirm()
         self._hotel_check_state('confirmed')
         self._hotel_check_blacklist()
-        today = fields.Date.context_today(self)
+        today = self.env.company._hotel_today()
         for booking in self:
             if booking.line_ids.filtered(lambda line: not line.room_id):
                 raise UserError(self.env._("Assign a room to every line of %(booking)s before check-in.", booking=booking.name))
             if not booking.partner_id.hotel_id_number:
                 raise UserError(self.env._(
                     "Record the ID number of %(guest)s before check-in.", guest=booking.partner_id.display_name))
-            if fields.Datetime.context_timestamp(self, booking.check_in).date() > today:
+            if booking.company_id._hotel_clock(booking.check_in).date() > today:
                 raise UserError(self.env._(
                     "%(booking)s arrives later. Change the dates to check in early.", booking=booking.name))
         self.line_ids._check_room_vacated()
@@ -397,6 +398,10 @@ class HotelBooking(models.Model):
         self._hotel_invoice()
         self._hotel_after_checkout()
         self._hotel_tell_desk('check_out', self.env._("Checked out"))
+        # Of a group: not the organiser once per unnamed room, and nobody when the organiser pays everything
+        for booking in self.filtered(lambda b: not b.group_id or b.group_guest_name and b.group_id.billing != 'organiser'):
+            booking._hotel_push_guest(
+                lambda _: _("Your bill is ready"), lambda _: _("Thank you for staying with us. Have a safe journey."), '#bill')
 
     def action_cancel(self, penalty=None):
         """Cancel and post the policy charge; ``penalty`` overrides the policy (cancel dialog)."""
@@ -410,7 +415,7 @@ class HotelBooking(models.Model):
 
     def action_mark_no_show(self):
         self._hotel_check_state('confirmed')
-        today = fields.Date.context_today(self)
+        today = self.env.company._hotel_today()
         if early := self.filtered(lambda b: fields.Datetime.context_timestamp(b._hotel_tz(), b.check_in).date() > today):
             raise UserError(self.env._(
                 "%(booking)s arrives later: it cannot be a no-show yet. Cancel it if the guest is not coming.",
@@ -433,7 +438,7 @@ class HotelBooking(models.Model):
             'order_id': self.folio_id.id,
             'product_id': product.id,
             'product_uom_qty': quantity,
-            'hotel_service_date': service_date or fields.Date.context_today(self),
+            'hotel_service_date': service_date or self.company_id._hotel_today(),
         }
         if price_unit is not None:
             vals['price_unit'] = price_unit
@@ -475,8 +480,8 @@ class HotelBooking(models.Model):
         if no_show:
             kind, value = policy.noshow_penalty_type, policy.noshow_penalty_value
         elif policy.free_cancel_days and (
-                fields.Datetime.context_timestamp(self, self.check_in).date()
-                - fields.Date.context_today(self)).days >= policy.free_cancel_days:
+                self.company_id._hotel_clock(self.check_in).date()
+                - self.company_id._hotel_today()).days >= policy.free_cancel_days:
             return 0.0
         else:
             kind, value = policy.penalty_type, policy.penalty_value
@@ -523,51 +528,57 @@ class HotelBooking(models.Model):
     def _hotel_reconcile_payments(self):
         """Reconcile the booking's posted payments with its open invoices of the same customer."""
         for booking in self.sudo():
-            payment_lines = booking.deposit_payment_ids.move_id.line_ids.filtered(
-                lambda aml: aml.account_type == 'asset_receivable' and aml.parent_state == 'posted' and not aml.reconciled)
-            for invoice in booking.folio_id.invoice_ids.filtered(
-                    lambda move: move.state == 'posted' and move.move_type == 'out_invoice' and move.payment_state != 'paid'):
-                invoice_lines = invoice.line_ids.filtered(
-                    lambda aml: aml.account_type == 'asset_receivable' and not aml.reconciled)
-                credits = payment_lines.filtered(
-                    lambda aml: not aml.reconciled and aml.account_id == invoice_lines.account_id
-                    and aml.partner_id.commercial_partner_id == invoice.commercial_partner_id)
-                if credits and invoice_lines:
-                    (credits + invoice_lines).reconcile()
+            booking.deposit_payment_ids._hotel_apply_to(booking.folio_id.invoice_ids)
 
-    def _hotel_register_payment(self, amount, journal, memo=None):
+    def _hotel_register_payment(self, amount, journal, memo=None, group=None):
         """Register a posted customer payment (deposit or settlement) on the booking; a negative
-        ``amount`` refunds the guest. Applied to open invoices of the booking. Returns the payment."""
+        ``amount`` refunds the guest. Applied to open invoices of the booking. Returns the payment.
+        With ``group`` (hotel.group of this booking) it is the organiser's payment for the whole group: it counts
+        on the group's bill, not on this room's."""
         self.ensure_one()
         if self.currency_id.is_zero(amount):
             raise UserError(self.env._("Enter a payment amount."))
         if amount < 0:
             # Only money paid above what the whole stay costs the guest goes back to them
-            owed = self.amount_guest_due
-            if self.state not in ('checked_out', 'cancelled', 'no_show') and not self.bill_to_partner_id:
-                owed += self._hotel_unposted_total()
+            if group:
+                owed = group.amount_due
+            else:
+                owed = self.amount_guest_due
+                if self.state not in ('checked_out', 'cancelled', 'no_show') and not self.bill_to_partner_id:
+                    owed += self._hotel_unposted_total()
             if self.currency_id.compare_amounts(-amount, max(-owed, 0.0)) > 0:
                 raise UserError(self.env._(
                     "%(amount)s is more than can be refunded (%(most)s). Enter at most that.",
                     amount=self._hotel_money(-amount), most=self._hotel_money(max(-owed, 0.0))))
-        elif self.currency_id.compare_amounts(amount, self.amount_to_pay) > 0:
-            raise UserError(self.env._(
-                "%(amount)s is more than the guest owes (%(due)s). Enter at most the amount due.",
-                amount=format_amount(self.env, amount, self.currency_id),
-                due=format_amount(self.env, max(self.amount_to_pay, 0.0), self.currency_id)))
+        else:
+            to_pay = group.amount_due if group else self.amount_to_pay
+            if self.currency_id.compare_amounts(amount, to_pay) > 0:
+                raise UserError(self.env._(
+                    "%(amount)s is more than the guest owes (%(due)s). Enter at most the amount due.",
+                    amount=format_amount(self.env, amount, self.currency_id),
+                    due=format_amount(self.env, max(to_pay, 0.0), self.currency_id)))
         payment = self.env['account.payment'].sudo().create({
             'payment_type': 'inbound' if amount > 0 else 'outbound',
             'partner_type': 'customer',
-            'partner_id': self.partner_id.id,
+            'partner_id': (group.partner_id if group else self.partner_id).id,
             'amount': abs(amount),
             'journal_id': journal.id,
-            'memo': memo or self.name,
-            'hotel_booking_id': self.id,
+            'memo': memo or (group.reference if group else self.name),
+            'hotel_group_id' if group else 'hotel_booking_id': (group or self).id,
+            # cash finds its shift when it is posted; cards go on without one
+            'hotel_shift_id': journal.type != 'cash' and self.env['hotel.shift']._hotel_current(self.company_id).id,
         })
         payment.action_post()
-        self._hotel_reconcile_payments()
-        self._hotel_tell_desk('payment', self.env._("Paid %s", self._hotel_money(amount)) if amount > 0
-                              else self.env._("Refunded %s", self._hotel_money(-amount)))
+        if group:
+            group._reconcile()
+        else:
+            self._hotel_reconcile_payments()
+        said = self.env._("Paid %s", self._hotel_money(amount)) if amount > 0 \
+            else self.env._("Refunded %s", self._hotel_money(-amount))
+        if group:
+            self.env['hotel.frontdesk']._hotel_live('payment', said, group.display_name, record=group, tone='success', quiet=True)
+        else:
+            self._hotel_tell_desk('payment', said)
         return payment
 
     # ------------------------------------------------------------------
@@ -577,10 +588,11 @@ class HotelBooking(models.Model):
     def _hotel_night_audit(self, audit_date=None):
         """Close ``audit_date`` (default today): post its room nights for in-house guests, mark unarrived
         night bookings as no-shows and release expired holds. Idempotent."""
-        audit_date = audit_date or fields.Date.context_today(self)
+        audit_date = audit_date or self.env.company._hotel_today()
         next_day = audit_date + timedelta(days=1)
-        self.search([('state', '=', 'checked_in')]).line_ids._hotel_post_nights(next_day)
-        self.search([
+        hotel = [('company_id', 'in', self.env.companies.ids)]  # the system user is not held back by record rules
+        self.search(hotel + [('state', '=', 'checked_in')]).line_ids._hotel_post_nights(next_day)
+        self.search(hotel + [
             ('state', '=', 'confirmed'), ('line_ids.stay_type', '=', 'night'),
             ('check_in', '<', self.env['hotel.booking.line']._hotel_datetime(next_day, 0)),
         ]).action_mark_no_show()
@@ -596,17 +608,20 @@ class HotelBooking(models.Model):
         # The menu is the managers' only; a direct call must be refused as well
         if not self.env.su and not self.env.user.has_group('hotel_base.group_hotel_manager'):
             raise AccessError(self.env._("Only a hotel manager can run the night audit."))
-        audit_date = fields.Date.context_today(self)
-        self._hotel_night_audit(audit_date)
+        # the current hotel, also when the switcher has several active: the report shows one hotel
+        audit_date = self.env.company._hotel_today()
+        self.with_context(allowed_company_ids=self.env.company.ids)._hotel_night_audit(audit_date)
         return self.env.ref('hotel_base.action_report_night_audit').report_action(
             None, data={'audit_date': fields.Date.to_string(audit_date)})
 
     @api.model
     def _cron_night_audit(self):
-        """Daily: close yesterday unless the night audit already ran for it."""
-        yesterday = fields.Date.context_today(self) - timedelta(days=1)
-        if (self.env.company.hotel_last_audit_date or date.min) < yesterday:
-            self._hotel_night_audit(yesterday)
+        """Daily: every hotel closes its own yesterday, unless that night is closed already."""
+        def close(env):
+            yesterday = fields.Date.context_today(env['hotel.booking']) - timedelta(days=1)
+            if (env.company.hotel_last_audit_date or date.min) < yesterday:
+                env['hotel.booking']._hotel_night_audit(yesterday)
+        self.env['hotel.owner.report']._each_hotel(self.env._("Night audit"), close)
 
     @api.model
     def _cron_hourly(self):
@@ -614,10 +629,11 @@ class HotelBooking(models.Model):
         the pre-arrival messages."""
         self._hotel_release_expired_holds()
         self._hotel_send_prearrival()
+        self._hotel_cron_rooms_ready()
         self.env['hotel.foreign.guest']._hotel_remind()
         now = fields.Datetime.now()
         for company in self.env['res.company'].search([]):
-            self.search([
+            self.with_company(company).search([
                 ('company_id', '=', company.id), ('state', '=', 'confirmed'),
                 ('line_ids', 'not any', [('stay_type', '=', 'night')]),
                 ('check_in', '<', now - timedelta(minutes=company.hotel_dayuse_grace_minutes)),
@@ -638,7 +654,7 @@ class HotelBooking(models.Model):
         """[(label, value)] of the stay for guest messages, in the hotel's time and the reader's language."""
         self.ensure_one()
         _ = self.env._
-        tz = self.company_id.partner_id.tz or 'UTC'
+        tz = self.company_id._hotel_tz_name()
 
         def when(value):
             return format_datetime(self.env, value, tz=tz, dt_format=f'{GUEST_DATE}, HH:mm')
@@ -652,7 +668,7 @@ class HotelBooking(models.Model):
 
     def _hotel_money(self, amount):
         """Amount as guests read it everywhere: $17.83, no space."""
-        return format_amount(self.env, amount, self.currency_id).replace('\N{NO-BREAK SPACE}', '')
+        return self.company_id._hotel_money(amount)
 
     def _hotel_mail_money_facts(self):
         """[(label, value)] of what the stay costs and how long it can be cancelled free, for the confirmation."""
@@ -709,9 +725,9 @@ class HotelBooking(models.Model):
         """Pre-arrival message as online check-in opens, for confirmed bookings arriving later."""
         template = self.env.ref(GUEST_MESSAGES['prearrival'][0], raise_if_not_found=False)
         for company in self.env['res.company'].search([('hotel_msg_prearrival', '=', True)]):
-            Line = self.env['hotel.booking.line'].with_context(tz=company.partner_id.tz or 'UTC')
-            opens_until = fields.Date.context_today(Line) + timedelta(days=company.hotel_online_checkin_days + 1)
-            self.search([
+            Line = self.env['hotel.booking.line'].with_company(company).with_context(tz=company._hotel_tz_name())
+            opens_until = company._hotel_today() + timedelta(days=company.hotel_online_checkin_days + 1)
+            self.with_company(company).search([
                 ('company_id', '=', company.id), ('state', '=', 'confirmed'), ('partner_id.email', '!=', False),
                 ('check_in', '>', fields.Datetime.now()), ('check_in', '<', Line._hotel_datetime(opens_until, 0)),
                 ('sent_template_ids', 'not in', template.ids),
@@ -831,8 +847,8 @@ class HotelBooking(models.Model):
             if self.amount_to_pay > 0:
                 return _("Still to collect: %s.", money)
             return _("Refund %s to the guest.", money) if self.amount_to_pay < 0 else _("Nothing left to do: everything is settled.")
-        today = fields.Date.context_today(self)
-        arrival, departure = (fields.Datetime.context_timestamp(self, moment).date() for moment in (self.check_in, self.check_out))
+        today = self.company_id._hotel_today()
+        arrival, departure = (self.company_id._hotel_clock(moment).date() for moment in (self.check_in, self.check_out))
         if self.state == 'checked_in':
             if departure <= today:
                 return _("Collect %s, then check out.", money) if self.amount_to_pay > 0 else _("Nothing left to pay: check out.")
@@ -868,7 +884,7 @@ class HotelBooking(models.Model):
         """Guests past their check-out time and today's arrivals whose room is not ready (see hotel.frontdesk._attention)."""
         _ = self.env._
         now = fields.Datetime.now()
-        midnight = self.env['hotel.booking.line']._hotel_datetime(fields.Date.context_today(self) + timedelta(days=1), 0)
+        midnight = self.env['hotel.booking.line']._hotel_datetime(self.env.company._hotel_today() + timedelta(days=1), 0)
 
         def item(booking, key, tone, icon, title, text, due, action=False):
             return {'key': f'{key}-{booking.id}', 'tone': tone, 'icon': icon, 'title': title, 'text': text, 'due': due,

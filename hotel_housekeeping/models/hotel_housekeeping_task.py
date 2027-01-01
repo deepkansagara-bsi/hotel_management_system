@@ -3,6 +3,7 @@ from datetime import timedelta
 from markupsafe import Markup
 
 from odoo import Command, api, fields, models
+from odoo.addons.hotel_base.models.hotel_frontdesk import one_hotel
 from odoo.exceptions import AccessError, UserError
 from odoo.tools import html2plaintext, plaintext2html
 
@@ -36,13 +37,14 @@ class HotelHousekeepingTask(models.Model):
     priority = fields.Selection(PRIORITIES, default='0', tracking=True)
     state = fields.Selection(
         TASK_STATES, default='todo', required=True, index=True, tracking=True, copy=False, group_expand=True)
-    scheduled_date = fields.Date(default=fields.Date.context_today, required=True, index=True)
+    scheduled_date = fields.Date(default=lambda self: self.env.company._hotel_today(), required=True, index=True)
     date_start = fields.Datetime(string="Started", readonly=True, copy=False)
     date_end = fields.Datetime(string="Finished", readonly=True, copy=False)
     duration = fields.Float(compute='_compute_duration', store=True, help="Cleaning time in hours.")
     checklist_ids = fields.One2many('hotel.housekeeping.checklist.item', 'task_id', string="Checklist", copy=True)
     checklist_progress = fields.Integer(compute='_compute_checklist_progress')
     note = fields.Html(string="Notes")
+    linen_moved = fields.Boolean(string="Linen Sent to the Laundry", readonly=True, copy=False)
     photo_ids = fields.Many2many('ir.attachment', string="Photos")
 
     @api.depends('room_id.name', 'task_type')
@@ -83,7 +85,23 @@ class HotelHousekeepingTask(models.Model):
             tasks = self if room_state == 'inspected' else self.filtered(lambda t: t.task_type != 'inspection')
             # Housekeepers may not edit rooms; their task drives the room status.
             tasks.room_id.sudo().housekeeping_state = room_state
+        if vals.get('state') in ('done', 'inspected'):
+            self._hotel_send_linen()
         return res
+
+    def _hotel_send_linen(self):
+        """A cleaned room got fresh linen: its set goes from the shelf to the laundry, once per cleaning."""
+        tasks = self.sudo().filtered(lambda task: task.task_type != 'inspection' and not task.linen_moved)
+        tasks.linen_moved = True
+        for task in tasks:
+            places = task.company_id._hotel_stock_places()
+            if not places:
+                continue
+            for supply in self.env['hotel.room.supply'].sudo().search(
+                    [('room_type_id', '=', task.room_type_id.id), ('kind', '=', 'linen')]):
+                self.env['stock.move']._hotel_move(
+                    supply.product_id, supply.quantity, places['linen'], places['laundry'], task.company_id,
+                    origin=task.display_name)
 
     def _raise_arrival_priority(self):
         arriving = self.room_id._get_arriving_today()
@@ -229,7 +247,8 @@ class HotelHousekeepingTask(models.Model):
         task = self.browse(task_id or [])
         task.check_access('read')
         place = (values.get('room') or '').strip()
-        room = task.room_id or self.env['hotel.room'].search([('name', '=ilike', place)], limit=1)
+        room = task.room_id or self.env['hotel.room'].search(
+            [('name', '=ilike', place), ('company_id', '=', self.env.company.id)], limit=1)
         Item = self.env['hotel.lost.item']
         category = values.get('category') if values.get('category') in dict(Item._fields['category'].selection) else 'other'
         item = Item.sudo().create({
@@ -266,20 +285,26 @@ class HotelHousekeepingTask(models.Model):
 
     @api.model
     def _cron_daily_tasks(self):
-        """Stay-over cleaning for occupied rooms, and arrival-day priority for open tasks."""
-        occupied = self.env['hotel.room'].search([]).filtered(lambda r: r.occupancy_state == 'occupied')
-        open_tasks = self.search([('state', 'in', ('todo', 'in_progress'))])
-        rooms = occupied - open_tasks.room_id
-        rooms.housekeeping_state = 'dirty'
-        self.create([{'room_id': room.id, 'task_type': 'stayover'} for room in rooms])
-        open_tasks._raise_arrival_priority()
+        """Stay-over cleaning for occupied rooms, and arrival-day priority for open tasks, hotel by hotel on its own day."""
+        def plan(env):
+            Task, hotel = env['hotel.housekeeping.task'], [('company_id', '=', env.company.id)]
+            today = Task.env.company._hotel_today()
+            occupied = env['hotel.room'].search(hotel).filtered(lambda r: r.occupancy_state == 'occupied')
+            open_tasks = Task.search(hotel + [('state', 'in', ('todo', 'in_progress'))])
+            planned = Task.search(hotel + [('task_type', '=', 'stayover'), ('scheduled_date', '=', today)])
+            rooms = occupied - (open_tasks | planned).room_id
+            rooms.housekeeping_state = 'dirty'
+            Task.create([{'room_id': room.id, 'task_type': 'stayover'} for room in rooms])
+            open_tasks._raise_arrival_priority()
+        self.env['hotel.owner.report']._each_hotel(self.env._("Daily housekeeping"), plan)
 
     @api.model
+    @one_hotel
     def get_my_rooms_data(self):
         """Phone screen: the user's open rooms in working order (arrivals, departures, stay-overs), the rooms finished
         today, and for supervisors the rooms waiting for inspection."""
         user = self.env.user
-        today = fields.Date.context_today(self)
+        today = self.env.company._hotel_today()
         day_start = self.env['hotel.booking.line']._hotel_datetime(today, 0)
         mine = [('user_id', 'in', (user.id, False))]
         open_tasks = self.search(mine + [('state', 'in', ('todo', 'in_progress')), ('task_type', '!=', 'inspection'),
@@ -305,6 +330,7 @@ class HotelHousekeepingTask(models.Model):
             'catalog': self._hotel_room_sale_catalog(self.env['account.fiscal.position'].sudo().browse(
                 {card['tax_key'] for card in cards.values() if card['tax_key']})),
             'currency_id': self.env.company.currency_id.id,
+            'stock': self.env['hotel.room.supply']._hotel_phone_data(),
             'open': [cards[task.id] for task in open_tasks],
             'finished': [cards[task.id] for task in finished],
             'inspect': [cards[task.id] for task in to_inspect],
@@ -362,6 +388,7 @@ class HotelHousekeepingTask(models.Model):
         return cards
 
     @api.model
+    @one_hotel
     def get_board_data(self):
         """Rooms with their status and current task for the housekeeping board."""
         rooms = self.env['hotel.room'].search([], order='floor_id, sequence, name')
@@ -371,7 +398,7 @@ class HotelHousekeepingTask(models.Model):
         for task in tasks:
             current.setdefault(task.room_id.id, task)
         arriving = rooms._get_arriving_today()
-        day_start = self.env['hotel.booking.line']._hotel_datetime(fields.Date.context_today(self), 0)
+        day_start = self.env['hotel.booking.line']._hotel_datetime(self.env.company._hotel_today(), 0)
         lanterns = {}
         for stay in self.env['hotel.booking.line'].sudo().search([
                 ('room_id', 'in', rooms.ids), '|', ('state', '=', 'checked_in'), '&', ('state', '=', 'confirmed'),

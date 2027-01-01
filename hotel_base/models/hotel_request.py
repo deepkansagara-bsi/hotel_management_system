@@ -6,6 +6,7 @@ from odoo.exceptions import UserError
 from odoo.tools import format_datetime
 
 from ..tools import sky
+from .hotel_frontdesk import one_hotel
 
 REQUEST_STATES = [('new', 'New'), ('accepted', 'On the Way'), ('done', 'Done'), ('cancelled', 'Cancelled')]
 OPEN_STATES = ('new', 'accepted')
@@ -179,6 +180,7 @@ class HotelRequest(models.Model):
                 else self.env._("%s is closed already.", taken[0].display_name))
         self.write({'state': 'accepted', 'user_id': self.env.uid, 'accepted_on': fields.Datetime.now()})
         self._hotel_changed()
+        self._hotel_push_status()
 
     def action_release(self):
         """Give it back to the team."""
@@ -195,6 +197,7 @@ class HotelRequest(models.Model):
             if request.price_unit:
                 request._hotel_charge()
         requests._hotel_changed()
+        requests._hotel_push_status()
 
     def action_reopen(self):
         """Undo a "Done" tapped by mistake. What is on the bill already is corrected on the bill."""
@@ -216,6 +219,7 @@ class HotelRequest(models.Model):
     def action_reply(self, text):
         self._hotel_work().reply = (text or '').strip()[:300]
         self._hotel_changed()
+        self._hotel_push_reply()
 
     def _hotel_charge(self):
         """Put the agreed price on the room bill, once."""
@@ -358,10 +362,11 @@ class HotelRequest(models.Model):
         }
 
     @api.model
+    @one_hotel
     def get_board_data(self, team=False):
         """Open requests and those done today, for the board and the housekeepers' phone; ``team`` limits it to one team."""
         domain = [('team', '=', team)] if team else []
-        midnight = self.env['hotel.booking.line']._hotel_datetime(fields.Date.context_today(self), 0)
+        midnight = self.env['hotel.booking.line']._hotel_datetime(self.env.company._hotel_today(), 0)
         done = self.search(domain + [('state', '=', 'done'), ('done_on', '>=', midnight)], order='done_on desc')
         waiting = self.search(domain + [('state', 'in', OPEN_STATES)])
         now = fields.Datetime.now()
@@ -380,6 +385,7 @@ class HotelRequest(models.Model):
         }
 
     @api.model
+    @one_hotel
     def get_calls(self):
         """Wake-up calls of the next day, which the screens of the front desk ring at their time."""
         calls = self.search([('state', 'in', OPEN_STATES), ('type_id.rings', '=', True),
@@ -387,6 +393,7 @@ class HotelRequest(models.Model):
         return {'now': clock_ms(), 'calls': [call._hotel_card() for call in calls]}
 
     @api.model
+    @one_hotel
     def get_rooms_in_house(self):
         """Who can be helped, for the front desk's "New request" dialog."""
         lines = self.env['hotel.booking.line'].search([('state', '=', 'checked_in'), ('room_id', '!=', False)]).sorted(

@@ -238,7 +238,20 @@ export class WalkIn extends Component {
             !guest && !newGuest?.name && _t("guest"),
             !roomId && _t("room"),
             this.payAmount > 0 && !journalId && _t("payment method"),
+            this.shiftMissing && _t("open shift"),
         ].filter(Boolean);
+    }
+
+    /** Cash needs somebody who answers for the drawer. */
+    get shiftMissing() {
+        const { options, journalId } = this.state;
+        return this.payAmount > 0 && !options.shift_open && options.journals.find((journal) => journal.id === journalId)?.type === "cash";
+    }
+
+    openShift() {
+        this.action.doAction("hotel_base.action_hotel_shift_wizard", {
+            additionalContext: { default_step: "open" }, onClose: () => this.loadOptions(),
+        });
     }
 
     get notReady() {

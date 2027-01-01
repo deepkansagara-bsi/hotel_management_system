@@ -1,0 +1,17 @@
+// The question box of the back office (ask.xml): the line to write in stays in view, the answers pile up under it
+.o_hms_ask_systray { border: 0; background: none; font-size: 1.1rem; &:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; } }
+.o_hms_ask_dialog {
+    .o_hms_ask_form { display: flex; gap: .5rem; input { flex: 1; min-width: 0; min-height: 40px; } }
+    .o_hms_ask_ready { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .75rem; }
+    .o_hms_ask_limits { margin: .5rem 0 0; font-size: .8125rem; color: $text-muted; }
+}
+.o_hms_ask_card {
+    margin-top: .9rem; padding: .9rem 1rem; border: 1px solid $border-color; border-radius: .75rem;
+    h3 { margin: 0 0 .25rem; font-size: 1.05rem; }
+    .o_hms_ask_question { margin: 0 0 .4rem; font-size: .8125rem; color: $text-muted; }
+    .o_hms_ask_text { margin: 0; white-space: pre-line; }
+    dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: .4rem; margin: .75rem 0 0;
+        div { min-width: 0; padding: .4rem .6rem; border-radius: .5rem; background: $o-gray-100; }
+        dt { font-weight: normal; font-size: .75rem; color: $text-muted; } dd { margin: 0; font-weight: bold; overflow-wrap: anywhere; } }
+    .btn-link { margin-top: .5rem; }
+}

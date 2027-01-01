@@ -54,7 +54,7 @@ class HotelRoom(models.Model):
     def _get_arriving_today(self):
         """Rooms of ``self`` with a confirmed arrival today, the day as the hotel counts it."""
         Line = self.env['hotel.booking.line'].sudo()
-        today = Line._hotel_datetime(fields.Date.context_today(self), 0)
+        today = Line._hotel_datetime(self.env.company._hotel_today(), 0)
         lines = Line.search([
             ('room_id', 'in', self.ids), ('state', '=', 'confirmed'),
             ('check_in', '>=', today), ('check_in', '<', today + timedelta(days=1)),
@@ -64,7 +64,7 @@ class HotelRoom(models.Model):
     def _get_open_tasks(self):
         return self.env['hotel.housekeeping.task'].search([
             ('room_id', 'in', self.ids), ('state', 'in', ('todo', 'in_progress')),
-            ('scheduled_date', '<=', fields.Date.context_today(self))])
+            ('scheduled_date', '<=', self.env.company._hotel_today())])
 
     def action_mark_clean(self):
         super().action_mark_clean()

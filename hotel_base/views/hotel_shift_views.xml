@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- One dialog for the four steps of a shift -->
+    <record id="hotel_shift_wizard_view_form" model="ir.ui.view">
+        <field name="name">hotel.shift.wizard.form</field>
+        <field name="model">hotel.shift.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Cashier Shift">
+                <field name="step" invisible="1"/>
+                <field name="company_id" invisible="1"/>
+                <field name="currency_id" invisible="1"/>
+                <field name="is_first" invisible="1"/>
+                <p class="o_hms_muted" invisible="not is_first">This is the first shift: count the cash that is in the drawer now.</p>
+                <div class="o_hms_figure" invisible="is_first">
+                    <span invisible="step != 'open'">Counted at the end of the last shift</span>
+                    <span invisible="step == 'open'">Should be in the drawer now</span>
+                    <strong><field name="known_cash" readonly="1" force_save="1"/></strong>
+                </div>
+                <group>
+                    <field name="amount" string="Cash You Counted" class="fs-3 fw-bold" invisible="step not in ('open', 'close')"/>
+                    <field name="amount" string="Amount" class="fs-3 fw-bold" invisible="step in ('open', 'close')"/>
+                    <field name="difference" invisible="step not in ('open', 'close') or not difference"
+                           decoration-danger="difference &lt; 0" decoration-warning="difference &gt; 0"/>
+                    <field name="note" string="For the Next Cashier" invisible="step != 'close'"
+                           placeholder="Room 204 pays tomorrow morning, two safe keys are out..."/>
+                    <field name="note" string="What For" invisible="step not in ('in', 'out')" required="step in ('in', 'out')"
+                           placeholder="Change from the bank, taxi for a guest, cash to the safe..."/>
+                </group>
+                <footer>
+                    <button name="action_confirm" type="object" string="Open Shift" class="btn-primary" invisible="step != 'open'" data-hotkey="q"/>
+                    <button name="action_confirm" type="object" string="Put In" class="btn-primary" invisible="step != 'in'" data-hotkey="q"/>
+                    <button name="action_confirm" type="object" string="Take Out" class="btn-primary" invisible="step != 'out'" data-hotkey="q"/>
+                    <button name="action_confirm" type="object" string="Close Shift" class="btn-primary"
+                            invisible="step != 'close' or difference" data-hotkey="q"/>
+                    <button name="action_confirm" type="object" string="Close Shift" class="btn-primary"
+                            invisible="step != 'close' or not difference" data-hotkey="q"
+                            confirm="The count is not what should be in the drawer. Close the shift and book the difference?"/>
+                    <button string="Discard" special="cancel" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_hotel_shift_wizard" model="ir.actions.act_window">
+        <field name="name">Cashier Shift</field>
+        <field name="res_model">hotel.shift.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="context">{'dialog_size': 'medium'}</field>
+    </record>
+
+    <record id="hotel_shift_view_form" model="ir.ui.view">
+        <field name="name">hotel.shift.form</field>
+        <field name="model">hotel.shift</field>
+        <field name="arch" type="xml">
+            <form string="Cashier Shift" create="0" edit="0" delete="0">
+                <header>
+                    <button name="%(action_hotel_shift_wizard)d" type="action" string="Count and Close" class="btn-primary"
+                            context="{'default_step': 'close', 'default_company_id': company_id}" invisible="state != 'open'"/>
+                    <button name="%(action_hotel_shift_wizard)d" type="action" string="Cash In"
+                            context="{'default_step': 'in', 'default_company_id': company_id}" invisible="state != 'open'"/>
+                    <button name="%(action_hotel_shift_wizard)d" type="action" string="Cash Out"
+                            context="{'default_step': 'out', 'default_company_id': company_id}" invisible="state != 'open'"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <field name="currency_id" invisible="1"/>
+                    <field name="company_id" invisible="1"/>
+                    <div class="o_hms_hero">
+                        <div class="o_hms_hero_body">
+                            <div class="o_hms_hero_who">
+                                <div class="o_hms_hero_ref">Cashier shift</div>
+                                <h1><field name="user_id" options="{'no_open': True}"/></h1>
+                                <div class="o_hms_hero_facts">
+                                    <span><i class="fa fa-sign-in me-1" title="Opened"/><field name="opened_on" options="{'show_seconds': False}"/></span>
+                                    <span invisible="not closed_on"><i class="fa fa-sign-out me-1" title="Closed"/><field name="closed_on" options="{'show_seconds': False}"/></span>
+                                    <span invisible="not closed_by or closed_by == user_id"><i class="fa fa-user me-1" title="Closed by"/><field name="closed_by" options="{'no_open': True}"/></span>
+                                </div>
+                            </div>
+                            <div class="o_hms_hero_money">
+                                <span invisible="state != 'open'">Should be in the drawer</span>
+                                <strong invisible="state != 'open'"><field name="expected_cash"/></strong>
+                                <span invisible="state == 'open'">Counted</span>
+                                <strong invisible="state == 'open'"><field name="counted_cash"/></strong>
+                                <div invisible="state == 'open'">Expected <field name="expected_cash"/></div>
+                                <div invisible="state == 'open'">Difference <field name="difference"/></div>
+                            </div>
+                        </div>
+                    </div>
+                    <group>
+                        <group string="Drawer">
+                            <field name="opening_cash"/>
+                            <field name="opening_difference" invisible="not opening_difference"/>
+                            <field name="cash_taken"/>
+                            <field name="cash_in"/>
+                            <field name="cash_out"/>
+                        </group>
+                        <group string="Not in the Drawer">
+                            <field name="other_taken"/>
+                        </group>
+                    </group>
+                    <group string="For the Next Cashier" invisible="not handover_note">
+                        <field name="handover_note" nolabel="1" colspan="2"/>
+                    </group>
+                    <field name="payment_ids">
+                        <list create="0" delete="0" no_open="1">
+                            <field name="create_date" string="Time"/>
+                            <field name="hotel_booking_id"/>
+                            <field name="hotel_group_id" optional="show"/>
+                            <field name="partner_id" string="Guest"/>
+                            <field name="journal_id" string="Method"/>
+                            <field name="state" widget="badge" optional="hide"/>
+                            <field name="company_currency_id" column_invisible="1"/>
+                            <field name="amount_company_currency_signed" string="Amount"/>
+                        </list>
+                    </field>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="hotel_shift_view_list" model="ir.ui.view">
+        <field name="name">hotel.shift.list</field>
+        <field name="model">hotel.shift</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0" sample="1">
+                <field name="currency_id" column_invisible="1"/>
+                <field name="opened_on"/>
+                <field name="closed_on"/>
+                <field name="user_id" widget="many2one_avatar_user"/>
+                <field name="opening_cash" optional="hide"/>
+                <field name="cash_taken"/>
+                <field name="other_taken" optional="show"/>
+                <field name="expected_cash" string="Expected"/>
+                <field name="counted_cash" string="Counted" invisible="state == 'open'"/>
+                <field name="difference" invisible="state == 'open'" sum="Differences"
+                       decoration-danger="difference &lt; 0" decoration-warning="difference &gt; 0"/>
+                <field name="state" widget="badge" decoration-info="state == 'open'" decoration-success="state == 'closed'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hotel_shift_view_search" model="ir.ui.view">
+        <field name="name">hotel.shift.search</field>
+        <field name="model">hotel.shift</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="user_id"/>
+                <filter name="open" string="Open" domain="[('state', '=', 'open')]"/>
+                <filter name="difference" string="With a Difference" domain="[('difference', '!=', 0)]"/>
+                <separator/>
+                <filter name="opened_on" string="Date" date="opened_on"/>
+                <group>
+                    <filter name="group_user" string="Cashier" context="{'group_by': 'user_id'}"/>
+                    <filter name="group_date" string="Date" context="{'group_by': 'opened_on:month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_hotel_shift" model="ir.actions.act_window">
+        <field name="name">Cashier Shifts</field>
+        <field name="res_model">hotel.shift</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No shift yet</p>
+            <p>Open one on the dashboard of the front desk: count the drawer, take payments, count again and hand over.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_hotel_shift" name="Cashier Shifts" parent="menu_hotel_frontdesk"
+              action="action_hotel_shift" sequence="40" groups="group_hotel_receptionist"/>
+</odoo>

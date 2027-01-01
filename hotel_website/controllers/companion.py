@@ -79,8 +79,10 @@ class HotelCompanion(HotelPortal):
             'late': stage == 'leaving' and now > booking.check_out, 'late_price': booking._website_late_price() if in_house else 0,
             'offers': booking._website_offers(), 'kept': kept,
             'bill': booking._website_bill(self._leaving_at(booking)), 'outlets': booking._hotel_open_outlets() if in_house else [],
+            'unbilled': booking._hotel_unbilled(),
             'mode': mode, 'why': why, 'change': change,
-            'preview': booking._website_cancel_preview() if booking.state == 'confirmed' else {},
+            'preview': booking._website_cancel_preview()
+            if booking.state == 'confirmed' and not booking._hotel_group_pays() else {},
             'links': links, 'wifi_code': self._wifi_code(company) if in_house and company.hotel_wifi_name else '',
             'companions': booking.guest_ids.mapped('name'),
             'invoices': booking._hotel_guest_invoices(),
@@ -102,6 +104,9 @@ class HotelCompanion(HotelPortal):
     def my_booking_cancel(self, booking_id, access_token=None, charge=None, **kwargs):
         booking = self._hotel_booking(booking_id, access_token)
         # Cancel only at the charge the guest agreed to: it can change at midnight.
+        if booking._hotel_group_pays():
+            return self._companion(booking, request.env._("Your room is part of a group. Please talk to the organiser or the front desk."),
+                                   bad=True, anchor='dates')
         if booking.state != 'confirmed' or charge != f"{booking._website_cancel_preview()['charge']:.2f}":
             return self._companion(booking, request.env._("The cancellation charge has just changed. Please look at it once more."),
                                    bad=True, anchor='dates')

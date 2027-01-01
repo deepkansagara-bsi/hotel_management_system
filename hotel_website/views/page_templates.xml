@@ -28,6 +28,7 @@
                             </table>
                         </div>
                         <p class="hw-small hw-muted mt-3">Prices are before tax and can be higher at weekends and in high season.</p>
+                        <p t-if="website.hotel_program_on('points')" class="hw-earn"><t t-call="hotel_website.points_rule"/> <a href="/my/points">My points</a></p>
                     </div>
                 </section>
                 <section class="hw-section pt-0" data-name="Not decided">
@@ -95,6 +96,7 @@
                                         <a class="hw-link" t-att-href="stay.url('/book')">See the other rooms for these dates</a>
                                     </t>
                                 </div>
+                                <p t-if="website.hotel_program_on('points')" class="hw-small hw-muted mt-4 mb-0"><t t-call="hotel_website.points_rule"/></p>
                                 <p class="hw-small hw-muted mt-4 mb-0">After you book: your own lantern, online check-in<t t-if="'offers' in switched_off"> and <a href="/your-stay">one page for the whole stay</a></t><t t-else=""> and <a href="/your-stay#offers">offers</a> of what is really free on your dates</t>.</p>
                             </div>
                         </aside>
@@ -142,6 +144,22 @@
                         </div>
                     </div>
                 </section>
+                <section t-if="fitting" class="hw-section pt-0" data-name="While you are here">
+                    <div class="hw-wrap">
+                        <h2 class="mb-3">While you are here</h2>
+                        <p class="hw-lead">These times fit inside your visit on <span t-out="stay.arrival" t-options="{'widget': 'date', 'format': 'EEEE d MMMM'}"/>.</p>
+                        <div class="hw-panel py-3">
+                            <ul class="hw-places__list">
+                                <li t-foreach="fitting" t-as="fit">
+                                    <div><h3 class="h5 mb-0" t-out="fit[0].name"/><span t-if="fit[0].kind != 'table'"><t t-out="fit[0].minutes"/> minutes</span><span t-if="fit[1] &lt; stay.adults"> For <t t-out="fit[1]"/> at a time</span></div>
+                                    <ul class="hw-times mt-0" t-attf-aria-label="Free times, {{fit[0].name}}">
+                                        <li t-foreach="fit[2]" t-as="free"><a class="hw-num" t-attf-href="{{fit[0].website_url}}?day={{stay.arrival.isoformat()}}&amp;people={{fit[1]}}&amp;time={{free['label']}}#confirm" t-out="free['label']"/></li>
+                                    </ul>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </section>
                 <div class="oe_structure" id="oe_structure_hotel_day_use"/>
             </div>
         </t>
@@ -180,8 +198,18 @@
                             <p class="hw-lead">Round tables in white linen under a vaulted ceiling, with the pool and the sea behind the arches. Breakfast is served here too: it is included in some rates, and you can add it to any overnight booking.</p>
                             <p t-if="hotel_company.hotel_dining_hours" class="hw-lines hw-hours" t-out="hotel_company.hotel_dining_hours"/>
                             <p>Staying with us? Put the meal on your room. It appears on <a href="/your-stay#one-bill">the bill on your phone</a>, and you pay once.</p>
+                            <div t-if="restaurant_table" class="hw-actions"><a class="btn btn-primary" href="#table">Reserve a table</a></div>
                         </div>
                         <div class="hw-frame hw-rise"><img class="hw-photo" t-att-src="website.hotel_picture('restaurant-2')" alt="Tables set for four under lanterns, by the arches that open to the sea" loading="lazy" width="1920" height="1276"/></div>
+                    </div>
+                </section>
+                <section t-if="restaurant_table" id="table" class="hw-section pt-0 hw-reserve" data-name="Reserve a table">
+                    <div class="hw-wrap--narrow">
+                        <div class="hw-sheet">
+                            <h2 class="h3 mt-0">Reserve a table</h2>
+                            <t t-call="hotel_website.experience_choose" form_action="'/restaurant-bar#table'" address="activity.website_url"/>
+                            <p class="hw-small hw-muted mt-3 mb-0">Choose a time to finish. Looking is free; booking needs an account.</p>
+                        </div>
                     </div>
                 </section>
                 <t t-if="menus" t-call="hotel_website.menu_card" menu.f="0" stop.f="3" title.f="On the table"/>
@@ -190,8 +218,9 @@
                     <div class="hw-wrap">
                         <div class="hw-rise">
                             <h2>Bar</h2>
-                            <p class="hw-lead">A counter of lit onyx, low light and a velvet seat for one or four. To book a table, call or write to us.</p>
-                            <div class="hw-actions">
+                            <p class="hw-lead">A counter of lit onyx, low light and a velvet seat for one or four.<t t-if="not bar_table and not restaurant_table"> To book a table, call or write to us.</t></p>
+                            <div t-if="bar_table" class="hw-actions"><a class="btn btn-primary" t-att-href="bar_table.website_url">Book a seat</a></div>
+                            <div t-else="" class="hw-actions">
                                 <a t-if="hotel_company.phone" class="btn btn-primary" t-attf-href="tel:{{hotel_company.phone}}">Call <t t-out="hotel_company.phone"/></a>
                                 <a t-att-class="'hw-link' if hotel_company.phone else 'btn btn-primary hw-go'" href="/contactus">Send us a message</a>
                             </div>

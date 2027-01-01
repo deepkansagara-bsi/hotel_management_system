@@ -16,7 +16,7 @@
         <field name="res_model">product.template</field>
         <field name="view_mode">kanban,list,form</field>
         <field name="domain">[('hotel_room_sale', '!=', False)]</field>
-        <field name="context">{'default_hotel_product_type': 'service', 'default_type': 'service', 'default_sale_ok': True, 'default_hotel_room_sale': 'minibar', 'default_invoice_policy': 'order'}</field>
+        <field name="context">{'default_hotel_product_type': 'service', 'default_type': 'consu', 'default_is_storable': True, 'default_sale_ok': True, 'default_hotel_room_sale': 'minibar', 'default_invoice_policy': 'order'}</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">Add what housekeeping counts in a room</p>
             <p>Drinks and snacks of the minibar, pieces for the laundry. Add a picture: it becomes the tile on the phone.</p>

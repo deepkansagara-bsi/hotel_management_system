@@ -8,3 +8,11 @@ from . import test_documents
 from . import test_brand
 from . import test_foreign_guest
 from . import test_request
+from . import test_shift
+from . import test_assistant
+from . import test_group
+from . import test_offers
+from . import test_points
+from . import test_push
+from . import test_places
+from . import test_all_hotels

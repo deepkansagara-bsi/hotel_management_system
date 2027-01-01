@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="hotel_base.DayView">
+        <div class="o_action o_hpd">
+            <t t-set="data" t-value="state.data"/>
+            <header class="o_hpd_top">
+                <div>
+                    <h1>Tables, spa and transport</h1>
+                    <p><t t-esc="data.label"/> · <t t-esc="data.people"/> <t t-if="data.people === 1">person</t><t t-else="">people</t> booked</p>
+                </div>
+                <div class="o_hpd_days" role="group" aria-label="Day">
+                    <button class="btn btn-secondary" aria-label="Day before" t-on-click="() => this.step(-1)"><i class="fa fa-chevron-left"/></button>
+                    <input type="date" class="form-control" aria-label="Date" t-att-value="data.day" t-on-change="(ev) => ev.target.value and this.show({ day: ev.target.value })"/>
+                    <button class="btn btn-secondary" aria-label="Day after" t-on-click="() => this.step(1)"><i class="fa fa-chevron-right"/></button>
+                    <button class="btn btn-secondary" t-att-disabled="data.day === data.today" t-on-click="() => this.show({ day: false })">Today</button>
+                </div>
+                <button class="btn btn-primary o_hpd_new" t-on-click="() => this.open()"><i class="fa fa-plus me-2"/>New booking</button>
+            </header>
+            <nav class="o_hpd_tabs" aria-label="Outlet">
+                <button t-att-aria-pressed="data.active ? 'false' : 'true'" t-on-click="() => this.show({ activity: false })">All</button>
+                <button t-foreach="data.activities" t-as="activity" t-key="activity.id" t-att-aria-pressed="data.active === activity.id ? 'true' : 'false'"
+                        t-on-click="() => this.show({ activity: activity.id })">
+                    <i class="fa" t-att-class="activity.icon"/><t t-esc="activity.name"/><b t-if="activity.count" t-esc="activity.count"/>
+                </button>
+            </nav>
+            <main class="o_hpd_day">
+                <div t-if="!data.activities.length" class="o_hpd_empty">
+                    <h2>Nothing to book yet</h2>
+                    <p>A manager adds tables, treatments, trips and cars under Configuration, Activities and Outlets.</p>
+                </div>
+                <div t-elif="!data.slots.length" class="o_hpd_empty">
+                    <h2>No booking on this day</h2>
+                    <p>Write down a call or a walk-in with "New booking".</p>
+                </div>
+                <section t-foreach="data.slots" t-as="slot" t-key="slot.time" class="o_hpd_slot">
+                    <h2 t-esc="slot.time"/>
+                    <ul>
+                        <li t-foreach="slot.cards" t-as="card" t-key="card.id" class="o_hpd_card" t-att-data-state="card.state">
+                            <div class="o_hpd_head">
+                                <button class="o_hpd_name" t-on-click="() => this.open(card.id)"><t t-esc="card.name"/></button>
+                                <span class="o_hpd_people"><i class="fa fa-users"/><t t-esc="card.people"/></span>
+                                <span class="o_hpd_state" t-esc="card.state_label"/>
+                            </div>
+                            <p class="o_hpd_what"><i class="fa" t-att-class="card.icon"/><t t-esc="card.what"/><t t-if="card.place"> · <t t-esc="card.place"/></t><t t-if="card.room"> · Room <t t-esc="card.room"/></t></p>
+                            <p t-if="card.pickup or card.staff or card.car"><t t-if="card.pickup">From <t t-esc="card.pickup"/> </t><t t-if="card.staff">· <t t-esc="card.staff"/> </t><t t-if="card.car">· <t t-esc="card.car"/></t></p>
+                            <p t-if="card.note" class="o_hpd_note" t-esc="card.note"/>
+                            <p t-if="card.no_driver and card.state === 'confirmed'" class="o_hpd_warn"><i class="fa fa-exclamation-triangle"/>No driver yet</p>
+                            <p t-if="card.missed" class="o_hpd_warn"><i class="fa fa-user-times"/>Missed <t t-esc="card.missed"/> booking(s) before</p>
+                            <p t-if="card.price" class="o_hpd_price"><t t-esc="card.price"/><t t-if="card.payment_label"> · <t t-esc="card.payment_label"/></t></p>
+                            <div class="o_hpd_actions">
+                                <t t-if="card.state === 'confirmed'">
+                                    <button t-if="card.started" class="btn btn-primary btn-sm" t-on-click="() => this.run('action_done', card.id)">Done</button>
+                                    <button t-if="card.past" class="btn btn-secondary btn-sm" t-on-click="() => this.run('action_no_show', card.id)">No show</button>
+                                    <button class="btn btn-secondary btn-sm" t-on-click="() => this.open(card.id)">Move</button>
+                                    <button class="btn btn-link btn-sm" t-on-click="() => this.cancelBooking(card.id)">Cancel</button>
+                                </t>
+                                <button t-elif="!card.charged and card.payment !== 'refunded'" class="btn btn-link btn-sm" t-on-click="() => this.run('action_reopen', card.id)">Open again</button>
+                                <button t-if="card.payment === 'paid' and ['cancelled', 'no_show'].includes(card.state)" class="btn btn-secondary btn-sm" t-on-click="() => this.giveBack(card.id)">Give money back</button>
+                                <button t-if="card.payment === 'desk'" class="btn btn-secondary btn-sm" t-on-click="() => this.open(card.id)">Take payment</button>
+                            </div>
+                        </li>
+                    </ul>
+                </section>
+            </main>
+        </div>
+    </t>
+</templates>

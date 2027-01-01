@@ -12,8 +12,8 @@
                 </div>
                 <div class="hw-auth__side">
                     <div class="hw-auth__card">
-                        <h1><t t-if="hw_auth_title" t-out="hw_auth_title"/><t t-elif="hw_booking">Sign in to book</t><t t-else="">Welcome back</t></h1>
-                        <p class="hw-auth__lead"><t t-if="hw_auth_text" t-out="hw_auth_text"/><t t-elif="hw_booking">Your room and dates are kept. New here? Create an account below.</t><t t-else="">Sign in to see your bookings, bills and details.</t></p>
+                        <h1><t t-if="hw_auth_title" t-out="hw_auth_title"/><t t-elif="hw_booking">Log in to book</t><t t-else="">Welcome back</t></h1>
+                        <p class="hw-auth__lead"><t t-if="hw_auth_text" t-out="hw_auth_text"/><t t-elif="hw_booking">Your room and dates are kept. New here? Create an account below.</t><t t-else="">Log in to see your bookings, bills and details.</t></p>
                         <div class="oe_website_login_container" t-out="0"/>
                     </div>
                 </div>
@@ -25,6 +25,12 @@
             <t t-set="hw_auth_title">Create your account</t>
             <t t-set="hw_auth_text">Keep every booking, bill and receipt in one place, and book faster next time.</t>
             <t t-set="hw_auth_picture" t-value="'reception'"/>
+        </xpath>
+        <xpath expr="//div[hasclass('oe_login_buttons')]" position="before">
+            <div class="form-check mb-3">
+                <input type="checkbox" class="form-check-input" id="hotel_offers" name="hotel_offers" value="1"/>
+                <label class="form-check-label" for="hotel_offers">Send me offers by email now and then. I can stop them any time.</label>
+            </div>
         </xpath>
     </template>
     <template id="reset_password" inherit_id="auth_signup.reset_password" name="Hotel: password words">
@@ -39,6 +45,28 @@
             <t t-if="not token">If an account exists for this login, we have emailed it instructions to choose a new password.</t>
             <t t-else="" t-esc="message"/>
         </xpath>
+    </template>
+
+    <template id="confirm_email" name="Hotel: confirm your email">
+        <t t-call="web.login_layout">
+            <t t-set="hw_auth_title">Check your email</t>
+            <t t-set="hw_auth_text">We sent a 6-digit code to <strong class="text-break" t-out="request.env.user.email"/>. You need it only this once.<t t-if="'/book/details?' in redirect"> Your room and dates are kept.</t></t>
+            <t t-set="hw_auth_picture" t-value="'reception'"/>
+            <form class="oe_login_form" method="post" action="/my/confirm-email">
+                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                <input type="hidden" name="redirect" t-att-value="redirect"/>
+                <p t-if="error" class="alert alert-danger" role="alert" t-out="error"/>
+                <p t-elif="again" class="alert alert-success" role="status">A new email is on its way.</p>
+                <label class="form-label" for="hw_code">Code from the email</label>
+                <input id="hw_code" name="code" class="form-control hw-auth__code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9]{3} ?[0-9]{3}" title="6 digits" required="required" autofocus="autofocus"/>
+                <div class="oe_login_buttons d-grid"><button type="submit" class="btn btn-primary">Confirm and go on</button></div>
+                <p class="hw-small hw-muted mt-3 mb-0">Nothing there? Look in the spam folder.</p>
+                <div class="d-flex flex-wrap justify-content-between">
+                    <button type="submit" name="again" value="1" formnovalidate="formnovalidate" class="btn btn-link px-0">Send a new code</button>
+                    <a class="btn btn-link px-0" t-attf-href="/web/session/logout?{{keep_query(redirect=redirect)}}">Use another account</a>
+                </div>
+            </form>
+        </t>
     </template>
 
     <!-- Payment status (while a payment is processed) -->
@@ -89,6 +117,7 @@
                     <div class="hw-actions">
                         <a href="/" class="btn btn-primary hw-go">Back to the hotel</a>
                         <a href="/rooms" class="hw-link">See the rooms</a>
+                        <a href="/experiences" class="hw-link">What you can book</a>
                         <a href="/my-booking" class="hw-link">Find my booking</a>
                         <a href="/your-stay#answers" class="hw-link">Good to know</a>
                     </div>
@@ -102,8 +131,8 @@
         </xpath>
         <xpath expr="//h1" position="replace"><h1>This page is private</h1></xpath>
         <xpath expr="//h1/following-sibling::p" position="replace">
-            <p class="hw-lead">Sign in with the account that can see it, or go back to the hotel.</p>
-            <div class="hw-actions"><a href="/" class="btn btn-primary">Back to the hotel</a><a t-if="request.env.user._is_public()" href="/web/login" class="hw-link">Sign in</a></div>
+            <p class="hw-lead">Log in with the account that can see it, or go back to the hotel.</p>
+            <div class="hw-actions"><a href="/" class="btn btn-primary">Back to the hotel</a><a t-if="request.env.user._is_public()" href="/web/login" class="hw-link">Log in</a></div>
         </xpath>
     </template>
     <!-- No variables, no assets: the database may be down while this renders -->

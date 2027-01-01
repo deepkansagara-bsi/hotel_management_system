@@ -1,8 +1,8 @@
 from datetime import timedelta
 
 from odoo import api, fields, models
-from odoo.exceptions import UserError
-from odoo.tools import format_amount
+from odoo.exceptions import UserError, ValidationError
+from odoo.tools import clean_context, format_amount
 
 ROOM_SALES = [('minibar', 'Minibar'), ('laundry', 'Laundry')]
 UNDO_MINUTES = 10
@@ -16,6 +16,28 @@ class ProductTemplate(models.Model):
         ROOM_SALES, string="Counted in the Room",
         help="Housekeeping taps it on the phone screen and it goes on the guest's bill.")
 
+    @api.onchange('hotel_room_sale')
+    def _onchange_hotel_room_sale(self):
+        """Minibar items are goods we keep count of; washing and ironing is work."""
+        if self.hotel_room_sale == 'minibar':
+            self.type, self.is_storable = 'consu', True
+        elif self.hotel_room_sale == 'laundry':
+            self.type = 'service'
+
+    @api.constrains('tracking', 'hotel_room_sale')
+    def _check_hotel_tracking(self):
+        """The phone screen and the bill move these goods by the piece: asking for a lot number would stop both."""
+        supplied = self.env['hotel.room.supply'].sudo().search(
+            [('product_id.product_tmpl_id', 'in', self.ids)]).product_id.product_tmpl_id
+        for product in self:
+            if product.tracking != 'none' and (product.hotel_room_sale == 'minibar' or product in supplied):
+                raise ValidationError(self.env._(
+                    "%s is counted in the hotel's rooms: it cannot be tracked by lot or serial number.", product.name))
+
+    def _hotel_is_minibar_goods(self):
+        self.ensure_one()
+        return self.hotel_room_sale == 'minibar' and self.is_storable
+
 
 class SaleOrderLine(models.Model):
     _inherit = 'sale.order.line'
@@ -26,6 +48,73 @@ class SaleOrderLine(models.Model):
         if self.env.su and self.env.context.get('hotel_room_sale_undo'):
             lines = lines.filtered('invoice_lines')
         return lines
+
+    def write(self, vals):
+        if 'product_uom_qty' in vals:
+            # Before Odoo checks it: less on the bill means the goods are back first
+            for line in self._hotel_minibar_lines():
+                if vals['product_uom_qty'] < line.product_uom_qty:
+                    line._hotel_minibar_stock(vals['product_uom_qty'])
+        return super().write(vals)
+
+    def _action_launch_stock_rule(self, *, previous_product_uom_qty=False):
+        """A minibar item on a room bill was drunk already: it leaves the minibars at once, once. No delivery order."""
+        minibar = self._hotel_minibar_lines()
+        if not self.env.context.get('skip_procurement'):
+            for line in minibar:
+                line._hotel_minibar_stock(line.product_uom_qty)
+        return super(SaleOrderLine, self - minibar)._action_launch_stock_rule(
+            previous_product_uom_qty=previous_product_uom_qty)
+
+    def _hotel_minibar_lines(self):
+        return self.filtered(
+            lambda line: line.order_id.hotel_booking_id and line.state == 'sale' and line.product_id and
+            line.product_id.product_tmpl_id._hotel_is_minibar_goods())
+
+    def _hotel_minibar_stock(self, quantity):
+        """Make ``quantity`` of this bill line be what has left the minibars. A line written before the hotel kept
+        stock (delivered by hand) is left alone."""
+        self.ensure_one()
+        if self.qty_delivered_method != 'stock_move':
+            return
+        booking = self.order_id.hotel_booking_id
+        room_type = self.env.context.get('hotel_room_type_id') or booking.line_ids[:1].room_type_id.id
+        self.env['stock.move']._hotel_minibar_used(
+            self.product_id, quantity - self.qty_delivered, self.company_id, room_type, sale_line=self)
+        # The phone screen writes its own record of what it sends and takes back
+        if not (self.env.context.get('hotel_room_type_id') or self.env.context.get('hotel_room_sale_undo')):
+            self._hotel_minibar_record(quantity)
+
+    def _hotel_minibar_record(self, quantity):
+        """What the front desk puts on the bill, or takes off it, is on the housekeeper's refill list too."""
+        booking = self.order_id.hotel_booking_id
+        room = booking.line_ids.room_id[:1]
+        rows = self.env['hotel.room.sale'].sudo().search([('sale_line_id', '=', self.id)])
+        more = round(quantity) - sum(rows.mapped('quantity'))
+        price = self.price_total / self.product_uom_qty if self.product_uom_qty else 0.0
+        if more > 0 and room:
+            rows.with_context(clean_context(self.env.context)).create({
+                'room_id': room.id, 'booking_id': booking.id, 'product_id': self.product_id.id, 'quantity': more,
+                'amount': price * more, 'sale_line_id': self.id})
+        for row in rows.sorted('refilled'):
+            if more >= 0:
+                break
+            back = min(row.quantity, -more)
+            more += back
+            if back == row.quantity:
+                row.unlink()
+            else:
+                row.write({'quantity': row.quantity - back, 'amount': price * (row.quantity - back)})
+
+
+class SaleOrder(models.Model):
+    _inherit = 'sale.order'
+
+    def _action_cancel(self):
+        """A cancelled folio charges nothing: what it had taken from the minibars goes back, as with Undo."""
+        for line in self.order_line._hotel_minibar_lines():
+            line._hotel_minibar_stock(0)
+        return super()._action_cancel()
 
 
 class HotelRoomSale(models.Model):
@@ -46,11 +135,14 @@ class HotelRoomSale(models.Model):
     quantity = fields.Integer(required=True, readonly=True)
     amount = fields.Monetary(readonly=True, help="Taxes included.")
     user_id = fields.Many2one('res.users', string="Added By", default=lambda self: self.env.user, readonly=True)
-    date = fields.Date(default=fields.Date.context_today, readonly=True, index=True)
+    date = fields.Date(default=lambda self: self.env.company._hotel_today(), readonly=True, index=True)
     state = fields.Selection([
         ('charged', 'On the Bill'), ('missed', 'Guest Had Left'), ('collected', 'Collected'), ('written_off', 'Written Off'),
     ], default='charged', required=True, index=True, readonly=True)
     sale_line_id = fields.Many2one('sale.order.line', string="Bill Line", readonly=True, ondelete='set null')
+    refilled = fields.Boolean(string="Minibar Refilled", readonly=True, copy=False)
+    refill_token = fields.Char(index='btree_not_null', readonly=True, copy=False,
+                               help="One \"refilled\" tap on the phone, so that it can be taken back.")
     token = fields.Char(index=True, readonly=True, help="One tap on the phone: sent twice it counts once.")
 
     _token_product_unique = models.Constraint('UNIQUE(token, product_id)', "This was counted already.")
@@ -72,7 +164,10 @@ class HotelRoomSale(models.Model):
         for product, quantity in quantities.items():
             line = self.env['sale.order.line']
             if booking.state == 'checked_in':
-                line = booking._hotel_add_service(product.sudo(), quantity)
+                line = booking.with_context(hotel_room_type_id=room.room_type_id.id)._hotel_add_service(
+                    product.sudo(), quantity)
+            elif product.product_tmpl_id._hotel_is_minibar_goods():
+                self.env['stock.move']._hotel_minibar_used(product, quantity, booking.company_id, room.room_type_id.id)
             sales += sales.create({
                 'room_id': room.id, 'booking_id': booking.id, 'product_id': product.id, 'quantity': quantity,
                 'amount': line.price_total if line else booking._hotel_taxed(product.sudo(), product.lst_price, quantity),
@@ -104,6 +199,12 @@ class HotelRoomSale(models.Model):
             raise UserError(self.env._("It is on an invoice already: ask the front desk."))
         sales.booking_id.message_post(body=self.env._(
             "Taken back, room %(room)s: %(items)s", room=sales[0].room_id.name, items=sales._hotel_summary()))
+        for sale in sales.filtered(lambda sale: sale.product_id.product_tmpl_id._hotel_is_minibar_goods()):
+            if sale.sale_line_id:
+                sale.sale_line_id.with_context(hotel_room_sale_undo=True)._hotel_minibar_stock(0)
+            else:
+                self.env['stock.move']._hotel_minibar_used(
+                    sale.product_id, -sale.quantity, sale.company_id, sale.room_type_id.id)
         sales.sale_line_id.with_context(hotel_room_sale_undo=True).unlink()
         sales.unlink()
 

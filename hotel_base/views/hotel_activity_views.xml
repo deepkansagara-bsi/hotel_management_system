@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="hotel_reservation_view_form" model="ir.ui.view">
+        <field name="name">hotel.reservation.form</field>
+        <field name="model">hotel.reservation</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_done" type="object" string="Done" class="btn-primary" invisible="state != 'confirmed' or not id"/>
+                    <button name="action_pay_cash" type="object" string="Paid in Cash" invisible="payment != 'desk' or not id"
+                            confirm="Take the whole price in cash?"/>
+                    <button name="action_pay_card" type="object" string="Paid by Card or Bank" invisible="payment != 'desk' or not id"
+                            confirm="Record the whole price as paid by card or bank?"/>
+                    <button name="action_no_show" type="object" string="No Show" invisible="state != 'confirmed' or not id"/>
+                    <button name="action_cancel" type="object" string="Cancel Booking" invisible="state != 'confirmed' or not id"
+                            confirm="Cancel this booking?"/>
+                    <button name="action_give_back" type="object" string="Give Money Back"
+                            invisible="payment != 'paid' or state not in ('cancelled', 'no_show')" confirm="Give the whole price back?"/>
+                    <button name="action_reopen" type="object" string="Open Again" invisible="state == 'confirmed' or payment in ('bill', 'refunded')"/>
+                    <field name="state" widget="statusbar" statusbar_visible="confirmed,done"/>
+                </header>
+                <sheet>
+                    <field name="currency_id" invisible="1"/>
+                    <field name="kind" invisible="1"/>
+                    <div class="alert alert-warning" role="alert" invisible="not no_show_count">
+                        This guest did not come to <field name="no_show_count" class="d-inline"/> booking(s) before.
+                    </div>
+                    <field name="stay_changed" invisible="1"/>
+                    <div class="alert alert-warning" role="alert" invisible="not stay_changed or state != 'confirmed'">
+                        The guest's stay changed. Is this still wanted? Move or cancel it if not.
+                    </div>
+                    <group>
+                        <group string="What and When">
+                            <field name="activity_id" options="{'no_create': True}" readonly="state != 'confirmed'"/>
+                            <field name="start" readonly="state != 'confirmed'" options="{'show_seconds': False}"/>
+                            <field name="people" readonly="state != 'confirmed'"/>
+                            <field name="place" invisible="not place"/>
+                            <field name="note" placeholder="Allergies, a birthday, the flight number..."/>
+                        </group>
+                        <group string="Who">
+                            <field name="partner_id" context="{'res_partner_search_mode': 'customer'}" readonly="state != 'confirmed'"
+                                   placeholder="A guest with a profile (or only write the name)"/>
+                            <field name="guest_name" readonly="partner_id" required="not partner_id" placeholder="Name of a walk-in"/>
+                            <field name="booking_id" options="{'no_create': True}" invisible="not booking_id"
+                                   domain="[('partner_id', '=', partner_id)]"/>
+                            <field name="room_names" invisible="not room_names"/>
+                        </group>
+                        <group string="Car" invisible="kind != 'transport'">
+                            <field name="pickup" placeholder="Main entrance, airport terminal 1..."/>
+                            <field name="staff_id" string="Driver"/>
+                            <field name="car" placeholder="Make and number plate"/>
+                        </group>
+                        <group string="Looked After By" invisible="not activity_id or kind in ('transport', 'table')">
+                            <field name="staff_id" string="Person"/>
+                        </group>
+                        <group string="Price" invisible="not activity_id">
+                            <field name="amount"/>
+                            <field name="payment" invisible="not payment"/>
+                            <field name="invoice_id" invisible="not invoice_id"/>
+                            <field name="source" readonly="1"/>
+                        </group>
+                    </group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="hotel_reservation_view_list" model="ir.ui.view">
+        <field name="name">hotel.reservation.list</field>
+        <field name="model">hotel.reservation</field>
+        <field name="arch" type="xml">
+            <list sample="1">
+                <field name="currency_id" column_invisible="1"/>
+                <field name="start"/>
+                <field name="activity_id"/>
+                <field name="guest_name"/>
+                <field name="people"/>
+                <field name="room_names"/>
+                <field name="place" optional="show"/>
+                <field name="staff_id" optional="hide"/>
+                <field name="amount" optional="show"/>
+                <field name="payment" width="140px" optional="show"/>
+                <field name="state" widget="badge" decoration-info="state == 'confirmed'" decoration-success="state == 'done'"
+                       decoration-danger="state == 'no_show'" decoration-muted="state == 'cancelled'"/>
+                <button name="action_done" type="object" string="Done" class="btn-primary" invisible="state != 'confirmed'"/>
+                <button name="action_no_show" type="object" string="No Show" class="btn-secondary" invisible="state != 'confirmed'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hotel_reservation_view_calendar" model="ir.ui.view">
+        <field name="name">hotel.reservation.calendar</field>
+        <field name="model">hotel.reservation</field>
+        <field name="arch" type="xml">
+            <calendar date_start="start" date_stop="stop" color="activity_id" mode="week" event_limit="5">
+                <field name="activity_id" filters="1"/>
+                <field name="guest_name"/>
+                <field name="people"/>
+            </calendar>
+        </field>
+    </record>
+
+    <record id="hotel_reservation_view_search" model="ir.ui.view">
+        <field name="name">hotel.reservation.search</field>
+        <field name="model">hotel.reservation</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="guest_name"/>
+                <field name="partner_id"/>
+                <field name="activity_id"/>
+                <filter name="upcoming" string="To Come" domain="[('state', '=', 'confirmed')]"/>
+                <filter name="no_show" string="No Shows" domain="[('state', '=', 'no_show')]"/>
+                <separator/>
+                <filter name="start" string="Date" date="start"/>
+                <group>
+                    <filter name="group_activity" string="Activity" context="{'group_by': 'activity_id'}"/>
+                    <filter name="group_start" string="Date" context="{'group_by': 'start:day'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_hotel_reservation" model="ir.actions.act_window">
+        <field name="name">Table, Spa and Transport Bookings</field>
+        <field name="res_model">hotel.reservation</field>
+        <field name="view_mode">list,calendar,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No booking yet</p>
+            <p>Guests book on the website; write down here who calls or walks in.</p>
+        </field>
+    </record>
+
+    <record id="action_hotel_day_view" model="ir.actions.client">
+        <field name="name">Day View</field>
+        <field name="tag">hotel_day_view</field>
+        <field name="path">hotel-day</field>
+    </record>
+
+    <record id="hotel_activity_view_list" model="ir.ui.view">
+        <field name="name">hotel.activity.list</field>
+        <field name="model">hotel.activity</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="kind"/>
+                <field name="minutes" string="Minutes"/>
+                <field name="places" string="Places"/>
+                <field name="product_id"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hotel_activity_view_form" model="ir.ui.view">
+        <field name="name">hotel.activity.form</field>
+        <field name="model">hotel.activity</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <field name="active" invisible="1"/>
+                    <field name="image_1920" widget="image" class="oe_avatar" options="{'preview_image': 'image_128'}"/>
+                    <div class="oe_title"><h1><field name="name" placeholder="Restaurant table, Ayurvedic massage, Airport car..."/></h1></div>
+                    <group>
+                        <group string="What">
+                            <field name="kind" widget="radio" options="{'horizontal': true}"/>
+                            <field name="product_id" context="{'default_type': 'service', 'default_hotel_product_type': 'service'}"/>
+                            <field name="price_per" invisible="not product_id and kind == 'table'"/>
+                            <field name="staff_id" invisible="kind == 'table'"/>
+                            <field name="showcase" invisible="kind != 'table'"/>
+                            <field name="sequence" invisible="1"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                        <group string="How Many">
+                            <field name="places"/>
+                            <field name="max_people"/>
+                            <field name="minutes"/>
+                            <field name="interval"/>
+                            <field name="notice_hours"/>
+                            <field name="cancel_hours"/>
+                        </group>
+                        <group string="Opening Hours">
+                            <field name="hours_monday" placeholder="Closed"/>
+                            <field name="hours_tuesday" placeholder="Closed"/>
+                            <field name="hours_wednesday" placeholder="Closed"/>
+                            <field name="hours_thursday" placeholder="Closed"/>
+                            <field name="hours_friday" placeholder="Closed"/>
+                            <field name="hours_saturday" placeholder="Closed"/>
+                            <field name="hours_sunday" placeholder="Closed"/>
+                            <field name="closed_days" placeholder="2027-01-01, 2027-02-10 to 2027-02-14"/>
+                        </group>
+                        <group string="For the Guest">
+                            <field name="description" nolabel="1" colspan="2" placeholder="One or two sentences for the website."/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_hotel_activity" model="ir.actions.act_window">
+        <field name="name">Activities and Outlets</field>
+        <field name="res_model">hotel.activity</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Add what guests can book</p>
+            <p>A restaurant table, a treatment, a boat trip, the car to the airport: opening hours, places and price.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_hotel_day_view" name="Tables, Spa and Transport" parent="menu_hotel_guest_services"
+              action="action_hotel_day_view" sequence="5"/>
+    <menuitem id="menu_hotel_reservation" name="All Table and Spa Bookings" parent="menu_hotel_guest_services"
+              action="action_hotel_reservation" sequence="25"/>
+    <menuitem id="menu_hotel_activity" name="Activities and Outlets" parent="menu_hotel_config"
+              action="action_hotel_activity" sequence="46"/>
+</odoo>

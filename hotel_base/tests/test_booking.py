@@ -290,6 +290,7 @@ class TestBooking(TransactionCase):
         self.assertEqual(booking.amount_due, -100)
         refund = Form(self.env['hotel.payment.wizard'].with_context(default_booking_id=booking.id)).save()
         self.assertEqual(refund.amount, -100, "The part above the charge is given back")
+        self.assertEqual(refund.journal_id, self.journal, "the way it came, not out of the drawer")
         refund.action_register()
         self.assertEqual(booking.amount_due, 0)
 

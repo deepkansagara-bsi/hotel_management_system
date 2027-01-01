@@ -25,6 +25,7 @@
                     <img src="/hotel_website/static/src/img/journey/1.webp" alt="A car stops in front of the lantern-lit entrance" loading="lazy" width="1920" height="1080"/>
                     <button class="hw-journey__open btn btn-primary hw-go" type="button" aria-expanded="false" aria-controls="hw-stay">See a stay, step by step</button>
                 </div>
+                <t t-set="terms" t-value="request.env['hotel.assistant']._guest_terms()"/>
                 <div class="hw-journey__track" id="hw-stay">
                     <div class="hw-journey__pin">
                         <div class="hw-journey__screen">
@@ -64,11 +65,13 @@
                                 <dt>Front desk</dt><dd>Maya Fernandes, in house</dd>
                                 <dt>Departure</dt><dd>In <t t-out="nights"/> nights</dd>
                                 <dt>Her booking page</dt><dd>Requests and the bill so far</dd>
+                                <t t-if="terms['activities']"><dt>Also on her phone</dt><dd><t t-out="terms['activities']._hotel_kinds_label()"/>, with their times</dd></t>
                             </t>
                             <t t-call="hotel_website.journey_step" number="7" title.translate="Dinner" tag.translate="On the room" alt.translate="The guest is served at a table by the arch, with the moonlit sea behind her" text.translate="Your table is by the arch, with the sea behind you. Dinner goes on the room bill, so there is nothing to pay now.">
                                 <dt t-if="has_pos">Restaurant till</dt><dt t-else="">Added by</dt><dd><t t-if="has_pos">Charge to room <t t-out="room.name"/></t><t t-else="">The front desk</t></dd>
                                 <dt>Dinner</dt><dd t-out="stay.money(example['dinner']['total_excluded'])"/>
                                 <dt>With tax</dt><dd t-out="stay.money(example['dinner']['total_included'], exact=True)"/>
+                                <t t-if="any(one.kind == 'table' for one in terms['activities'])"><dt>Table</dt><dd>Can be reserved online</dd></t>
                             </t>
                             <t t-call="hotel_website.journey_step" number="8" title.translate="Night" tag.translate="Night audit" alt.translate="The moon stands over the bay and lights a path across the water" text.translate="Two nights pass over the bay. While you sleep, the hotel closes each day by itself.">
                                 <dt>Room nights</dt><dd><t t-out="nights"/> on the bill</dd>
@@ -89,6 +92,7 @@
                                 <dt class="is-total">Paid</dt><dd class="is-total" t-out="stay.money(example['total'], exact=True)"/>
                                 <t t-if="'check-out' not in switched_off"><dt>Where</dt><dd>At the desk or on her phone</dd></t>
                                 <dt>Invoice</dt><dd>Posted</dd>
+                                <t t-if="terms['points']"><dt>Points</dt><dd>Added for what she paid</dd></t>
                             </t>
                             <t t-call="hotel_website.journey_step" number="11" title.translate="Goodbye" tag.translate="Thank you" alt.translate="The bellhop and the receptionist wave from the porch as the car leaves at dawn" text.translate="Your car is at the door and the team waves you off. A thank-you email is already on its way.">
                                 <dt>Thank-you email</dt><dd>Sent at check-out</dd>

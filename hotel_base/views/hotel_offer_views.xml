@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- The inside of an offer email; the hotel's mail layout goes around it -->
+    <template id="hotel_offer_email">
+<div>
+    <p style="margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #8f4796;">A present for you</p>
+    <h1 style="margin: 0 0 16px; font-family: 'Space Grotesk', 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 26px; line-height: 1.2; font-weight: 600; color: #16123a;">Dear <t t-out="name"/></h1>
+    <p style="margin: 0 0 12px; white-space: pre-line;" t-out="offer.message"/>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#14184e" style="margin: 20px 0; background-color: #14184e; background-image: linear-gradient(#0b1038, #2b2468 62%, #6a3f80); border-radius: 14px;">
+        <tr><td align="center" style="padding: 28px 20px; color: #ddd6f3; font-size: 14px; line-height: 1.6;">
+            <span t-out="company.name"/><br/>
+            <span style="font-family: 'Space Grotesk', 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 32px; font-weight: 600; color: #ffffff;" t-out="value"/><br/>
+            <span style="display: inline-block; margin: 12px 0; padding: 10px 18px; border: 1px dashed #ffc27a; border-radius: 10px; font-family: 'Space Grotesk', 'Courier New', monospace; font-size: 22px; letter-spacing: .14em; color: #ffc27a;" t-out="code"/><br/>
+            Valid until <t t-out="expiry"/>
+        </td></tr>
+    </table>
+    <p style="margin: 0 0 12px;">Type the code where our website asks for a code while you book, or show it at the front desk. It is yours alone.</p>
+    <p style="margin: 24px 0;"><a t-att-href="book_url" style="display: inline-block; padding: 14px 28px; border-radius: 10px; background-color: #ff9e7a; background-image: linear-gradient(100deg, #ffd07a, #ff9e7a 55%, #f2819d); color: #1a1038; font-weight: 600; text-decoration: none;">Choose your dates</a></p>
+    <p style="margin: 0; font-size: 12px; color: #5c567c;">You get this because you asked for our offers. <a t-att-href="stop_url" style="color: #8f4796;">No more offers</a></p>
+</div>
+    </template>
+
+    <template id="offers_stop" name="Hotel: no more offers">
+        <t t-call="web.frontend_layout">
+            <t t-set="no_header" t-value="False"/>
+            <div id="wrap" class="hw hw--book">
+                <div class="container py-5 text-center" style="max-width: 34rem;">
+                    <t t-if="done">
+                        <h1 class="mb-3">No more offers</h1>
+                        <p role="status">Done. We will not send you offers again. Messages about your own bookings still arrive.</p>
+                        <a class="btn btn-outline-primary" href="/">Back to the hotel</a>
+                    </t>
+                    <form t-else="" method="post">
+                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                        <h1 class="mb-3">Stop our offers?</h1>
+                        <p>We will not send you offers again. Messages about your own bookings still arrive.</p>
+                        <button type="submit" class="btn btn-primary">Yes, no more offers</button>
+                    </form>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    <record id="hotel_offer_view_list" model="ir.ui.view">
+        <field name="name">hotel.offer.list</field>
+        <field name="model">hotel.offer</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="occasion"/>
+                <field name="is_on" widget="boolean_toggle"/>
+                <field name="sent_count"/>
+                <field name="used_count"/>
+                <field name="earned"/>
+                <field name="currency_id" column_invisible="1"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hotel_offer_view_form" model="ir.ui.view">
+        <field name="name">hotel.offer.form</field>
+        <field name="model">hotel.offer</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1><field name="name" placeholder="e.g. Birthday"/></h1>
+                    </div>
+                    <group>
+                        <group string="When">
+                            <field name="is_on" widget="boolean_toggle"/>
+                            <field name="occasion"/>
+                            <field name="days_before" invisible="occasion == 'away'"/>
+                            <field name="months" invisible="occasion != 'away'"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                        <group string="The voucher">
+                            <field name="discount_type" widget="radio"/>
+                            <field name="percent" invisible="discount_type != 'percent'"/>
+                            <field name="amount" invisible="discount_type != 'amount'"/>
+                            <field name="valid_days"/>
+                            <field name="currency_id" invisible="1"/>
+                        </group>
+                        <group string="So far">
+                            <field name="sent_count"/>
+                            <field name="used_count"/>
+                            <field name="earned"/>
+                        </group>
+                    </group>
+                    <group string="Email">
+                        <field name="subject" placeholder="Subject of the email"/>
+                        <field name="message" placeholder="A few warm words"/>
+                    </group>
+                    <notebook>
+                        <page string="Email Preview" name="preview">
+                            <field name="preview_html" nolabel="1"/>
+                        </page>
+                        <page string="Who Gets It Today" name="due">
+                            <p class="text-muted">Guests who said yes to offers and are due now. Save to refresh the list.</p>
+                            <field name="due_partner_ids" nolabel="1">
+                                <list>
+                                    <field name="name"/>
+                                    <field name="email"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_hotel_offer" model="ir.actions.act_window">
+        <field name="name">Offers</field>
+        <field name="res_model">hotel.offer</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Add an offer</p>
+            <p>A voucher that goes out by itself, for a birthday, an anniversary or a guest not seen for a while.</p>
+        </field>
+    </record>
+    <menuitem id="menu_hotel_offer" action="action_hotel_offer" parent="menu_hotel_config" sequence="25"
+              groups="group_hotel_manager"/>
+</odoo>

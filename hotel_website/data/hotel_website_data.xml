@@ -7,6 +7,27 @@
       <field name="active" eval="True"/>
   </record>
 
+  <record id="mail_template_hotel_email_code" model="mail.template">
+      <field name="name">Hotel: Confirm Your Email</field>
+      <field name="model_id" ref="base.model_res_users"/>
+      <field name="subject">{{ ctx.get('hotel_code') }} is your code for {{ object.company_id.name }}</field>
+      <field name="email_from">{{ (object.company_id.email_formatted or user.email_formatted) }}</field>
+      <field name="email_to">{{ object.email }}</field>
+      <field name="use_default_to" eval="False"/>
+      <field name="lang">{{ object.lang }}</field>
+      <field name="auto_delete" eval="True"/>
+      <field name="description">Sent to a new guest before their first booking on the website</field>
+      <field name="body_html" type="html">
+<div>
+    <p style="margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #8f4796;">Confirm your email</p>
+    <h1 style="margin: 0 0 16px; font-family: 'Space Grotesk', 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 26px; line-height: 1.2; font-weight: 600; color: #16123a;">Is this your address?</h1>
+    <p style="margin: 0 0 12px;">Type this code on our website to go on with your booking:</p>
+    <p style="margin: 20px 0; padding: 18px; background-color: #f8f5fa; border-radius: 10px; text-align: center; font-family: 'Space Grotesk', 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 34px; font-weight: 600; letter-spacing: .2em; color: #16123a;" t-out="ctx.get('hotel_code')">123456</p>
+    <p style="margin: 0; font-size: 13px; color: #5c567c;">It works for one hour. You did not ask for it? Then ignore this email: nobody can book with your address without the code.</p>
+</div>
+      </field>
+  </record>
+
   <data noupdate="1">
     <!-- The header keeps to the menu and one button: no site search, no phone number (both are easy to switch on again) -->
     <record id="website.header_search_box" model="ir.ui.view">
@@ -21,6 +42,14 @@
         <field name="name">Your Stay</field>
         <field name="url">/your-stay</field>
         <field name="sequence">13</field>
+        <field name="parent_id" search="[('parent_id', '=', False), ('website_id', '!=', False)]"/>
+        <field name="website_id" search="[]"/>
+    </record>
+
+    <record id="menu_experiences" model="website.menu">
+        <field name="name">Experiences</field>
+        <field name="url">/experiences</field>
+        <field name="sequence">12</field>
         <field name="parent_id" search="[('parent_id', '=', False), ('website_id', '!=', False)]"/>
         <field name="website_id" search="[]"/>
     </record>

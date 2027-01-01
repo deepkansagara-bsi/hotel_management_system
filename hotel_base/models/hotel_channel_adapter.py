@@ -56,7 +56,7 @@ class ManualIcalAdapter(ChannelAdapter):
         lines = self.channel.room_line_ids.filtered('ical_url')
         payloads = []
         deadline = time.monotonic() + ICAL_BUDGET
-        today = fields.Date.context_today(self.channel)
+        today = self.channel.company_id._hotel_today()
         _ = self.channel.env._
         for line in lines:
             if (left := deadline - time.monotonic()) <= 0:

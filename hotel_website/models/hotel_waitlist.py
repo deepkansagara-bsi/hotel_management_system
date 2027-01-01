@@ -100,7 +100,7 @@ class HotelWaitlist(models.Model):
         now = fields.Datetime.now()
         self.search([('state', '=', 'told'), ('told_until', '<=', now)]).state = 'expired'
         for company in self.env['res.company'].search([]):
-            today = fields.Date.context_today(self.with_context(tz=company.partner_id.tz or 'UTC'))
+            today = company._hotel_today()
             entries = self.search([('company_id', '=', company.id), ('state', 'in', ('waiting', 'told'))], order='create_date, id')
             over = entries.filtered(lambda entry: entry.arrival < today)
             over.state = 'expired'
@@ -147,7 +147,7 @@ class HotelWaitlist(models.Model):
         return [{
             'key': f'waitlist-{entry.id}', 'tone': 'warning', 'icon': 'fa-phone', 'title': _("Call %s from the waiting list", entry.name),
             'text': _("Told that a room is free (%(room)s), has not booked yet. First in line until %(time)s.", room=entry.offered_type_id.name,
-                      time=format_datetime(self.env, entry.told_until, tz=entry.company_id.partner_id.tz, dt_format='EEE HH:mm')),
+                      time=format_datetime(self.env, entry.told_until, tz=entry.company_id._hotel_tz_name(), dt_format='EEE HH:mm')),
             'due': fields.Datetime.to_string(entry.told_until), 'room_id': False, 'booking_id': False, 'res_model': self._name, 'res_id': entry.id,
         } for entry in self.search([('state', '=', 'told'), ('company_id', 'in', self.env.companies.ids)], order='told_until')]
 

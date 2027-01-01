@@ -13,6 +13,7 @@ class FrontdeskCommon(TransactionCase):
     def setUpClass(cls):
         super().setUpClass()
         cls.company = cls.env['res.company'].create({'name': 'Front Desk Test Hotel'})
+        cls.company.hotel_tz = 'UTC'  # as the tests' clerk: times are written as UTC
         cls.env['account.chart.template'].try_loading('generic_coa', company=cls.company, install_demo=False)
         cls.user = cls.env['res.users'].create({
             'name': 'Front Desk Manager', 'login': 'fd_manager', 'password': 'fd_manager', 'tz': 'UTC',
@@ -227,8 +228,8 @@ class TestFrontdeskApi(FrontdeskCommon):
         service = self.env['product.product'].create({
             'name': 'Breakfast', 'list_price': 10.0, 'hotel_product_type': 'service', 'hotel_charge_per': 'guest_night',
             'taxes_id': False})
-        journal = self.env['account.journal'].search(
-            [('type', 'in', ('cash', 'bank')), ('company_id', '=', self.company.id)], limit=1)
+        journal = self.env['account.journal'].search(  # not cash: the desk's cash needs an open shift
+            [('type', '=', 'bank'), ('company_id', '=', self.company.id)], limit=1)
         payload = {
             'guest': {'name': 'Rahul Mehta', 'phone': '+91 98000 00002', 'hotel_id_type': 'passport',
                       'hotel_id_number': 'P1234567'},

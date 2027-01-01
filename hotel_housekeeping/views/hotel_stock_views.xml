@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="hotel_room_supply_view_list" model="ir.ui.view">
+        <field name="name">hotel.room.supply.list</field>
+        <field name="model">hotel.room.supply</field>
+        <field name="arch" type="xml">
+            <list editable="bottom">
+                <field name="room_type_id" options="{'no_create': True}"/>
+                <field name="product_id" options="{'no_create': True}"/>
+                <field name="kind"/>
+                <field name="quantity"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_hotel_room_supply" model="ir.actions.act_window">
+        <field name="name">Room Supplies</field>
+        <field name="res_model">hotel.room.supply</field>
+        <field name="view_mode">list</field>
+        <field name="context">{'group_by': 'room_type_id'}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Say what belongs in a room</p>
+            <p>The drinks of the minibar and the towels and sheets of each room type. Linen is goods with "Track Inventory"
+            ticked; a finished cleaning sends one set to the laundry.</p>
+        </field>
+    </record>
+
+    <record id="hotel_stock_cost_view_pivot" model="ir.ui.view">
+        <field name="name">stock.move.pivot.hotel.cost</field>
+        <field name="model">stock.move</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <pivot string="Cost of Minibar and Linen" sample="1">
+                <field name="date" interval="month" type="row"/>
+                <field name="hotel_kind" type="col"/>
+                <field name="hotel_room_type_id" type="row"/>
+                <field name="hotel_cost" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="hotel_stock_cost_view_list" model="ir.ui.view">
+        <field name="name">stock.move.list.hotel.cost</field>
+        <field name="model">stock.move</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="date"/>
+                <field name="hotel_kind"/>
+                <field name="product_id"/>
+                <field name="hotel_room_type_id"/>
+                <field name="quantity"/>
+                <field name="hotel_cost" sum="Total"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hotel_stock_cost_view_search" model="ir.ui.view">
+        <field name="name">stock.move.search.hotel.cost</field>
+        <field name="model">stock.move</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="product_id"/>
+                <field name="hotel_room_type_id"/>
+                <filter name="minibar" string="Minibar" domain="[('hotel_kind', '=', 'minibar')]"/>
+                <filter name="linen" string="Linen" domain="[('hotel_kind', '=', 'linen')]"/>
+                <separator/>
+                <filter name="date" date="date"/>
+                <group>
+                    <filter name="group_month" string="Month" context="{'group_by': 'date:month'}"/>
+                    <filter name="group_product" string="Product" context="{'group_by': 'product_id'}"/>
+                    <filter name="group_type" string="Room Type" context="{'group_by': 'hotel_room_type_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_hotel_stock_cost" model="ir.actions.act_window">
+        <field name="name">Cost of Minibar and Linen</field>
+        <field name="res_model">stock.move</field>
+        <field name="view_mode">pivot,list</field>
+        <field name="domain">[('hotel_kind', '!=', False), ('state', '=', 'done')]</field>
+        <field name="search_view_id" ref="hotel_stock_cost_view_search"/>
+        <field name="view_ids" eval="[Command.clear(),
+            Command.create({'view_mode': 'pivot', 'view_id': ref('hotel_stock_cost_view_pivot')}),
+            Command.create({'view_mode': 'list', 'view_id': ref('hotel_stock_cost_view_list')})]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Nothing used up yet</p>
+            <p>What leaves the minibars and the linen thrown away land here, at the cost price of the product.</p>
+        </field>
+    </record>
+
+    <!-- The stores, in Odoo's own screens. -->
+    <menuitem id="menu_hotel_stock" name="Stock" parent="hotel_base.menu_hotel_root" sequence="60"
+              groups="hotel_base.group_hotel_manager"/>
+    <menuitem id="menu_hotel_stock_on_hand" name="On Hand" parent="menu_hotel_stock" sequence="10"
+              action="stock.action_product_stock_view"/>
+    <menuitem id="menu_hotel_stock_shortages" name="Shortages" parent="menu_hotel_stock" sequence="20"
+              action="stock.action_orderpoint_replenish"/>
+    <menuitem id="menu_hotel_stock_orders" name="Purchase Orders" parent="menu_hotel_stock" sequence="30"
+              action="purchase.purchase_rfq"/>
+    <menuitem id="menu_hotel_stock_vendors" name="Vendors" parent="menu_hotel_stock" sequence="40"
+              action="account.res_partner_action_supplier"/>
+    <menuitem id="menu_hotel_stock_supplies" name="Room Supplies" parent="menu_hotel_stock" sequence="50"
+              action="action_hotel_room_supply"/>
+    <menuitem id="menu_hotel_stock_cost" name="Cost of Minibar and Linen" parent="menu_hotel_stock" sequence="60"
+              action="action_hotel_stock_cost"/>
+
+    <!-- Not in a noupdate data file: functions there do not run when the module is updated. -->
+    <function model="res.company" name="_hotel_setup_stock_places"/>
+</odoo>

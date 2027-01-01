@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- The picture of an activity: its own, else one of the hotel's for its kind -->
+    <template id="experience_photo">
+        <img class="hw-photo" t-att-src="website.image_url(activity, 'image_1024') if activity.image_128 else website.hotel_picture({'table': 'restaurant-2', 'spa': 'day-use', 'activity': 'hotel-terrace', 'transport': 'hotel-door'}[activity.kind])"
+             alt="" loading="lazy" width="1024" height="683"/>
+    </template>
+
+    <!-- ``link``, ``when``: the next free time, on the home page -->
+    <template id="experience_card">
+        <a class="hw-places__card" t-att-href="link or activity.website_url">
+            <t t-call="hotel_website.experience_photo"/>
+            <span class="hw-places__body">
+                <h3 t-if="below_title" t-out="activity.name"/><h2 t-else="" t-out="activity.name"/>
+                <span t-if="activity.description" class="hw-places__text" t-out="activity.description"/>
+                <span class="hw-places__facts hw-num">
+                    <t t-if="activity.kind != 'table'"><t t-out="activity.minutes"/> minutes · </t>
+                    <t t-if="activity.product_id">
+                        <t t-out="stay.money(activity.product_id.sudo().with_company(hotel_company)._hotel_taxed(activity.product_id.sudo().lst_price), True)"/>
+                        <t t-if="activity.price_per == 'person'">a person</t><t t-else="">a booking</t>
+                    </t>
+                    <t t-elif="activity.kind == 'table'">Free to book</t>
+                    <t t-else="">Price on request</t>
+                </span>
+                <span t-if="when" class="hw-places__next">Next free: <b class="hw-num" t-out="when"/></span>
+                <strong><t t-if="when">Book this time</t><t t-else="">See free times</t></strong>
+            </span>
+        </a>
+    </template>
+
+    <template id="experiences" name="Hotel: experiences">
+        <t t-call="website.layout">
+            <t t-set="additional_title">Experiences</t>
+            <t t-set="website_meta_description">Book a table, a treatment, a trip or a car at <t t-out="hotel_company.name"/>: see the free times and book online.</t>
+            <div id="wrap" class="hw">
+                <t t-call="hotel_website.cover" image="website.hotel_picture('hotel-terrace')" title.translate="Tables, spa, trips and cars">Choose what you would like, then the day and the time. You see only what is really free.</t>
+                <section class="hw-section" data-name="Experiences">
+                    <div class="hw-wrap">
+                        <div t-if="not activities" class="hw-sheet"><h2>Nothing to book online yet</h2><p>Ask at the front desk, or call us: we arrange it for you.</p><div class="hw-actions"><a class="btn btn-primary" href="/contact">Contact us</a></div></div>
+                        <div class="hw-places">
+                            <t t-foreach="activities" t-as="activity" t-call="hotel_website.experience_card"/>
+                        </div>
+                    </div>
+                </section>
+                <div class="oe_structure" id="oe_structure_hotel_experiences"/>
+            </div>
+        </t>
+    </template>
+
+    <!-- Day, people and the free times; a time leads to the activity's page, ready to book. Values: main.booking_choice -->
+    <template id="experience_choose">
+        <form class="hw-form hw-places__choose" method="get" t-att-action="form_action">
+            <div class="hw-field"><label for="x_day">Day</label><input id="x_day" type="date" name="day" class="form-control" t-att-value="day.isoformat()" t-att-min="today.isoformat()" t-att-max="last_day.isoformat()" required="required"/></div>
+            <div class="hw-field"><label for="x_people">People</label>
+                <select id="x_people" name="people" class="form-select">
+                    <option t-foreach="range(1, activity.max_people + 1)" t-as="count" t-att-value="count" t-att-selected="count == people" t-out="count"/>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-outline-primary">Show times</button>
+        </form>
+        <h2 class="h4 hw-places__day">Free times on <span t-out="day" t-options="{'widget': 'date', 'format': 'EEEE d MMMM'}"/></h2>
+        <ul t-if="times" class="hw-times">
+            <li t-foreach="times" t-as="free">
+                <a t-attf-href="{{address}}?day={{day.isoformat()}}&amp;people={{people}}&amp;time={{free['label']}}#confirm"
+                   class="hw-num" t-att-aria-current="'true' if picked and picked['label'] == free['label'] else None" t-out="free['label']"/>
+            </li>
+        </ul>
+        <p t-elif="people &gt; largest">We seat up to <t t-out="largest"/> people in one booking online. Please call us for a larger party<t t-if="hotel_company.phone">: <a t-attf-href="tel:{{hotel_company.phone}}" t-out="hotel_company.phone"/></t>.</p>
+        <p t-else="">No free time on this day. Please try another day or fewer people.</p>
+    </template>
+
+    <template id="experience" name="Hotel: book an experience">
+        <t t-call="website.layout">
+            <t t-set="additional_title" t-value="activity.name"/>
+            <t t-set="website_meta_description"><t t-out="activity.name"/> at <t t-out="hotel_company.name"/>: see the free times and book online.</t>
+            <div id="wrap" class="hw hw--book">
+                <div class="hw-wrap--narrow">
+                    <header class="hw-page-head">
+                        <p><a class="hw-link" href="/experiences">All experiences</a></p>
+                        <h1 t-out="activity.name"/>
+                        <p t-if="activity.description" t-out="activity.description"/>
+                    </header>
+                    <div class="hw-sheet">
+                        <div t-if="error" class="hw-note hw-note--bad" role="alert"><t t-call="hotel_website.icon" icon.f="info"/><p t-out="error"/></div>
+                        <t t-call="hotel_website.experience_choose" form_action="address"/>
+
+                        <form t-if="picked" id="confirm" class="hw-form hw-places__confirm" method="post" t-att-action="address">
+                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                            <input type="hidden" name="day" t-att-value="day.isoformat()"/>
+                            <input type="hidden" name="people" t-att-value="people"/>
+                            <input type="hidden" name="time" t-att-value="picked['label']"/>
+                            <h2 class="h4"><span t-out="day" t-options="{'widget': 'date', 'format': 'EEE d MMM'}"/> at <t t-out="picked['label']"/>, <t t-out="people"/> <t t-if="people == 1">person</t><t t-else="">people</t></h2>
+                            <p t-if="price">
+                                <strong class="hw-num" t-out="stay.money(price, True)"/>, tax included.
+                                <t t-if="on_room">It goes on your room bill.</t><t t-else="">With a room, it goes on your room bill; without one, you pay at the desk.</t>
+                            </p>
+                            <div t-if="activity.kind == 'transport'" class="hw-field"><label for="x_pickup">Where do we pick you up?</label><input id="x_pickup" name="pickup" class="form-control" maxlength="120" required="required" t-att-value="typed.get('pickup')"/></div>
+                            <div class="hw-field">
+                                <label for="x_note"><t t-if="activity.kind == 'transport'">Flight number, luggage, where to (optional)</t><t t-else="">Anything we should know? (optional)</t></label>
+                                <textarea id="x_note" name="note" class="form-control" rows="2" maxlength="500" t-esc="typed.get('note') or ''"/>
+                            </div>
+                            <button type="submit" class="btn btn-primary"><t t-if="request.env.user._is_public()">Log in to book</t><t t-else="">Book</t></button>
+                            <p class="hw-small hw-muted mt-3">Free to cancel online until <t t-out="'%g' % activity.cancel_hours"/> hours before.</p>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    <!-- ``rows``: reservations (sudo); ``back``: where cancelling leads. Who is not the guest signed in only sees them -->
+    <template id="experience_rows">
+        <ul class="hw-places__list">
+            <li t-foreach="rows" t-as="row" t-att-id="'r%s' % row.id">
+                <div>
+                    <strong t-out="row.activity_id.name"/>
+                    <span class="hw-num"><t t-out="row._hotel_when()"/> · <t t-out="row.people"/> <t t-if="row.people == 1">person</t><t t-else="">people</t><t t-if="row.place"> · <t t-out="row.place"/></t><t t-if="row.amount"> · <t t-out="stay.money(row.amount, True)"/></t></span>
+                    <span t-if="row.state == 'cancelled'">Cancelled</span><span t-elif="row.state == 'no_show'">Missed</span><span t-elif="row.state == 'done'">Done</span>
+                    <span t-if="row.pickup">Pick-up: <t t-out="row.pickup"/></span>
+                </div>
+                <div t-if="row.state == 'confirmed' and not request.env.user._is_public() and row.partner_id.commercial_partner_id == request.env.user.partner_id.commercial_partner_id" class="hw-places__do">
+                    <a class="hw-link" t-attf-href="/my/experiences/{{row.id}}/booking.ics">Add to calendar<span class="visually-hidden">: <t t-out="row.activity_id.name"/></span></a>
+                    <form t-if="row._hotel_can_cancel()" method="post" t-attf-action="/my/experiences/{{row.id}}/cancel">
+                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/><input type="hidden" name="back" t-att-value="back"/>
+                        <button type="submit" class="btn btn-outline-primary">Cancel<span class="visually-hidden">: <t t-out="row.activity_id.name"/></span></button>
+                    </form>
+                    <span t-else="" class="hw-muted">To cancel now, please call us.</span>
+                </div>
+            </li>
+        </ul>
+    </template>
+
+    <template id="my_experiences" name="Hotel: my tables, spa and transport">
+        <t t-call="website.layout">
+            <t t-set="additional_title">Tables, spa and transport</t>
+            <div id="wrap" class="hw hw--book">
+                <div class="hw-wrap--narrow">
+                    <header class="hw-page-head"><h1>Tables, spa and transport</h1></header>
+                    <div t-if="booked" class="hw-note hw-note--ok" role="status"><t t-call="hotel_website.icon" icon.f="check"/><p>Booked: <t t-out="booked.activity_id.name"/>, <t t-out="booked._hotel_when()"/>. We look forward to seeing you.</p></div>
+                    <div class="hw-sheet">
+                        <p t-if="not upcoming">Nothing is booked. Choose a table, a treatment, a trip or a car.</p>
+                        <t t-if="upcoming" t-call="hotel_website.experience_rows" rows="upcoming" back="'/my/experiences'"/>
+                        <div class="hw-actions"><a class="btn btn-primary" href="/experiences">Book something</a></div>
+                    </div>
+                    <t t-if="past"><h2 class="h3 mt-5 mb-3">Past</h2><div class="hw-sheet"><t t-call="hotel_website.experience_rows" rows="past" back="'/my/experiences'"/></div></t>
+                </div>
+            </div>
+        </t>
+    </template>
+</odoo>

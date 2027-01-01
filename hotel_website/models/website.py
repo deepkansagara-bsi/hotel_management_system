@@ -13,6 +13,10 @@ class Website(models.Model):
         """'day' or 'night': the look the visitor chose with the switch in the header."""
         return 'day' if request and request.cookies.get('hotel_sky') == 'day' else 'night'
 
+    def hotel_program_on(self, kind):
+        """Whether this hotel runs its points ('points') or sells gift vouchers ('gift')."""
+        return self.env['loyalty.program']._hotel_program(kind, self.env.company).active
+
     def hotel_picture(self, name):
         """A picture of the hotel under the chosen sky. Every one in img/ has a twin in img/day/ (sky.js swaps them)."""
         return f"/hotel_website/static/src/img/{'day/' if self.hotel_sky() == 'day' else ''}{name}.webp"

@@ -44,3 +44,16 @@ access_hotel_lost_item_user,hotel.lost.item user,model_hotel_lost_item,group_hot
 access_hotel_lost_item_manager,hotel.lost.item manager,model_hotel_lost_item,group_hotel_manager,1,1,1,1
 access_hotel_foreign_guest_user,hotel.foreign.guest user,model_hotel_foreign_guest,group_hotel_receptionist,1,1,1,0
 access_hotel_foreign_guest_manager,hotel.foreign.guest manager,model_hotel_foreign_guest,group_hotel_manager,1,1,1,1
+access_hotel_shift_user,hotel.shift user,model_hotel_shift,group_hotel_receptionist,1,0,0,0
+access_hotel_shift_wizard,hotel.shift.wizard,model_hotel_shift_wizard,group_hotel_receptionist,1,1,1,0
+access_hotel_question_user,hotel.question user,model_hotel_question,group_hotel_receptionist,1,0,0,0
+access_hotel_question_manager,hotel.question manager,model_hotel_question,group_hotel_manager,1,1,1,1
+access_hotel_group_user,hotel.group user,model_hotel_group,group_hotel_receptionist,1,1,1,0
+access_hotel_group_manager,hotel.group manager,model_hotel_group,group_hotel_manager,1,1,1,1
+access_hotel_reward_wizard,hotel.reward.wizard,model_hotel_reward_wizard,group_hotel_receptionist,1,1,1,0
+access_hotel_offer_user,hotel.offer user,model_hotel_offer,group_hotel_receptionist,1,0,0,0
+access_hotel_offer_manager,hotel.offer manager,model_hotel_offer,group_hotel_manager,1,1,1,1
+access_hotel_activity_user,hotel.activity user,model_hotel_activity,base.group_user,1,0,0,0
+access_hotel_activity_manager,hotel.activity manager,model_hotel_activity,group_hotel_manager,1,1,1,1
+access_hotel_reservation_user,hotel.reservation user,model_hotel_reservation,group_hotel_receptionist,1,1,1,0
+access_hotel_reservation_manager,hotel.reservation manager,model_hotel_reservation,group_hotel_manager,1,1,1,1

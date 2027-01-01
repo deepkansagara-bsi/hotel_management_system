@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="hotel_housekeeping.RefillSheet">
+        <div class="o_hkp_sheet_backdrop" t-on-click.self="props.close">
+            <div class="o_hkp_sheet o_hkp_refill" role="dialog" aria-modal="true" aria-label="Refill minibars">
+                <header>
+                    <div>
+                        <small>Minibar</small>
+                        <h3>Refill list</h3>
+                    </div>
+                    <button type="button" class="o_hkp_close" aria-label="Close" t-on-click="props.close"><i class="fa fa-times"/></button>
+                </header>
+                <p t-if="props.take.length" class="o_hkp_note">
+                    <i class="fa fa-shopping-basket"/>Take from the store:
+                    <t t-foreach="props.take" t-as="item" t-key="item.name"><t t-if="!item_first">, </t><t t-esc="item.quantity"/> × <t t-esc="item.name"/></t>
+                </p>
+                <section t-foreach="props.floors" t-as="floor" t-key="floor.id">
+                    <div class="o_hkp_floor">
+                        <h4 t-esc="floor.name"/>
+                        <button t-if="floor.rooms.length > 1" type="button" t-on-click="() => this.props.refilled([...floor.rooms])">
+                            <i class="fa fa-check"/>Whole floor refilled
+                        </button>
+                    </div>
+                    <article t-foreach="floor.rooms" t-as="room" t-key="room.id" class="o_hkp_refill_room">
+                        <strong t-esc="room.name"/>
+                        <ul>
+                            <li t-foreach="room.items" t-as="item" t-key="item.name"><b><t t-esc="item.quantity"/> ×</b> <t t-esc="item.name"/></li>
+                        </ul>
+                        <button type="button" t-attf-aria-label="Room {{ room.name }} refilled" t-on-click="() => this.props.refilled([room])">
+                            <i class="fa fa-check"/>Refilled
+                        </button>
+                    </article>
+                </section>
+                <div t-if="!props.floors.length" class="o_hkp_empty">
+                    <i class="fa fa-check-circle-o"/>
+                    <strong>All minibars are full</strong>
+                    <p>A room appears here when something is counted in its minibar.</p>
+                </div>
+            </div>
+        </div>
+    </t>
+
+    <t t-name="hotel_housekeeping.LinenSheet">
+        <div class="o_hkp_sheet_backdrop" t-on-click.self="props.close">
+            <div class="o_hkp_sheet o_hkp_sale o_hkp_linen" role="dialog" aria-modal="true" aria-label="Linen">
+                <header>
+                    <div>
+                        <small>Linen</small>
+                        <h3>Shelf and laundry</h3>
+                    </div>
+                    <button type="button" class="o_hkp_close" aria-label="Close" t-on-click="props.close"><i class="fa fa-times"/></button>
+                </header>
+                <p class="o_hkp_muted">Tap once for each piece, then say what happened.</p>
+                <div class="o_hkp_tiles">
+                    <div t-foreach="props.items" t-as="item" t-key="item.id" t-attf-class="o_hkp_tile {{ count(item) ? 'o_hkp_picked' : '' }}">
+                        <button type="button" class="o_hkp_add" t-on-click="() => this.add(item, 1)" t-attf-aria-label="Add one {{ item.name }}">
+                            <img t-if="item.image" t-att-src="item.image" alt="" loading="lazy"/>
+                            <i t-else="" class="fa fa-bed"/>
+                            <span t-esc="item.name"/>
+                            <small><t t-esc="item.clean"/> clean · <t t-esc="item.laundry"/> in laundry</small>
+                        </button>
+                        <t t-if="count(item)">
+                            <b class="o_hkp_count" aria-live="polite" t-esc="count(item)" t-key="count(item)"/>
+                            <button type="button" class="o_hkp_less" t-attf-aria-label="One less {{ item.name }}"
+                                    t-on-click="() => this.add(item, -1)"><i class="fa fa-minus"/></button>
+                        </t>
+                    </div>
+                </div>
+                <footer>
+                    <button t-foreach="steps" t-as="step" t-key="step.key" type="button" t-att-disabled="!pieces"
+                            t-attf-class="{{ step.key === 'back' ? 'o_hkp_primary' : 'o_hkp_other' }}" t-on-click="() => this.send(step.key)">
+                        <i t-attf-class="fa {{ step.icon }}"/><t t-esc="step.title"/>
+                    </button>
+                </footer>
+            </div>
+        </div>
+    </t>
+</templates>

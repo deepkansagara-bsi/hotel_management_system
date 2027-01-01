@@ -37,6 +37,7 @@
     }
     &__lead { color: var(--hw-muted); margin: 0 0 1.75rem; }
     .oe_login_form, .oe_signup_form, .oe_reset_password_form { max-width: none; }
+    &__code { font: 600 1.6rem $hw-head; letter-spacing: .3em; text-align: center; }
     .o_caps_lock_warning .btn-link { padding: 0; min-height: 0; font-size: .9375rem; }
     .oe_login_buttons { gap: .35rem; padding-top: .75rem !important; }
     .btn-link { color: var(--hw-accent); font-weight: 600; text-decoration: underline; text-underline-offset: .22em; text-decoration-thickness: 1px; min-height: 44px; }

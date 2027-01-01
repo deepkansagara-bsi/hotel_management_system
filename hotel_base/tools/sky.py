@@ -46,7 +46,7 @@ def moon(moment):
 def day_sky(env, company, day):
     """The sky of one date in the hotel's time. Without the hotel's place on the map there is a moon but no sun times."""
     partner = company.partner_id
-    zone = pytz.timezone(partner.tz or env.user.tz or 'UTC')
+    zone = pytz.timezone(company._hotel_tz_name())
     lit, growing, name = moon(zone.localize(datetime.combine(day, time(22))).astimezone(pytz.utc).replace(tzinfo=None))
     result = {'date': day.isoformat(), 'moon': round(lit, 3), 'waxing': growing, 'moon_name': str(name), 'sunrise': '', 'sunset': ''}
     if partner.partner_latitude or partner.partner_longitude:
@@ -59,7 +59,7 @@ def day_sky(env, company, day):
 def story(env, company, start, end, moments=()):
     """What the sky ribbon draws (static/src/stay/sky_ribbon.js): the days from ``start`` to ``end`` (naive UTC) with their
     sun and moon, and ``moments`` [{'at': naive UTC, 'key', 'label', 'detail', 'icon'}] of the stay pinned on them."""
-    zone = pytz.timezone(company.partner_id.tz or env.user.tz or 'UTC')
+    zone = pytz.timezone(company._hotel_tz_name())
 
     def local(value):
         return pytz.utc.localize(value).astimezone(zone).replace(tzinfo=None)
